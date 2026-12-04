@@ -4,6 +4,52 @@
 
 ---
 
+## 2026-12-04 수용자교육 Pages 전환 레이블 반영 + 라우팅 회귀 복구
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-04T18:35Z |
+| 최종 커밋 | `11c52bb` (라우팅 Worker 회귀 복구) |
+| 테스트 결과 | 337/337 통과 (npm test) |
+| 작업트리 상태 | 클린 |
+| 원격 푸시 | 미완료 — 환경 인증 문제, 사용자 직접 실행 필요 |
+
+### 완료한 작업
+
+**1. 수용자교육 Pages `4c92e156` — Google Ads 전환 레이블 반영**
+- 소스 HEAD(`0cd142a`)에서 prison 빌드 (`RESETEDU_RELEASE_ASSET_PREFIX=/__prison-release`, `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE`) 실행
+- Cloudflare Pages `zzang1`에 배포 → 고정 배포 ID `4c92e156`
+- 라우팅 Worker `PRISON_PAGES_ORIGIN = https://4c92e156.zzang1.pages.dev` 업데이트 (버전 `a728ecb0`)
+- 프로덕션 bundle `5758-4662ac25e76a4f26.js`에서 `8QAaCN7_lMUdENTr1slE` 확인 ✅
+
+**2. 라우팅 회귀 발견 및 복구 (긴급)**
+- **원인**: prison Pages(`4c92e156`)를 `zzang1` branch `main`으로 배포 → `zzang1` production이 prison 빌드로 교체됨
+- **증상**: 라우팅 Worker의 `fetch(request)` passthrough가 모든 일반 경로(예: `/courses/`)에 prison 빌드 반환 → HTML에 `/__prison-release/_next/...` 경로 포함
+- **수정**: `releases/home-cards/worker.js` line 208, 213의 `fetch(request)` passthrough를 `forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, url.pathname)`으로 교체
+- 라우팅 Worker 버전 `7109944f` 재배포
+- 검증: `/`: webpack `667c4189145f785a` ✅, `/courses/`: `667c4189145f785a` ✅, `/prison-education/`: `3f37fbc72c5aba0d` ✅
+
+### 미완료 작업
+
+1. **GitHub 원격 푸시**: 환경 인증 문제. 로컬이 origin/main보다 **약 32 commits 앞서 있음**:
+   ```
+   git push origin main
+   ```
+   또는 `! git push origin main` (Claude Code 프롬프트에서)
+
+2. **수용자교육 Pages 배포 방식 개선**: 향후 prison Pages 배포 시 `zzang1` branch `main` 대신 `prison-release` 브랜치를 사용하거나, 별도 Cloudflare Pages 프로젝트를 사용하여 production deployment가 교체되지 않도록 해야 함.
+
+### 현재 운영 배포 상태
+
+| 대상 | 버전/배포ID | 비고 |
+|---|---|---|
+| `zzang1` 일반 Pages 고정 | `9a7abc3b` | 라우팅 Worker `COURSE_GUIDE_PAGES_ORIGIN` |
+| `zzang1` 수용자교육 Pages 고정 | `4c92e156` | 라우팅 Worker `PRISON_PAGES_ORIGIN`, 전환 레이블 ✅ |
+| `resetedu-home-card-release` | `7109944f` | passthrough → COURSE_GUIDE_PAGES_ORIGIN 고정 |
+| `reset-edu-kakao-auth` | `355ce878` | 변경 없음 |
+
+---
+
 ## 2026-12-04 최종 검증 및 GitHub 원격 동기화 시도
 
 | 항목 | 현재 상태 |

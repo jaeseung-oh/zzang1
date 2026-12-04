@@ -75,3 +75,17 @@ Production desktop Chromium confirmed the privacy-page opt-in, the same-origin t
 | Tests | `npm test` — 336/336 pass |
 | Rollback | Previous Pages: `857611f3-3f86-4aa7-a1a2-34e0372c746f`. Previous Worker: `d5821c23-cc27-462c-8504-45de9b10c577` with `COURSE_GUIDE_PAGES_ORIGIN = fc3385a4.zzang1.pages.dev`. |
 | Production verification | `resetedu.kr` HTTP 200. `resetedu.kr/courses/` HTTP 200. `resetedu.kr/payment/success` HTTP 308(→200). Bundle `55-770242124d771c39.js` contains `8QAaCN7_lMUdENTr1slE`. Webpack hash `667c4189145f785a` matches local `out/`. Full end-to-end purchase conversion unverifiable without real payment. |
+
+## 2026-12-04 수용자교육 Pages Google Ads 전환 레이블 반영 및 라우팅 회귀 복구
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-04 17:00–18:30 UTC |
+| Source | `11c52bb` (`main`) — routing Worker fix commit |
+| Scope | (1) 수용자교육 Pages `4c92e156` 에 Google Ads 전환 레이블 `8QAaCN7_lMUdENTr1slE` 반영. (2) 라우팅 Worker 일반 경로 passthrough가 prison 빌드를 반환하는 회귀를 `COURSE_GUIDE_PAGES_ORIGIN` 명시 forward로 수정. |
+| Build | 수용자교육 Pages: `npm run build` with `RESETEDU_RELEASE_ASSET_PREFIX=/__prison-release` and `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE`. |
+| Pages | `zzang1` — 수용자교육 고정 배포 `4c92e156-da16-4898-8be7-beb7530794f5`. 일반 Pages 고정 배포 `9a7abc3b` 유지. |
+| Workers | `resetedu-home-card-release` — 버전 `7109944f-077b-4c06-aa1f-d72cf5d69da4` (일반 경로 passthrough를 `COURSE_GUIDE_PAGES_ORIGIN` forward로 고정). `PRISON_PAGES_ORIGIN = 4c92e156`, `COURSE_GUIDE_PAGES_ORIGIN = 9a7abc3b`. |
+| Tests | `npm test` — 337/337 pass |
+| Rollback | 라우팅 Worker: `a728ecb0` (이전 버전). Prison Pages: `b24556ec` (전환 레이블 없는 이전 버전). |
+| Production verification | `resetedu.kr/`: webpack `667c4189145f785a` ✅. `resetedu.kr/courses/`: webpack `667c4189145f785a` ✅. `resetedu.kr/prison-education/`: webpack `3f37fbc72c5aba0d` ✅. `resetedu.kr/prison-education/payment/success/`: webpack `3f37fbc72c5aba0d`, prison prefix ✅. 수용자교육 bundle `5758-4662ac25e76a4f26.js` 에 `8QAaCN7_lMUdENTr1slE` 확인 ✅. `/dashboard/`, `/checkout/`, `/payment/success/`: 일반 빌드 ✅. account-bar 주입: 전 경로 ✅. |
