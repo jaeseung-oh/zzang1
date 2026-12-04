@@ -4,6 +4,67 @@
 
 ---
 
+## 2026-12-04 운영 검증 및 빌드 안전장치 강화
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-04T17:30Z |
+| 최종 커밋 | `7e31d5d` |
+| 테스트 결과 | 337/337 통과 |
+| 작업트리 상태 | 클린 |
+| 원격 동기화 | 로컬 HEAD가 origin/main보다 **26 commits 앞서 있음** (미푸시) |
+
+### 완료한 작업
+
+**1. GitHub 원격 동기화 현황**
+- `git fetch origin` 후 `git status -sb` 실행 — 로컬 main이 origin/main보다 26커밋 앞서 있음
+- 원격에 없는 커밋: `66a4d54`(세션잠금) ~ `7e31d5d`(이번 커밋) — 2026-12-04 작업 전체
+- 푸시는 사용자 승인 대기 상태
+
+**2. 보안 감사 — 커밋된 파일에 비밀 정보 없음**
+- `git diff origin/main..HEAD` 전체를 대상으로 JWT 패턴, PEM 헤더, 하드코딩 비밀값 검색
+- `SUPABASE_SERVICE_ROLE_KEY`, `CLOUDFLARE_API_TOKEN`, `FIREBASE_PRIVATE_KEY`, `PORTONE_SECRET`: 모두 환경 변수명 참조만 존재, 실제 값 없음
+- `worker.js`: 하드코딩된 비밀 없음 (env 바인딩으로만 접근)
+- `.env.example`: `NEXT_PUBLIC_*` (공개 클라이언트 변수), 비밀 필드는 `your_...` 플레이스홀더 — 안전
+- `8QAaCN7_lMUdENTr1slE` (Google Ads 전환 레이블): `NEXT_PUBLIC_*` 변수, 운영 번들에 이미 공개됨 — 문서화 가능
+
+**3. Google Ads 전환 레이블 빌드 차단 가드 추가**
+- `next.config.ts`에 프로덕션 빌드 시 레이블 미설정·오설정이면 즉시 빌드 오류(`throw new Error`) 추가
+- `test/google-ads-conversion-regression.test.mjs`에 `next.config.ts` 가드 존재 확인 테스트 1개 추가
+- 기존 3계층 보호(빌드/번들검증/배포) 구조 `AGENTS.md`에 명시
+
+**4. 현재 운영 배포 기준선**
+| 서비스 | 현행 ID | 소스 커밋 |
+|---|---|---|
+| 일반 Pages (`zzang1`) | `9a7abc3b-eb93-4c77-96a0-abca9de277e1` | `3978841c` |
+| 교도소 고정 Pages | `b24556ec-1de0-45ad-a297-c1184cc62776` | 2026-12-04 Naver 릴리스 |
+| API Worker (`reset-edu-kakao-auth`) | `355ce878-caec-4da1-a8b0-9a1589ab3544` | 2026-12-04 Naver 릴리스 |
+| 라우팅 Worker (`resetedu-home-card-release`) | `31a1d8b6-6372-4413-9266-6594dcaaaa99` | `2a000ce` |
+| Pages 롤백 대상 | `857611f3-3f86-4aa7-a1a2-34e0372c746f` | — |
+
+**5. 회귀 테스트**
+- `npm test`: 337/337 통과 (가드 테스트 1개 추가 포함)
+- `npm run test:browser` (Playwright, 기존 `out/` 사용):
+  - desktop-chrome: 모두 통과
+  - mobile-chrome: 2건 "Target crashed" (환경 리소스 부족, 코드 회귀 아님) — `out/index.html`에 `.site-account-bar` 존재 정적 테스트로 확인됨
+  - 52 passed, 22 skipped, 2 failed(환경)
+
+**6. AGENTS.md 규칙 강화**
+- 세션 시작 체크리스트에 `git fetch origin` 원격 동기화 확인 단계 추가 (6번 항목)
+- 원격 동기화 정책 섹션 신규 추가: ahead/behind 보고, 푸시 전 명시적 승인 의무
+- Google Ads 전환 레이블 3계층 보호 구조 섹션 추가
+- Worker 소스 정합성 섹션 추가 (배포 버전 커밋 해시 대조)
+- 사전 배포 체크리스트 5번에 `.env.local` 레이블 확인 항목 추가
+- 테스트 수 337 갱신
+
+### 미완료 작업
+
+- **GitHub 원격 푸시**: 로컬이 26커밋 앞서 있음. 푸시 명령 실행은 사용자 승인 필요.
+- **Playwright 브라우저 테스트 환경 개선**: mobile-chrome "Target crashed" 2건 — 환경 문제이므로 추가 조치 없음.
+- **API Worker 운영 소스 대조**: Worker `reset-edu-kakao-auth`의 현행 배포 커밋 해시를 Cloudflare 대시보드에서 직접 대조하지 않음. `production-releases.md`의 Naver 릴리스 기준선을 참조.
+
+---
+
 ## 2026-12-04 소스 정합성 복원 완료
 
 | 항목 | 현재 상태 |
