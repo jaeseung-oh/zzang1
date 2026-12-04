@@ -43,6 +43,7 @@ const scenarios = [
   "delayed_sdk",
   "delayed_bootstrap",
   "blocked_sdk",
+  "login_required",
 ] as const;
 
 for (const scenario of scenarios) {
@@ -82,8 +83,14 @@ for (const scenario of scenarios) {
     ];
     const privacyViolations: string[] = [];
 
-    await context.addInitScript(({ apiKey, uid, email }) => {
+    await context.addInitScript(({ apiKey, uid, email, fixtureLogin }) => {
       if (location.hostname !== "resetedu.kr") return;
+      if (!fixtureLogin) return;
+      if (!localStorage.getItem("resetedu:attribution")) {
+        localStorage.setItem("resetedu:attribution", JSON.stringify({
+          trafficSource: "Google", googleGclid: "gclid-fixture", params: { gclid: "gclid-fixture" },
+        }));
+      }
       localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
         uid, email, emailVerified: true, isAnonymous: false,
         providerData: [{ providerId: "password", uid: email, email }],
@@ -94,7 +101,7 @@ for (const scenario of scenarios) {
         },
         apiKey, appName: "[DEFAULT]",
       }));
-    }, { apiKey: firebaseApiKey, uid: firebaseUid, email: mockEmail });
+    }, { apiKey: firebaseApiKey, uid: firebaseUid, email: mockEmail, fixtureLogin: scenario !== "login_required" });
 
     // Every request is fulfilled locally or aborted. No fixture traffic reaches an external server.
     await context.route("**/*", async (route) => {
@@ -139,6 +146,7 @@ for (const scenario of scenarios) {
         if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
         confirms += 1;
         expect(request.postDataJSON().paymentId).toBe(paymentId);
+        expect(request.postDataJSON().attribution.googleGclid).toBe("gclid-fixture");
         if (scenario === "delayed_bootstrap" && confirms === 1) {
           await page.waitForFunction(() => typeof window.gtag === "function");
           await page.evaluate(() => {
@@ -195,11 +203,24 @@ for (const scenario of scenarios) {
       return route.abort();
     });
 
+    const loginRequest = scenario === "login_required"
+      ? page.waitForRequest((request) => new URL(request.url()).pathname.replace(/\/$/, "") === "/login")
+      : undefined;
     await page.goto(url, {
       waitUntil: "domcontentloaded",
       referer: `${origin}/checkout/?buyerEmail=${encodeURIComponent(mockEmail)}`,
     });
-    if (scenario !== "cancelled") await expect.poll(() => confirms).toBe(1);
+    if (loginRequest) {
+      const request = await loginRequest;
+      expect(request.resourceType()).toBe("document");
+      expect(new URL(request.url()).searchParams.get("next")).toContain(paymentId);
+      expect(confirms).toBe(0);
+      expect(hits).toEqual([]);
+      return;
+    }
+    if (scenario !== "cancelled") {
+      await expect.poll(() => confirms, { timeout: 12_000, message: `verified endpoint reached for ${scenario}` }).toBe(1);
+    }
     const conversionEvents = () => page.evaluate(() => (window.dataLayer ?? []).filter((entry) => {
       const command = entry as IArguments;
       return command[0] === "event" && command[1] === "conversion";
@@ -282,13 +303,14 @@ for (const scenario of scenarios) {
         const response = await fetch("/payment/success/index.txt?paymentId=pay-rsc-fixture&_rsc=fixture", {
           headers: { RSC: "1", "Next-Router-Prefetch": "1" },
         });
-        return { url: response.url, type: response.headers.get("Content-Type"), success: response.ok };
+        return { url: response.url, type: response.headers.get("Content-Type")?.split(";")[0], success: response.ok };
       });
       expect(flight).toEqual({
         url: `${origin}/payment/success/?paymentId=pay-rsc-fixture`,
         type: "text/html",
         success: true,
       });
+      expect(confirms).toBe(previousConfirms + 1);
       const navigation = page.waitForRequest((request) =>
         new URL(request.url()).pathname.replace(/\/$/, "") === "/course-room");
       const accountLink = page.getByRole("link", { name: "내 강의실로 이동" });

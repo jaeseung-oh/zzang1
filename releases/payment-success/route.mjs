@@ -13,7 +13,10 @@ export async function routePaymentRelease(request, env, fetchAsset = fetch) {
   const asset = url.pathname.startsWith(prefix + "/_next/static/");
   if (!asset) {
     if (env.PAYMENT_RELEASE_ENABLED !== "true" || !successPaths.has(url.pathname)) return null;
-    if (url.searchParams.getAll("paymentId").some((id) => id.trim().toLowerCase().startsWith("prison-"))) return null;
+    const orderHints = ["paymentId", "categoryId", "category", "productId", "courseId"];
+    if (orderHints.some((key) => url.searchParams.getAll(key).some((id) =>
+      id.trim().toLowerCase().startsWith("prison-")
+    ))) return null;
     if (url.pathname !== success) {
       url.pathname = success;
       url.searchParams.delete("_rsc");

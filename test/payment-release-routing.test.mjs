@@ -16,7 +16,7 @@ test("unrelated documents, shared assets, mutations and prison returns delegate 
     "/prison-education/", "/prison-education/payment/success/", "/admin/prison-education/",
     "/certificate/", "/prevention-documents/", "/api/payments/confirm", "/naver-tracking/",
     "/_next/static/chunks/runtime.js", "/__prison-release/_next/static/chunks/runtime.js",
-    "/payment/success/?paymentId=prison-preserved", "/payment/success-history/",
+    "/payment/success/?paymentId=prison-preserved", "/payment/success/?categoryId=prison-education", "/payment/success-history/",
     prefix + "/payment/success/",
   ]) {
     assert.equal(await routePaymentRelease(new Request(host + path), env, assert.fail), null, path);
