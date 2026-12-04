@@ -4,6 +4,66 @@
 
 ---
 
+## 2026-12-04 최종 검증 및 GitHub 원격 동기화 시도
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-04T18:00Z |
+| 최종 커밋 | `b04ac59` (세션 잠금 커밋 포함, 실 작업 커밋은 `7e31d5d`) |
+| 테스트 결과 | 337/337 통과 (npm test) |
+| 브라우저 테스트 | mobile-chrome 3/3 통과 (단일 워커, workers=1) |
+| 작업트리 상태 | 클린 |
+| 원격 푸시 | 인증 실패 — 아래 참조 |
+
+### 완료한 작업
+
+**1. 모바일 브라우저 테스트 재실행 (workers=1)**
+- 이전에 "Target crashed"로 실패한 mobile-chrome 테스트 2건을 `--workers=1` `--retries=2`로 재실행
+- 최상단 계정 띠(site-account-bar)가 존재한다 ✅
+- 서류진위확인 링크가 계정 띠에 존재한다 ✅  
+- 내부 링크 접근 가능성 › 서류진위확인 페이지가 로드된다 ✅
+- 결론: "Target crashed"는 동시 브라우저 프로세스 과부하 환경 문제, 코드 회귀 없음
+
+**2. Google Ads 빌드 차단 가드 실제 검증 (5개 시나리오)**
+- 전환 라벨 누락(production): 빌드 차단 ✅ — "NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL 가 설정되지 않았습니다"
+- 잘못된 전환 라벨(production): 빌드 차단 ✅ — "승인된 값이 아닙니다"
+- 정확한 전환 라벨(production): 가드 통과 ✅
+- 개발 환경 미설정(development): 가드 미발동 ✅ (불필요한 개발 제약 없음)
+- 수용자교육 빌드(prison prefix) + 정확한 라벨(production): 가드 통과 ✅
+
+**3. 수용자교육 운영 Pages 전환 추적 확인**
+- 일반 Pages `9a7abc3b`: `AW-18408125908` ✅, `8QAaCN7_lMUdENTr1slE` ✅ (번들 `55-770242124d771c39.js`에 존재)
+- 수용자교육 Pages `b24556ec`: `AW-18408125908` ✅, `8QAaCN7_lMUdENTr1slE` **❌ 없음**
+- 소스 분석: `/app/prison-education/payment/success/page.tsx`는 일반 `/app/payment/success/page.tsx`를 re-export → 코드는 동일
+- 라우팅: 수용자교육 결제 완료 → `/prison-education/payment/success/` → 수용자교육 Pages 서빙 → 레이블 없어 전환 미발동
+- **미조치 사항**: 수용자교육 Pages `b24556ec`는 Google Ads 전환 레이블 반영 전 커밋으로 빌드됨. 수용자교육 구매 전환이 현재 Google Ads에 추적되지 않음. 별도 승인 후 수용자교육 Pages 재빌드·재배포 필요.
+
+**4. 보안 감사 — 27개 커밋 전체 검수**
+- JWT 토큰, PEM 헤더, 하드코딩 API 키: 없음 ✅
+- `.env.local`, 비밀 파일: 미포함 ✅
+- `out/` 빌드 산출물: 미포함 ✅ (`.gitignore`에 명시됨)
+- `.github/` 없음 → GitHub Actions 자동 배포 없음 ✅
+- `wrangler.toml`: Pages 배포 UUID와 Worker 설정만 포함 (API 토큰 없음) ✅
+- 공개 사업자 정보(전화, 이메일, 대표자명): 운영 웹사이트에 이미 공개된 법적 고지사항 ✅
+- Cloudflare Stream 비디오 UID: 기존 커밋과 동일 패턴, 비밀값 아님 ✅
+
+**5. GitHub 원격 푸시 시도 — 인증 실패**
+- `git push origin main` 실행 → `gh auth git-credential` 호출 → `gh` 바이너리 경로 `/nix/store/...` 없음
+- 인증 실패: "Authentication failed for 'https://github.com/jaeseung-oh/zzang1.git/'"
+- 코드/보안 검수 모두 완료 상태. 사용자가 직접 `! git push origin main`을 실행해야 함
+
+### 미완료 작업
+
+1. **GitHub 원격 푸시**: 환경 인증 문제. 아래 명령을 터미널에서 직접 실행:
+   ```
+   git push origin main
+   ```
+   또는 `! git push origin main` (Claude Code 프롬프트에서)
+
+2. **수용자교육 Pages Google Ads 전환 레이블 반영**: `b24556ec`는 레이블 없음. 별도 승인 후 현재 HEAD에서 prison 빌드 (`RESETEDU_RELEASE_ASSET_PREFIX=/__prison-release`) 재실행 + 배포 필요.
+
+---
+
 ## 2026-12-04 운영 검증 및 빌드 안전장치 강화
 
 | 항목 | 현재 상태 |
