@@ -8,6 +8,7 @@ const successSource = fs.readFileSync(new URL("../app/payment/success/page.tsx",
 const attributionSource = fs.readFileSync(new URL("../lib/marketing/attribution.ts", import.meta.url), "utf8");
 const conversionToolsSource = fs.readFileSync(new URL("../app/components/conversion-tools.tsx", import.meta.url), "utf8");
 const accountBarLegacy = fs.readFileSync(new URL("../releases/home-cards/account-bar-legacy.txt", import.meta.url), "utf8");
+const nextConfigSource = fs.readFileSync(new URL("../next.config.ts", import.meta.url), "utf8");
 
 // ─── Google Ads 픽셀 초기화 ──────────────────────────────────────────────────
 
@@ -182,6 +183,31 @@ test("attribution.ts에 GCLID 보존 로직이 존재한다", () => {
   assert.ok(
     attributionSource.includes("captureCurrentAttribution"),
     "captureCurrentAttribution 함수 없음"
+  );
+});
+
+// ─── 빌드 시 전환 레이블 검증 가드 ──────────────────────────────────────────
+
+test("next.config.ts에 프로덕션 빌드 전환 레이블 검증 가드가 존재한다", () => {
+  assert.ok(
+    nextConfigSource.includes("APPROVED_ADS_LABEL"),
+    "next.config.ts에 APPROVED_ADS_LABEL 상수 없음"
+  );
+  assert.ok(
+    nextConfigSource.includes("8QAaCN7_lMUdENTr1slE"),
+    "next.config.ts에 승인된 전환 레이블 값 없음"
+  );
+  assert.ok(
+    nextConfigSource.includes('process.env.NODE_ENV === "production"'),
+    "next.config.ts에 NODE_ENV 프로덕션 가드 없음"
+  );
+  assert.ok(
+    nextConfigSource.includes("NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL"),
+    "next.config.ts에 환경 변수 검사 없음"
+  );
+  assert.ok(
+    nextConfigSource.includes("throw new Error"),
+    "next.config.ts에 빌드 오류 throw 없음 — 잘못된 레이블로 빌드 시 차단되지 않음"
   );
 });
 

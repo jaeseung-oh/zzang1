@@ -10,12 +10,21 @@ Before any work begins:
 3. Read `docs/HANDOFF.md` to understand what the previous session did and what remains. If the previous session left incomplete work, read the incomplete state before writing any new code.
 4. Read `docs/ARCHITECTURE.md` to understand the system before modifying it.
 5. Run `git status` and `git log --oneline -10` to confirm current branch, HEAD commit, and uncommitted changes.
-6. Identify uncommitted working-tree changes and do NOT discard, overwrite, or reset them without explicit user approval.
-7. Confirm the exact scope of the user's current request before writing any code.
-8. Identify which protected features (see below) might be affected by the requested change.
-9. Acquire the session lock: update `docs/SESSION_LOCK.md` to record the current AI, start time, and task. Commit the lock file before making any source code changes.
+6. Run `git fetch origin && git status -sb` to determine whether local commits are ahead of or behind the remote. Report the ahead/behind count. Do NOT push without explicit user approval.
+7. Identify uncommitted working-tree changes and do NOT discard, overwrite, or reset them without explicit user approval.
+8. Confirm the exact scope of the user's current request before writing any code.
+9. Identify which protected features (see below) might be affected by the requested change.
+10. Acquire the session lock: update `docs/SESSION_LOCK.md` to record the current AI, start time, and task. Commit the lock file before making any source code changes.
 
 Do not auto-merge remote changes with local uncommitted work. If a conflict exists, report it to the user.
+
+## Remote sync policy
+
+- Run `git fetch origin` at session start and report the ahead/behind status.
+- **Never push to the remote without explicit user approval.** Confirm the user's intent before every `git push`.
+- If local is ahead by commits that include source sync or deployment changes, record the gap in the session report and remind the user to approve a push.
+- If local is behind (remote has commits not in local), do NOT auto-merge. Report the state to the user and wait for instructions.
+- Treat GitHub as the source of truth for collaboration with other sessions; keeping it in sync prevents divergence.
 
 ## Session lock protocol
 
@@ -81,7 +90,7 @@ After completing any work session:
 
 | Command | Purpose |
 |---------|---------|
-| `npm test` | Full static analysis suite (336 tests as of 2026-12-04). Required before every commit and deploy. |
+| `npm test` | Full static analysis suite (337 tests as of 2026-12-04). Required before every commit and deploy. |
 | `npm run test:browser` | Playwright browser tests against the local `out/` build. Requires `out/` to exist. |
 
 Run `npm test` as a minimum before every commit. Run `npm run test:browser` before Pages deployments that change shared layout files.
@@ -144,6 +153,15 @@ As of 2026-12-04 commit `0971a35`, the entire production feature set is committe
 - Untracked files referenced by committed code are a build risk. Any CSS or component file imported by a committed source file must itself be committed.
 - When a production build is made from an isolated worktree or git snapshot, uncommitted working-tree changes are silently excluded. Confirm the committed state matches the intended release before deploying from a snapshot.
 
+## Worker source alignment
+
+The API Worker (`worker.js` → `reset-edu-kakao-auth`) and routing Worker (`releases/home-cards/worker.js` → `resetedu-home-card-release`) must be deployed from committed source:
+
+- After committing new Worker source, record the new active Worker version ID in `docs/production-releases.md`.
+- When checking production alignment, compare the current active Worker version's commit hash (visible in the Cloudflare dashboard `deployment_trigger.metadata.commit_hash`) against `git rev-parse HEAD`.
+- If they differ, the Worker was deployed from a stale or dirty tree. Redeploy from the current HEAD commit.
+- Use `npm run cf:deploy` for the API Worker and the authorized deploy wrapper for the routing Worker.
+
 ## Uncommitted changes and deployment
 
 - Always check `git status` before building for production. If header components, layout files, or CSS are modified but not staged, verify whether those changes should be included in the release before proceeding.
@@ -157,8 +175,20 @@ Before every production deployment:
 2. Check for uncommitted changes that belong in the release (`git status`, `git diff HEAD`).
 3. Stage and commit all intended changes with a clear message.
 4. Run `npm test` — stop if any test fails.
-5. Run a fresh build (`npm run build`) from the committed source.
-6. Confirm the Pages build output (`out/`) matches the commit.
-7. Deploy only the target that actually changed (do not redeploy unrelated Workers or Pages projects).
-8. After deployment, check the live domain and confirm key features are visible and functional.
-9. Record the release in `docs/production-releases.md`.
+5. **For Pages builds**: verify `.env.local` contains `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE`. The `next.config.ts` will throw a build error if this is missing or wrong during a production build. The deploy script will also reject any bundle that does not contain this label.
+6. Run a fresh build (`npm run build`) from the committed source.
+7. Confirm the Pages build output (`out/`) matches the commit.
+8. Deploy only the target that actually changed (do not redeploy unrelated Workers or Pages projects).
+9. After deployment, check the live domain and confirm key features are visible and functional.
+10. Record the release in `docs/production-releases.md`.
+
+## Google Ads conversion label protection
+
+The conversion label `8QAaCN7_lMUdENTr1slE` is protected at three layers:
+
+1. **Build-time (`next.config.ts`)**: Throws an error if `NODE_ENV=production` and the label is missing or incorrect. This blocks `npm run build` immediately.
+2. **Bundle verification (`scripts/cloudflare-deploy.py verify_ads_bundle`)**: Checks that the label string is present in the compiled JS bundle before saving the release artifact.
+3. **Deploy-time (`scripts/cloudflare-deploy.py verify_pages_artifact`)**: Re-verifies the bundle before uploading to Cloudflare Pages.
+4. **Static test (`npm test`)**: The `google-ads-conversion-regression.test.mjs` suite verifies that all three guards exist in source.
+
+If any layer fails, stop and do not deploy.
