@@ -1,6 +1,6 @@
 # 세션 잠금 (SESSION LOCK)
 
-**현재 상태: 잠금 없음 (UNLOCKED)**
+**현재 상태: 잠금 중 — Claude Code / 2026-12-04T05:00Z / Google Ads 전환 레이블 설정 및 event_callback 패턴 적용**
 
 ---
 
