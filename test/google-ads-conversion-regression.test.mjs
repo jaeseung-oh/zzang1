@@ -64,15 +64,13 @@ test("ga.ts에 중복 방지 로직이 존재한다", () => {
 test("ga.ts에 전환 이벤트 event_callback이 설정되어 있다", () => {
   assert.ok(
     gaSource.includes("event_callback"),
-    "event_callback 없음 — 전송 확인 후 markTracked 필요"
+    "event_callback 없음 — 태그 처리 후 markTracked 필요"
   );
 });
 
-test("ga.ts에 전환 이벤트 event_timeout이 설정되어 있다", () => {
-  assert.ok(
-    gaSource.includes("event_timeout"),
-    "event_timeout 없음 — SDK 블록 시 콜백 미수신 처리 필요"
-  );
+test("Google Ads 전환은 태그 초기화를 기다리고 timeout을 전송 확인으로 취급하지 않는다", () => {
+  assert.match(gaSource, /typeof window.gtag !== "function" && attempt < 40/);
+  assert.doesNotMatch(gaSource, /event_timeout:/);
 });
 
 test("ga.ts에 세션 내 중복 발송 방지 메모리 집합이 존재한다", () => {
@@ -88,7 +86,7 @@ test("ga.ts에서 markTracked가 event_callback 내에서 호출된다", () => {
   const markAfterCallback = gaSource.indexOf('markTracked("ads_purchase_conversion"', callbackIdx);
   assert.ok(
     markAfterCallback > callbackIdx,
-    "markTracked가 event_callback 이전에 위치함 — 전송 확인 전 중복 방지 처리됨"
+    "markTracked가 event_callback 이전에 위치함 — 태그 처리 전 중복 방지 처리됨"
   );
 });
 
@@ -114,7 +112,7 @@ test("결제 완료 페이지에서 가상계좌 대기 상태에는 전환을 �
     "isDepositWaiting 조건 없음"
   );
   // if (!isDepositWaiting) 블록 안에 전환 함수 호출이 있는지 확인
-  const guardIdx = successSource.indexOf("if (!isDepositWaiting)");
+  const guardIdx = successSource.indexOf("!isDepositWaiting && isPaidResponse && payload.paymentId === paymentId");
   assert.ok(guardIdx !== -1, "if (!isDepositWaiting) 가드 없음");
   const conversionIdx = successSource.indexOf("trackGoogleAdsPurchaseConversionOnce", guardIdx);
   assert.ok(
@@ -125,7 +123,7 @@ test("결제 완료 페이지에서 가상계좌 대기 상태에는 전환을 �
 
 test("결제 완료 페이지에서 transaction_id를 전환 이벤트에 전달한다", () => {
   assert.ok(
-    successSource.includes("transaction_id: purchaseTransactionId"),
+    successSource.includes("transaction_id: payload.paymentId"),
     "transaction_id 전달 없음"
   );
 });

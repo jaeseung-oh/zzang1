@@ -286,7 +286,7 @@ function PortOnePaymentSuccessContent() {
 
   useEffect(() => {
     if (code || message) {
-      trackEvent("payment_fail", { code, message });
+      trackEvent("payment_fail", { page_location: window.location.origin + "/payment/success/", page_referrer: window.location.origin + "/", page_title: "결제 실패" });
       setLoading(false);
       return;
     }
@@ -392,6 +392,48 @@ function PortOnePaymentSuccessContent() {
           const isDepositWaiting =
             payload?.paymentStatus === "awaiting_deposit" ||
             payload?.status === "awaiting_deposit";
+          const status = payload.paymentStatus || payload.status;
+          const isPaidResponse = status ? status === "paid" : !isPrisonPayment && payload.accessStatus === "active";
+          const paidAmount = payload.totalAmount;
+          if (
+            !isDepositWaiting && isPaidResponse && payload.paymentId === paymentId &&
+            typeof paidAmount === "number" && Number.isSafeInteger(paidAmount) && paidAmount > 0
+          ) {
+            void trackGoogleAdsPurchaseConversionOnce({
+              transaction_id: payload.paymentId,
+              value: paidAmount,
+              currency: "KRW",
+            });
+
+            const tier = productId.split("-").pop();
+            const tierNames = new Map([
+              ["basic", "기본 수료과정"],
+              ["advanced", "심화이수과정"],
+              ["counseling", "심리상담 종합과정"],
+              ["correspondence", "통신교육"],
+            ]);
+            const tierName = tierNames.get(tier ?? "");
+            void trackPurchaseOnce({
+              transaction_id: payload.paymentId,
+              value: paidAmount,
+              currency: "KRW",
+              items: [{
+                item_id: tierName ? `course-${tier}` : "course-other",
+                item_name: tierName || "수강권",
+                price: paidAmount,
+                quantity: 1,
+              }],
+            }).then(() => {
+              trackEvent("payment_success", {
+                page_location: window.location.origin + "/payment/success/",
+                page_referrer: window.location.origin + "/",
+                page_title: "결제 완료",
+                price: paidAmount,
+              });
+            }).catch(() => {
+              // 측정 실패가 결제 완료 처리를 중단하지 않도록 합니다.
+            });
+          }
           if (!isDepositWaiting) {
             const verifiedPurchase = payload.naverVerifiedPurchase;
             if ((payload.accessStatus === "active" || (payload.educationMode === "correspondence" && payload.paymentStatus === "paid")) && verifiedPurchase?.paymentId === paymentId) {
@@ -416,53 +458,8 @@ function PortOnePaymentSuccessContent() {
                 }),
               );
             }
-            const purchaseTransactionId =
-              payload.savedPurchaseId || payload.orderId || paymentId;
-            // 광고 측정 데이터에 범죄유형별 교육과정명이 포함되지 않도록
-            // productId의 마지막 세그먼트(수료 유형)만 사용하여 익명화한다.
-            const _courseTier = productId.split("-").pop() ?? "other";
-            const _tierItemNames: Record<string, string> = {
-              basic: "기본 수료과정",
-              advanced: "심화이수과정",
-              counseling: "심리상담 종합과정",
-              correspondence: "수용자 통신교육",
-            };
-            trackPurchaseOnce({
-              transaction_id: purchaseTransactionId,
-              value:
-                typeof payload.totalAmount === "number"
-                  ? payload.totalAmount
-                  : amount,
-              currency: "KRW",
-              items: [
-                {
-                  item_id: `course-${_courseTier}`,
-                  item_name: _tierItemNames[_courseTier] ?? "수강권",
-                  price:
-                    typeof payload.totalAmount === "number"
-                      ? payload.totalAmount
-                      : amount,
-                  quantity: 1,
-                },
-              ],
-            });
-            trackGoogleAdsPurchaseConversionOnce({
-              transaction_id: purchaseTransactionId,
-              value:
-                typeof payload.totalAmount === "number"
-                  ? payload.totalAmount
-                  : amount,
-              currency: "KRW",
-            });
-            trackEvent("payment_success", {
-              orderId: purchaseTransactionId,
-              productId: payload.productId || productId,
-              price:
-                typeof payload.totalAmount === "number"
-                  ? payload.totalAmount
-                  : amount,
-            });
           }
+
           window.localStorage.removeItem("resetedu:pending-portone-order");
         }
 
