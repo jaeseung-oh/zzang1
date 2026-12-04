@@ -2,19 +2,23 @@
 
 import argparse
 import getpass
-import glob
+import hashlib
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 import warnings
+from datetime import datetime, timezone
+from html.parser import HTMLParser
 
 
 ACCOUNT_ID = "a8a5d37923aeb45cea42b1dd901fb402"
@@ -86,82 +90,193 @@ def register(account, worker, project):
     print("두 토큰을 저장했습니다. 운영 배포는 실행하지 않았습니다.")
 
 
-def run_pre_deploy_checks(kind, skip_checks=False):
-    """배포 전 필수 검증을 실행한다. skip_checks=True이면 경고만 출력하고 계속 진행한다."""
-    if skip_checks:
-        print("[경고] --skip-checks 플래그로 사전 검증을 건너뜁니다. 긴급 배포 시에만 사용하세요.")
-        return
+def git_output(*args):
+    return subprocess.check_output(["git", *args], cwd=REPO, text=True).strip()
 
-    # 1. 테스트 실행
-    print("사전 검증: npm test 실행 중...")
-    node = subprocess.run(
-        ["node", "--test", *glob.glob(str(REPO / "test" / "*.mjs"))],
-        cwd=REPO,
-        capture_output=True,
-        text=True,
-    )
-    if node.returncode != 0:
-        # 실패한 테스트 행만 추출하여 출력
-        failed = [line for line in node.stdout.splitlines() if "not ok" in line or "fail" in line.lower()]
-        summary = "\n".join(failed[:10]) if failed else node.stderr[:500]
-        raise RegistrationError(
-            f"테스트 실패 — 배포를 중단합니다.\n{summary}\n"
-            "모든 테스트가 통과한 후 배포를 다시 시도하세요."
-        )
-    # 테스트 결과 요약 출력
-    for line in node.stdout.splitlines():
-        if line.startswith("# "):
-            print(" ", line)
 
-    # 2. Pages 배포 시: out/ 빌드 최신성 및 필수 환경변수 감사
+def clean_commit():
+    if git_output("status", "--porcelain=v1", "--untracked-files=all"):
+        raise RegistrationError("운영 작업은 기존 변경과 분리된 깨끗한 Git 작업 트리에서 실행하세요.")
+    return git_output("rev-parse", "HEAD")
+
+
+def run_checked(command, label):
+    result = subprocess.run(command, cwd=REPO, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if result.returncode:
+        raise RegistrationError(f"{label} 실패 (종료 코드 {result.returncode}). 운영 작업을 중단합니다.")
+
+
+def artifact_digest(directory):
+    digest = hashlib.sha256()
+    for path in sorted(directory.rglob("*")):
+        if path.is_symlink():
+            raise RegistrationError("배포 산출물에 심볼릭 링크가 있습니다.")
+        if path.is_file():
+            with path.open("rb") as artifact:
+                file_digest = hashlib.file_digest(artifact, "sha256").hexdigest()
+            entry = [path.relative_to(directory).as_posix(), file_digest]
+            digest.update((json.dumps(entry, ensure_ascii=False) + "\n").encode())
+    return digest.hexdigest()
+
+
+def public_pages_settings():
+    settings = {}
+    for name in ("NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL", "RESETEDU_RELEASE_ASSET_PREFIX"):
+        if name in os.environ:
+            settings[name] = os.environ[name]
+    settings.setdefault("NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL", "8QAaCN7_lMUdENTr1slE")
+    if settings["NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL"] != "8QAaCN7_lMUdENTr1slE":
+        raise RegistrationError("Google Ads 구매 전환 레이블이 승인된 값과 다릅니다.")
+    if settings.get("RESETEDU_RELEASE_ASSET_PREFIX", "") not in ("", "/__prison-release"):
+        raise RegistrationError("Pages 배포의 자산 경로 설정을 확인하세요.")
+    return settings
+
+
+def prepared_pages(release_dir):
+    commit = clean_commit()
+    out = REPO / "out"
+    if out.exists() or out.is_symlink():
+        raise RegistrationError("새로 만든 격리 작업 트리에서 out 없이 빌드 준비를 시작하세요.")
+    if release_dir.exists() or release_dir.is_relative_to(REPO):
+        raise RegistrationError("저장소 외부의 새 산출물 보존 디렉터리를 지정하세요.")
+    settings = public_pages_settings()
+    env = {**os.environ, **settings}
+    run_checked(["npm", "test"], "정적 회귀 테스트")
+    build = subprocess.run(["npm", "run", "build"], cwd=REPO, env=env,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if build.returncode:
+        raise RegistrationError(f"Pages 빌드 실패 (종료 코드 {build.returncode}).")
+    if clean_commit() != commit or not (out / "index.html").is_file():
+        raise RegistrationError("빌드 이후 소스 또는 산출물이 예상과 다릅니다.")
+    verify_ads_bundle(out, settings)
+    run_checked(["npm", "run", "test:browser"], "브라우저 회귀 테스트")
+    if clean_commit() != commit:
+        raise RegistrationError("브라우저 테스트 이후 소스가 달라졌습니다.")
+    release_dir.mkdir(mode=0o700)
+    checksum = artifact_digest(out)
+    shutil.copytree(out, release_dir / "out")
+    if artifact_digest(release_dir / "out") != checksum:
+        raise RegistrationError("보존 산출물의 체크섬이 다릅니다.")
+    receipt = {"commit": commit, "project": "zzang1", "build": ["npm", "run", "build"],
+               "settings": settings, "artifact_sha256": checksum,
+               "tests": ["npm test", "npm run test:browser"],
+               "built_at": datetime.now(timezone.utc).isoformat()}
+    (release_dir / "build.json").write_text(json.dumps(receipt, indent=2) + "\n")
+    print("Pages 검증 산출물 보존 완료.")
+
+
+def verify_ads_bundle(out, settings):
+    label = settings.get("NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL")
+    if label != "8QAaCN7_lMUdENTr1slE":
+        raise RegistrationError("빌드 기록에 승인된 Google Ads 구매 전환 레이블이 없습니다.")
+    if not any(label.encode() in chunk.read_bytes() for chunk in (out / "_next/static").rglob("*.js")):
+        raise RegistrationError("Pages 번들에 승인된 Google Ads 구매 전환 레이블이 없습니다.")
+
+
+def verify_pages_artifact(release_dir, commit):
+    receipt = json.loads((release_dir / "build.json").read_text())
+    if receipt.get("commit") != commit or receipt.get("project") != "zzang1":
+        raise RegistrationError("빌드 소스 커밋 또는 Pages 프로젝트가 다릅니다.")
+    out = release_dir / "out"
+    if not (out / "index.html").is_file() or artifact_digest(out) != receipt.get("artifact_sha256"):
+        raise RegistrationError("보존된 Pages 산출물 체크섬이 다릅니다.")
+    settings = receipt.get("settings", {})
+    verify_ads_bundle(out, settings)
+    if settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
+        raise RegistrationError("수용자교육 산출물은 일반 Pages 운영 주소로 배포할 수 없습니다.")
+    return out
+
+
+def production_state(kind, target, account, token):
+    project = f"/pages/projects/{quote(target, safe='')}"
+    worker = f"/workers/scripts/{quote(target, safe='')}/deployments"
+    url = f"https://api.cloudflare.com/client/v4/accounts/{account}" + (project if kind == "pages" else worker)
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(Request(url, headers={"Authorization": "Bearer " + token}), timeout=15) as response:
+            result = json.load(response)["result"]
+        if kind == "pages":
+            deployment = result["canonical_deployment"]
+            return {"id": deployment["id"], "branch": result["production_branch"],
+                    "commit": deployment.get("deployment_trigger", {}).get("metadata", {}).get("commit_hash")}
+        deployment = (result["deployments"] if isinstance(result, dict) else result)[0]
+        return {"id": deployment["id"], "versions": [
+            {"id": unit["version_id"], "percentage": unit["percentage"]} for unit in deployment["versions"]
+        ]}
+    except (OSError, KeyError, TypeError, ValueError, IndexError):
+        raise RegistrationError("Cloudflare에서 현행 운영 배포를 확인할 수 없습니다.") from None
+
+
+def verify_rollback(kind, state, rollback_id):
     if kind == "pages":
-        out_dir = REPO / "out"
-        if not out_dir.is_dir():
-            raise RegistrationError(
-                "out/ 디렉터리가 없습니다. 'npm run build'를 먼저 실행하세요."
-            )
-        index_html = out_dir / "index.html"
-        if not index_html.is_file():
-            raise RegistrationError(
-                "out/index.html이 없습니다. 'npm run build'를 먼저 실행하세요."
-            )
-
-        # Google Ads 전환 레이블 감사
-        chunks_dir = out_dir / "_next" / "static" / "chunks"
-        empty_label = False
-        label_set = False
-        if chunks_dir.is_dir():
-            for chunk_path in chunks_dir.glob("*.js"):
-                try:
-                    content = chunk_path.read_text(encoding="utf-8", errors="ignore")
-                    if "GOOGLE_ADS_PURCHASE_CONVERSION_LABEL||" in content:
-                        empty_label = True
-                    if re.search(r'GOOGLE_ADS_PURCHASE_CONVERSION_LABEL\|+"[^"]{3,}', content):
-                        label_set = True
-                except OSError:
-                    pass
-
-        if empty_label and not label_set:
-            print(
-                "\n" + "=" * 70 + "\n"
-                "[경고] NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL 미설정\n"
-                "  이 빌드에서 Google Ads 구매 전환 이벤트가 발송되지 않습니다.\n"
-                "  Cloudflare Pages 환경 변수에 전환 레이블을 설정하고\n"
-                "  재빌드 후 배포하는 것을 권장합니다.\n"
-                "  인증정보 및 레이블 값은 Google Ads 계정에서 확인하세요.\n"
-                "  계속 배포하려면 엔터를 누르세요. 중단하려면 Ctrl+C를 누르세요.\n"
-                + "=" * 70
-            )
-            try:
-                input()
-            except (EOFError, KeyboardInterrupt):
-                raise RegistrationError("사용자가 배포를 취소했습니다.")
-
-    print("사전 검증 완료.")
+        return state["branch"] == "main" and state["id"] == rollback_id
+    return state["versions"] == [{"id": rollback_id, "percentage": 100}]
 
 
-def deploy(kind, args, config=None, preview_alias=None, promote_version=None, skip_checks=False):
-    run_pre_deploy_checks(kind, skip_checks=skip_checks)
+class HomepageAssets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.paths = set()
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        path = fields.get("src" if tag == "script" else "href" if tag == "link" else "")
+        if path and re.fullmatch(r"/_next/static/[A-Za-z0-9_./%\[\]-]+", path) and ".." not in path.split("/"):
+            self.paths.add(path)
+
+
+def public_bytes(url):
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=10) as response:
+            return response.read()
+    except HTTPError as error:
+        if error.code == 404:
+            return None
+        raise RegistrationError(f"운영 자산 확인 실패 (HTTP {error.code}).") from None
+    except OSError:
+        raise RegistrationError("운영 자산을 확인할 수 없습니다.") from None
+
+
+def verify_homepage_assets(out):
+    parser = HomepageAssets()
+    html = public_bytes("https://resetedu.kr/")
+    if html:
+        parser.feed(html.decode("utf-8"))
+    if not parser.paths:
+        raise RegistrationError("운영 홈페이지의 공용 자산 목록을 확인할 수 없습니다.")
+    missing = []
+    for path in sorted(parser.paths):
+        current = public_bytes("https://zzang1.pages.dev" + path)
+        if current is not None:
+            candidate = out / path.lstrip("/")
+            if not candidate.is_file() or candidate.read_bytes() != current:
+                missing.append(path)
+    if missing:
+        raise RegistrationError(f"운영 홈페이지가 참조하는 공용 자산 {len(missing)}개가 후보에서 누락되거나 바뀌었습니다.")
+
+
+def deploy(kind, config=None, preview_alias=None, promote_version=None, release_dir=None, rollback_id=None):
+    commit = clean_commit()
+    if not rollback_id or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", rollback_id):
+        raise RegistrationError("배포 대상의 현행 버전 또는 배포 UUID를 롤백 지점으로 지정하세요.")
+    release_dir = release_dir.resolve()
+    out = verify_pages_artifact(release_dir, commit) if kind == "pages" else None
+    target = "zzang1"
+    if kind == "workers":
+        config = config or "wrangler.worker.toml"
+        if not git_output("ls-files", "--error-unmatch", "--", config):
+            raise RegistrationError("Worker 구성은 Git에 기록해야 합니다.")
+        target = tomllib.loads((REPO / config).read_text())["name"]
+        if release_dir.is_relative_to(REPO):
+            raise RegistrationError("저장소 외부의 Worker 기록 디렉터리를 지정하세요.")
+        release_dir.mkdir(mode=0o700, exist_ok=True)
+    receipt_path = release_dir / "deployment.json"
+    if receipt_path.exists():
+        raise RegistrationError("기존 배포 기록이 있습니다. 새 릴리스 디렉터리를 사용하세요.")
+    run_checked(["npm", "test"], "정적 회귀 테스트")
+    if clean_commit() != commit:
+        raise RegistrationError("테스트 이후 배포 커밋이 달라졌습니다.")
     if CREDENTIALS.is_symlink() or not CREDENTIALS.is_file():
         raise RegistrationError("먼저 python3 scripts/cloudflare-deploy.py register 를 실행하세요.")
     info = CREDENTIALS.stat()
@@ -177,7 +292,7 @@ def deploy(kind, args, config=None, preview_alias=None, promote_version=None, sk
         raise RegistrationError("프로젝트의 Wrangler 의존성을 먼저 설치하세요.")
     commands = {
         "workers": ["deploy", "--config", config or "wrangler.worker.toml"],
-        "pages": ["pages", "deploy", "out", "--project-name", "zzang1"],
+        "pages": ["pages", "deploy", str(out), "--project-name", "zzang1", "--branch", "main", "--commit-hash", commit],
     }
     if preview_alias:
         commands["workers"] = [
@@ -200,21 +315,37 @@ def deploy(kind, args, config=None, preview_alias=None, promote_version=None, sk
         WRANGLER_LOG="error",
         WRANGLER_LOG_SANITIZE="true",
     )
+    before = production_state(kind, target, account, token)
+    if kind == "pages":
+        verify_homepage_assets(out)
+    if not verify_rollback(kind, before, rollback_id):
+        raise RegistrationError("지정한 롤백 지점이 현재 운영 버전과 다릅니다.")
+    record = {"target": target, "kind": kind, "commit": commit, "before": before,
+              "config": config, "requested_preview_alias": preview_alias,
+              "requested_worker_version": promote_version, "time": datetime.now(timezone.utc).isoformat()}
+    receipt_path.write_text(json.dumps(record, indent=2) + "\n")
     with tempfile.TemporaryDirectory() as directory:
         log = Path(directory) / "wrangler.log"
         log.symlink_to("/dev/null")
         env["WRANGLER_LOG_PATH"] = str(log)
         result = subprocess.run(
-            [str(wrangler), *commands[kind], *args],
+            [str(wrangler), *commands[kind]],
             cwd=REPO,
             env=env,
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
+    record["wrangler_exit"] = result.returncode
+    try:
+        record["after"] = production_state(kind, target, account, token)
+    finally:
+        receipt_path.write_text(json.dumps(record, indent=2) + "\n")
     if result.returncode:
-        raise RegistrationError(f"{kind} Wrangler 명령 실패 (종료 코드 {result.returncode}).")
-    print(f"{kind} Wrangler 명령 완료.")
+        raise RegistrationError(f"{kind} Wrangler 종료 코드 {result.returncode}. 운영 상태와 릴리스 기록을 확인하세요.")
+    if kind == "pages" and (record["after"]["commit"] != commit or record["after"]["id"] == before["id"]):
+        raise RegistrationError("새 Pages 배포의 운영 반영이 아직 확인되지 않았습니다. 릴리스 기록을 확인하세요.")
+    print(f"{kind} Wrangler 명령 및 운영 상태 조회 완료.")
 
 
 def main():
@@ -225,29 +356,28 @@ def main():
     registration.add_argument("--worker", default="reset-edu-kakao-auth")
     registration.add_argument("--project", default="zzang1")
     for sub in ("workers", "pages"):
-        p = commands.add_parser(sub)
-        p.add_argument(
-            "--skip-checks",
-            action="store_true",
-            help="테스트 및 환경변수 검사를 건너뜁니다 (긴급 배포 전용)",
-        )
+        commands.add_parser(sub).add_argument("--rollback-id", required=True)
+    for sub in ("workers", "pages"):
+        commands.choices[sub].add_argument("--release-dir", type=Path, required=True)
+    commands.add_parser("prepare-pages").add_argument("--release-dir", type=Path, required=True)
     workers = commands.choices["workers"]
     workers.add_argument("--config")
     worker_action = workers.add_mutually_exclusive_group()
     worker_action.add_argument("--preview-alias", help="Upload a Worker version without promoting its traffic")
     worker_action.add_argument("--promote-version", help="Promote an uploaded Worker version without changing triggers")
-    options, extra = parser.parse_known_args()
+    options = parser.parse_args()
     if options.command == "register":
-        if extra:
-            parser.error("지원하지 않는 등록 옵션입니다.")
         register(options.account, options.worker, options.project)
+    elif options.command == "prepare-pages":
+        prepared_pages(options.release_dir.resolve())
     else:
         deploy(
-            options.command, extra,
+            options.command,
             getattr(options, "config", None),
             getattr(options, "preview_alias", None),
             getattr(options, "promote_version", None),
-            getattr(options, "skip_checks", False),
+            getattr(options, "release_dir", None),
+            options.rollback_id,
         )
 
 
