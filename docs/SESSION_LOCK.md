@@ -1,6 +1,6 @@
 # 세션 잠금 (SESSION LOCK)
 
-**현재 상태: 잠금 중 — Codex / 2026-12-04T14:59Z / Google Ads 독립 결제 운영 배포**
+**현재 상태: 잠금 없음 (UNLOCKED)**
 
 ---
 

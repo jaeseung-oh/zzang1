@@ -7,6 +7,15 @@
 
 ---
 
+## 2026-12-04 (Google Ads 구매 전환 추적 운영 배포 완료)
+
+### [배포] Google Ads 구매 전환 레이블 운영 반영
+- 전환 레이블 `8QAaCN7_lMUdENTr1slE` 번들에 포함 확인 후 `zzang1` Pages 운영 배포 (`9a7abc3b`)
+- `resetedu-home-card-release` Worker `COURSE_GUIDE_PAGES_ORIGIN` → `9a7abc3b.zzang1.pages.dev` (버전 `31a1d8b6`)
+- 소스 커밋: `3978841c` / 테스트 336/336 통과
+
+---
+
 ## 2026-12-04 (Google Ads 일반 결제 완료 독립 후보)
 
 - 기존 일반 추적 후보에서 성공 문서와 정적 자산만 독립 배포할 수 있도록 빌드 및 라우팅 모듈을 만들었다.

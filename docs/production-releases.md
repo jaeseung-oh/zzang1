@@ -61,3 +61,17 @@ General and prison Pages builds and the four focused Naver tests passed. The pre
 The routing follow-up source is `385d0fe9599f33feef457f07d732765d9aaa4249`, locally tagged `resetedu-naver-production-20261204-router-scoped`. It fixed a scoped prison route prefetch that requested a chunk from the general build namespace. The live RSC request now redirects with HTTP 307 to the prison document, and the resulting document references its own asset prefix.
 
 Production desktop Chromium confirmed the privacy-page opt-in, the same-origin tracking frame, `wcslog.js` HTTP 200, account `s_282e28d6411b` and a page-view `b` request with HTTP 204 and no `trans` field. Direct navigation used no ad click or order. The Google Ads purchase-label lookup was retained. Neither the preceding public bundle nor the new local build had an inlined purchase label, so the Google Ads purchase path remains unverified.
+
+## 2026-12-04 Google Ads 구매 전환 추적 운영 배포
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-04 15:37 UTC |
+| Source | `3978841c987d9d60543491fcf1105a261f167c04` (`main`) |
+| Scope | Google Ads 구매 전환 레이블 `8QAaCN7_lMUdENTr1slE` 운영 적용. `lib/analytics/ga.ts`: async trackGoogleAdsPurchaseConversionOnce, SHA-256 거래번호 해시, gtag 초기화 폴링(40×250ms), event_callback으로 markTracked, _conversionInProgress 중복 방지. `app/payment/success/page.tsx`: GA4 items 익명화(item_id: course-{tier}, item_name: 수료유형). `.env.local`에 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` 설정 후 빌드. 주요 소스 커밋: `3daef06`(Codex), `dded24c`(Claude). |
+| Build | `npm run build` with `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` in `.env.local`. Label confirmed in 9 bundle files locally and in `55-770242124d771c39.js` on production. |
+| Pages | `zzang1` — new production deployment `9a7abc3b-eb93-4c77-96a0-abca9de277e1` (2026-12-04T15:37:05Z) |
+| Workers | `resetedu-home-card-release` — new version `31a1d8b6-6372-4413-9266-6594dcaaaa99` (COURSE_GUIDE_PAGES_ORIGIN updated to `9a7abc3b.zzang1.pages.dev`) |
+| Tests | `npm test` — 336/336 pass |
+| Rollback | Previous Pages: `857611f3-3f86-4aa7-a1a2-34e0372c746f`. Previous Worker: `d5821c23-cc27-462c-8504-45de9b10c577` with `COURSE_GUIDE_PAGES_ORIGIN = fc3385a4.zzang1.pages.dev`. |
+| Production verification | `resetedu.kr` HTTP 200. `resetedu.kr/courses/` HTTP 200. `resetedu.kr/payment/success` HTTP 308(→200). Bundle `55-770242124d771c39.js` contains `8QAaCN7_lMUdENTr1slE`. Webpack hash `667c4189145f785a` matches local `out/`. Full end-to-end purchase conversion unverifiable without real payment. |
