@@ -9,7 +9,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   experimental: { cpus: 1 },
   output: "export",
-  ...(paymentAssetPrefix ? { assetPrefix: paymentAssetPrefix, pageExtensions: ["payment.tsx"] } : {}),
+  ...(paymentAssetPrefix ? { assetPrefix: paymentAssetPrefix } : {}),
   trailingSlash: true,
   images: {
     unoptimized: true,
