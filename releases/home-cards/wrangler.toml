@@ -14,7 +14,7 @@ globs = ["**/course-premium.css", "**/account-bar.css"]
 fallthrough = true
 
 [vars]
-PRISON_PAGES_ORIGIN = "https://b24556ec.zzang1.pages.dev"
+PRISON_PAGES_ORIGIN = "https://4c92e156.zzang1.pages.dev"
 COURSE_GUIDE_PAGES_ORIGIN = "https://9a7abc3b.zzang1.pages.dev"
 
 [[routes]]
