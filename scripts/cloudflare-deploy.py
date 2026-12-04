@@ -132,6 +132,25 @@ def public_pages_settings():
     return settings
 
 
+def run_pages_browser_checks(out, env):
+    for name in ("RESETEDU_ADS_TEST_TAG", "RESETEDU_ADS_TEST_DESTINATION"):
+        fixture = env.get(name)
+        if not fixture or not Path(fixture).is_file():
+            raise RegistrationError("격리 Google 태그 테스트용 로컬 JS 두 개를 지정하세요.")
+    env = {**env, "RESETEDU_ADS_TEST_EXPORT": str(out)}
+    with tempfile.TemporaryDirectory() as directory:
+        command = ["npm", "--silent", "run", "test:browser", "--",
+                   "--reporter=json", "--output", directory]
+        result = subprocess.run(command, cwd=REPO, env=env, capture_output=True)
+    if result.returncode:
+        raise RegistrationError(f"브라우저 회귀 테스트 실패 (종료 코드 {result.returncode}).")
+    report = json.loads(result.stdout)
+    stats = report["stats"]
+    if not stats["expected"] or stats["skipped"] or stats["unexpected"]:
+        raise RegistrationError("브라우저 테스트의 미실행 또는 실패가 있어 산출물을 승인할 수 없습니다.")
+    return stats
+
+
 def prepared_pages(release_dir):
     commit = clean_commit()
     out = REPO / "out"
@@ -149,7 +168,7 @@ def prepared_pages(release_dir):
     if clean_commit() != commit or not (out / "index.html").is_file():
         raise RegistrationError("빌드 이후 소스 또는 산출물이 예상과 다릅니다.")
     verify_ads_bundle(out, settings)
-    run_checked(["npm", "run", "test:browser"], "브라우저 회귀 테스트")
+    browser_stats = run_pages_browser_checks(out, env)
     if clean_commit() != commit:
         raise RegistrationError("브라우저 테스트 이후 소스가 달라졌습니다.")
     release_dir.mkdir(mode=0o700)
@@ -159,7 +178,7 @@ def prepared_pages(release_dir):
         raise RegistrationError("보존 산출물의 체크섬이 다릅니다.")
     receipt = {"commit": commit, "project": "zzang1", "build": ["npm", "run", "build"],
                "settings": settings, "artifact_sha256": checksum,
-               "tests": ["npm test", "npm run test:browser"],
+               "tests": ["npm test", "npm run test:browser"], "browser_stats": browser_stats,
                "built_at": datetime.now(timezone.utc).isoformat()}
     (release_dir / "build.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print("Pages 검증 산출물 보존 완료.")
@@ -180,6 +199,9 @@ def verify_pages_artifact(release_dir, commit):
     out = release_dir / "out"
     if not (out / "index.html").is_file() or artifact_digest(out) != receipt.get("artifact_sha256"):
         raise RegistrationError("보존된 Pages 산출물 체크섬이 다릅니다.")
+    stats = receipt.get("browser_stats", {})
+    if not stats.get("expected") or stats.get("skipped") or stats.get("unexpected"):
+        raise RegistrationError("필수 브라우저 테스트 검증 기록이 없습니다.")
     settings = receipt.get("settings", {})
     verify_ads_bundle(out, settings)
     if settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):

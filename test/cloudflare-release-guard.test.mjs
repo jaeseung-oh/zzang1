@@ -35,10 +35,16 @@ js = chunks / "app.js"
 label = "8QAaCN7_lMUdENTr1slE"
 js.write_text(label)
 receipt = {"project":"zzang1", "commit":"revision", "artifact_sha256":guard.artifact_digest(out),
-           "settings":{"NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL":label}}
+           "settings":{"NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL":label},
+           "browser_stats":{"expected":74, "skipped":0, "unexpected":0}}
 manifest = release / "build.json"
 manifest.write_text(json.dumps(receipt))
 assert guard.verify_pages_artifact(release, "revision") == out
+receipt["browser_stats"]["skipped"] = 1
+manifest.write_text(json.dumps(receipt))
+rejected(lambda: guard.verify_pages_artifact(release, "revision"))
+receipt["browser_stats"]["skipped"] = 0
+manifest.write_text(json.dumps(receipt))
 rejected(lambda: guard.verify_pages_artifact(release, "another-revision"))
 receipt["settings"]["RESETEDU_RELEASE_ASSET_PREFIX"] = "/__prison-release"
 manifest.write_text(json.dumps(receipt))
