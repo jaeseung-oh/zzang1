@@ -16,6 +16,17 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-04 Homepage layout recovery
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-04 11:10 UTC |
+| Scope | Emergency fix: homepage layout broken after routing Worker was pointed to full workspace build (`9c74606f`). Reverted `COURSE_GUIDE_PAGES_ORIGIN` to `adedb104.zzang1.pages.dev` (Naver release Pages). |
+| Workers | `resetedu-home-card-release` — new version `27af94a4` at 100%. Route bindings unchanged from prior version. |
+| Root cause | A prior routing Worker deploy (session context break) changed `COURSE_GUIDE_PAGES_ORIGIN` from `adedb104` to `9c74606f` (a Pages build containing all workspace working-tree features). The routing Worker's legacy CSS injection conflicted with the full new homepage HTML. |
+| Rollback | `d1dc6345` → `3cbc51c9` → `9aac516b` in reverse order if needed. `adedb104.zzang1.pages.dev` remains the correct Pages origin. |
+| Production verification | `resetedu.kr` HTML: `site-account-bar` ×18, `resetedu-account-bar` ×3, `온라인 재범방지` ×10, `naver` ×15, `gtag` ×6, `AW-` ×3, `/verify-document/` ×4, `/certificate` ×2, `/dashboard` ×6. Homepage layout normal. |
+
 ## 2026-12-04 Site account bar restoration
 
 | Field | Record |
