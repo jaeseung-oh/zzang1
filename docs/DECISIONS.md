@@ -1,0 +1,173 @@
+# 개발 의사결정 기록 (DECISIONS)
+
+주요 아키텍처 결정, 기술적 선택의 이유, 변경 금지 사항을 기록한다.
+새로운 개발자(또는 AI 세션)가 왜 이렇게 구현되었는지 이해하기 위한 문서다.
+
+---
+
+## [ARCH-001] Next.js 정적 Export 사용
+
+**결정**: `output: "export"` — SSR 없이 정적 HTML/JS 파일로 빌드
+
+**이유**:
+- Cloudflare Pages에 단순 파일 업로드 방식으로 배포 가능
+- Edge 런타임 없이도 전 세계 CDN 배포
+- 서버 비용 없음
+
+**제약사항**:
+- 서버사이드 렌더링 불가 → 동적 데이터는 클라이언트에서 fetch
+- `NEXT_PUBLIC_` 환경 변수는 빌드 타임에 번들에 인라인됨 → 환경 변수 변경 시 반드시 재빌드 필요
+- Next.js Image Optimization 미사용 (`unoptimized: true`)
+
+---
+
+## [ARCH-002] 2단계 Cloudflare 아키텍처 (라우팅 Worker + Pages)
+
+**결정**: 모든 `resetedu.kr` 요청을 라우팅 Worker가 가로챈 후 Pages로 패스스루
+
+**이유**:
+- 홈페이지를 Pages 운영 배포와 분리하여 고정 배포에서 서빙 가능 (기능 테스트 목적)
+- account bar 마크업을 모든 페이지에 일관되게 주입
+- 교도소 교육을 별도 Pages 배포에서 서빙 가능 (별도 asset prefix 필요)
+
+**주의**:
+- `COURSE_GUIDE_PAGES_ORIGIN`에 지정된 Pages 배포와 Pages 운영 배포가 동일한 webpack hash를 가져야 함
+- 두 Pages 배포의 hash가 다르면 `/_next/` 자산 404 → Application error
+- 새 Pages 배포 후 routing Worker의 `COURSE_GUIDE_PAGES_ORIGIN`도 함께 갱신해야 함
+
+---
+
+## [ARCH-003] Firebase Auth를 주 인증 시스템으로 사용
+
+**결정**: Supabase Auth 대신 Firebase Auth 사용
+
+**이유**:
+- Kakao OAuth 커스텀 토큰 흐름이 Firebase Custom Token과 연동
+- 기존 Firestore 데이터와 uid 기반 연동
+- Supabase는 결제 귀속 원장 전용으로만 사용
+
+**변경 금지**: Firebase uid와 Supabase 레코드의 `firebase_uid` 연결 구조. 이를 변경하면 과거 결제 기록 조회 불가.
+
+---
+
+## [ARCH-004] Supabase를 결제 귀속 원장으로 분리
+
+**결정**: 광고 귀속(GCLID, Naver 키워드 등) 정보를 Firestore가 아닌 Supabase `payments` 테이블에 저장
+
+**이유**:
+- Supabase는 SQL 쿼리로 광고 귀속 분석에 적합 (GROUP BY, WHERE 등)
+- Firestore는 집계 쿼리에 부적합
+- 결제 원장 데이터는 운영 Firestore와 분리하여 분석 목적으로 사용
+
+**변경 금지**: `payments` 테이블의 기존 컬럼 타입 및 `order_id`/`firebase_uid` 기본키 구조.
+
+---
+
+## [ARCH-005] PortOne을 결제 게이트웨이로 사용
+
+**결정**: Toss Payments 직접 연동 대신 PortOne(포트원, 구 아임포트) 사용
+
+**이유**:
+- KCP, KakaoPay 등 복수 채널 단일 SDK로 처리
+- 웹훅 표준화
+
+**변경 금지**: `paymentId` 기반 주문 흐름. PortOne의 `paymentId`가 Firestore `purchases`의 key이며 Supabase `order_id`와 연결됨.
+
+---
+
+## [ARCH-006] 광고 귀속 정보를 localStorage에 저장
+
+**결정**: GCLID, UTM, Naver 파라미터를 `localStorage`에 저장하고 결제 시 서버에 전송
+
+**이유**:
+- 사용자가 광고 클릭 후 여러 페이지를 탐색해도 귀속 정보 유지
+- 쿠키 대신 localStorage → SameSite 정책 무관
+
+**제약사항**:
+- 사용자가 다른 기기에서 결제하면 귀속 정보 없음
+- incognito 모드에서 탭을 닫으면 localStorage 초기화
+- 기존 광고 귀속이 있으면 직접 방문으로 덮어쓰지 않음 (last-click attribution이 아닌 first-click 유지)
+
+---
+
+## [FEAT-001] account bar 2단계 구조
+
+**결정**: React 컴포넌트(`site-account-bar`)와 Worker 주입 account bar가 공존
+
+**이유**:
+- React account bar: Pages 프런트엔드에서 렌더링 (동적 인증 상태 표시)
+- Worker 주입: 라우팅 Worker가 HTML에 직접 삽입 (기존 호환성 유지)
+
+**핵심 셀렉터** (`account-bar-legacy.txt`):
+```css
+nav[aria-label="계정 메뉴"]:not([data-account-bar-release]):not(.site-account-bar)
+```
+- `.site-account-bar` 예외가 없으면 React account bar가 Worker CSS로 숨겨짐
+- 이 `:not(.site-account-bar)` 예외를 절대 삭제하지 않는다
+
+---
+
+## [FEAT-002] Google Ads 전환 레이블 환경 변수
+
+**결정**: Google Ads 전환 레이블을 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL` 환경 변수로 관리
+
+**현재 상태**: 미설정 → 모든 전환 이벤트 미발송 (오류 — CHANGELOG 2026-12-04 참조)
+
+**수정 절차**:
+1. Google Ads 계정에서 전환 액션 레이블 확인
+2. Cloudflare Pages `zzang1` 환경 변수에 추가
+3. `npm run build` 재실행 → `npm run cf:deploy:pages` 재배포
+4. `.env.example`에 항목 추가 (값은 placeholder)
+
+**향상된 전환(Enhanced Conversions) 미활성화**: 사용자 요청에 따라 의도적으로 비활성화 상태 유지.
+
+---
+
+## [FEAT-003] 가상계좌 전환 처리 의도적 미처리
+
+**결정**: 가상계좌 발급 직후(`awaiting_deposit` 상태)에는 Google Ads 전환 이벤트를 발송하지 않음
+
+**이유**:
+- 아직 실제 입금이 완료되지 않은 상태에서 전환으로 계산하는 것은 부정확
+- 입금 완료 후 사용자가 성공 페이지를 재방문하면 그때 전환 발송 (localStorage dedup으로 중복 방지)
+
+**한계**: 사용자가 재방문하지 않으면 전환 미집계. 서버사이드 Google Ads Conversion API 미구현.
+
+---
+
+## [OPS-001] 단일 토큰 대신 스코프별 2개 토큰 사용
+
+**결정**: Worker 배포용 토큰과 Pages 배포용 토큰을 분리
+
+**이유**:
+- 최소 권한 원칙
+- 하나의 토큰 유출 시 피해 범위 제한
+
+**토큰 위치**: `~/.config/resetedu/cloudflare/deploy.json` (mode 600, 디렉터리 mode 700)
+**등록 방법**: `python3 scripts/cloudflare-deploy.py register`
+
+---
+
+## [OPS-002] 교도소 교육 별도 asset prefix
+
+**결정**: 교도소 교육 빌드는 `RESETEDU_RELEASE_ASSET_PREFIX=/__prison-release`로 별도 빌드
+
+**이유**:
+- 교도소 교육 페이지는 별도 Pages 배포에서 서빙
+- 일반 Pages와 동일한 `/_next/` 경로를 사용하면 라우팅 Worker에서 혼용 위험
+
+---
+
+## [SEC-001] 관리자 페이지 보안
+
+**결정**: 관리자 페이지는 클라이언트사이드 Firebase Auth + UID 화이트리스트로 접근 제한
+
+**변경 금지**: `app/admin/layout.tsx`의 UID 체크 로직. 우회 시 전체 운영 데이터 노출.
+
+---
+
+## [SEC-002] PII 필터링
+
+**결정**: Google Ads / GA4 이벤트 전송 시 `sanitizeParams()`로 PII(이메일, 이름, 전화번호, uid) 자동 제거
+
+**변경 금지**: `lib/analytics/ga.ts`의 `sanitizeParams()` 함수 및 PII 키 목록.

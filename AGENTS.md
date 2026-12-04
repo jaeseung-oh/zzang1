@@ -1,3 +1,56 @@
+# Cross-AI collaboration rules
+
+This project is developed using both Claude Code and OpenAI Codex across different sessions. Both AI assistants must follow all rules in this file equally.
+
+## Session start mandatory checklist
+
+Before any work begins:
+1. Read this file (AGENTS.md) in full.
+2. Read `docs/HANDOFF.md` to understand what the previous session did and what remains.
+3. Read `docs/ARCHITECTURE.md` to understand the system before modifying it.
+4. Run `git status` and `git log --oneline -10` to confirm current branch, HEAD commit, and uncommitted changes.
+5. Identify uncommitted working-tree changes and do NOT discard, overwrite, or reset them without explicit user approval.
+6. Confirm the exact scope of the user's current request before writing any code.
+7. Identify which protected features (see below) might be affected by the requested change.
+
+Do not auto-merge remote changes with local uncommitted work. If a conflict exists, report it to the user.
+
+## Protected features — must not break
+
+The following features are designated critical. Any change that could affect them requires explicit scope justification and must be verified after the change:
+
+- PC and mobile site header (account bar, main nav, hamburger menu)
+- Login / logout / signup / dashboard buttons
+- General online course list and detail pages
+- Course purchase and payment flow (checkout → PortOne → confirm → enrollment)
+- Payment completion and entitlement grant
+- Course room access, lessons, and progress tracking
+- Certificate and document issuance
+- Prison education application and payment
+- Prison education admin functions
+- Admin page authentication and permission checks
+- Google Ads purchase conversion tracking (`trackGoogleAdsPurchaseConversionOnce`)
+- Naver PowerLink purchase conversion tracking
+- Privacy consent and withdrawal
+- Expert columns
+- Cloudflare Pages and Worker routing (homepage origin, prison origin, account bar injection)
+
+## Work completion and handoff procedure
+
+After completing any work session:
+1. Review all changed files with `git diff` and confirm no unintended changes.
+2. Run `npm test` — do not proceed if any test fails.
+3. Update `docs/HANDOFF.md` with the actual result of this session (not intended result).
+4. If significant new features, decisions, or architectural changes were made, update `docs/CHANGELOG.md` and `docs/DECISIONS.md`.
+5. Commit with a clear message. Do not bundle unrelated changes in one commit.
+6. Report the commit hash and test result to the user.
+7. If the session ends before work is complete, record the incomplete state and next steps in `docs/HANDOFF.md`.
+8. Never report a test as passing unless it was actually run in this session.
+
+## Simultaneous work prevention
+
+Do not modify source files or deploy to production if `docs/HANDOFF.md` indicates another AI session is currently active. Report the conflict to the user instead.
+
 # Production data safety
 
 - Treat all existing payment records, purchases, enrollments, course progress, and certificates as permanent production data.
