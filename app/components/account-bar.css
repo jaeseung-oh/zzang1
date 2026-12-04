@@ -1,0 +1,114 @@
+.global-site-header img[src="/images/resetedu-document-watermark.png"] {
+  filter: none;
+  mix-blend-mode: multiply;
+}
+
+.site-account-bar {
+  border-bottom: 1px solid #E5E7EB;
+  background: #F5F7FA;
+}
+
+.site-account-bar-inner {
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  max-width: 1320px;
+  height: 35px;
+  margin-inline: auto;
+  padding-inline: 16px;
+}
+
+.site-account-bar-tagline {
+  align-self: center;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.site-account-menu {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+}
+
+.site-account-menu > li {
+  position: relative;
+  display: flex;
+}
+
+.site-account-menu > li + li::before {
+  position: absolute;
+  inset-inline-start: 0;
+  align-self: center;
+  width: 1px;
+  height: 11px;
+  background: #D4DAE4;
+  content: "";
+}
+
+.site-account-menu :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding-inline: 10px;
+  color: #334155;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.site-account-menu :is(a, button):is(:hover, :focus-visible) {
+  color: #2457C5;
+}
+
+.site-account-menu a:is([href="/login"], [href="/login/"], [href="/dashboard"], [href="/dashboard/"]) {
+  color: #2457C5;
+}
+
+.site-account-menu :is(button, a[href="/signup"], a[href="/signup/"]) {
+  color: #B42318;
+}
+
+.site-account-menu :is(a, button):is(:hover, :focus-visible) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-account-menu button:not(:disabled) {
+  cursor: pointer;
+}
+
+.site-account-menu svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+@media (max-width: 1023px) {
+  .site-account-bar-inner {
+    justify-content: center;
+    height: 44px;
+    padding-inline: 4px;
+  }
+
+  .site-account-bar-tagline {
+    display: none;
+  }
+
+  .site-account-menu :is(a, button) {
+    padding-inline: clamp(5px, 2vw, 12px);
+    font-size: clamp(11px, 3vw, 13px);
+  }
+}
+
+@media (max-width: 359px) {
+  .site-account-menu svg {
+    display: none;
+  }
+}
