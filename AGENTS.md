@@ -6,14 +6,37 @@ This project is developed using both Claude Code and OpenAI Codex across differe
 
 Before any work begins:
 1. Read this file (AGENTS.md) in full.
-2. Read `docs/HANDOFF.md` to understand what the previous session did and what remains.
-3. Read `docs/ARCHITECTURE.md` to understand the system before modifying it.
-4. Run `git status` and `git log --oneline -10` to confirm current branch, HEAD commit, and uncommitted changes.
-5. Identify uncommitted working-tree changes and do NOT discard, overwrite, or reset them without explicit user approval.
-6. Confirm the exact scope of the user's current request before writing any code.
-7. Identify which protected features (see below) might be affected by the requested change.
+2. Read `docs/SESSION_LOCK.md` — if locked by another session, report to the user and do NOT modify source files or deploy without explicit approval.
+3. Read `docs/HANDOFF.md` to understand what the previous session did and what remains. If the previous session left incomplete work, read the incomplete state before writing any new code.
+4. Read `docs/ARCHITECTURE.md` to understand the system before modifying it.
+5. Run `git status` and `git log --oneline -10` to confirm current branch, HEAD commit, and uncommitted changes.
+6. Identify uncommitted working-tree changes and do NOT discard, overwrite, or reset them without explicit user approval.
+7. Confirm the exact scope of the user's current request before writing any code.
+8. Identify which protected features (see below) might be affected by the requested change.
+9. Acquire the session lock: update `docs/SESSION_LOCK.md` to record the current AI, start time, and task. Commit the lock file before making any source code changes.
 
 Do not auto-merge remote changes with local uncommitted work. If a conflict exists, report it to the user.
+
+## Session lock protocol
+
+The lock file `docs/SESSION_LOCK.md` records which AI session is currently active.
+
+- **On session start**: Update the "현재 상태" line to "잠금 중 — [AI name] / [UTC datetime] / [task summary]" and commit.
+- **On session end**: Revert to "잠금 없음 (UNLOCKED)", update `docs/HANDOFF.md`, and commit both.
+- **If lock is stale** (session ended without cleanup): The user may delete or overwrite the lock. The new session must check `docs/HANDOFF.md` for incomplete work before proceeding.
+- The lock is a social convention, not a filesystem mutex. It cannot prevent true simultaneous access. The user must not run two AI sessions on the same workspace simultaneously.
+
+## HANDOFF.md update requirements
+
+`docs/HANDOFF.md` must be updated at the END of every work session, including sessions that end abnormally due to context limits or errors.
+
+Minimum required updates:
+- "현재 상태" table: AI name, completion time, latest commit
+- "완료한 작업" section: what was actually done (not intended)
+- "미완료 작업" section: what was not completed and why
+- "테스트 결과" table: actual test run results with counts
+
+If the session ends before all work is complete, record the incomplete state explicitly. The next session must read this before writing any code.
 
 ## Protected features — must not break
 
@@ -42,10 +65,20 @@ After completing any work session:
 2. Run `npm test` — do not proceed if any test fails.
 3. Update `docs/HANDOFF.md` with the actual result of this session (not intended result).
 4. If significant new features, decisions, or architectural changes were made, update `docs/CHANGELOG.md` and `docs/DECISIONS.md`.
-5. Commit with a clear message. Do not bundle unrelated changes in one commit.
-6. Report the commit hash and test result to the user.
-7. If the session ends before work is complete, record the incomplete state and next steps in `docs/HANDOFF.md`.
-8. Never report a test as passing unless it was actually run in this session.
+5. Release the session lock: update `docs/SESSION_LOCK.md` to "잠금 없음 (UNLOCKED)".
+6. Commit with a clear message. Do not bundle unrelated changes in one commit.
+7. Report the commit hash and test result to the user.
+8. If the session ends before work is complete, record the incomplete state and next steps in `docs/HANDOFF.md`.
+9. Never report a test as passing unless it was actually run in this session.
+
+## Test commands
+
+| Command | Purpose |
+|---------|---------|
+| `npm test` | Full static analysis suite (304 tests). Required before every commit and deploy. |
+| `npm run test:browser` | Playwright browser tests against the local `out/` build. Requires `out/` to exist. |
+
+Run `npm test` as a minimum before every commit. Run `npm run test:browser` before Pages deployments that change shared layout files.
 
 ## Simultaneous work prevention
 

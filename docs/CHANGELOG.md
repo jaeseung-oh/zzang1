@@ -21,10 +21,23 @@
 - Worker 버전: `bcae41a2`
 - 커밋: `a00a1e3`
 
-### [내부] 개발 관리 체계 구축
+### [내부] 검증 체계 강화
+- `docs/SESSION_LOCK.md`: 세션 잠금 컨벤션 파일 신규 작성
+- Playwright 브라우저 테스트 54개 추가 (`tests/browser/structural-regression.spec.ts`)
+  - desktop-chrome + mobile-chrome 두 프로젝트에서 27개 항목 검증
+  - 홈 구조, 계정 띠, 추적 스크립트, PC/모바일 헤더, 주요 페이지, 관리자 인증 가드
+- 정적 HTML 출력 테스트 25개 추가 (`test/html-output-regression.test.mjs`)
+- `scripts/cloudflare-deploy.py` 신규 작성: 배포 전 자동 검증
+  - 테스트 실패 시 Pages 배포 자동 차단
+  - `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL` 미설정 감지 및 사용자 확인 프롬프트
+  - `--skip-checks` 긴급 배포 플래그
+- `package.json` 수정: `test:browser` 스크립트 추가
+
+### [내부] 개발 관리 체계 구축 (커밋 `7b34baa`)
 - `CLAUDE.md` → `@AGENTS.md` 참조 구조로 변경
 - `AGENTS.md`에 세션 시작 절차, 보호 기능 목록, 완료 절차 추가
 - `docs/HANDOFF.md`, `docs/ARCHITECTURE.md`, `docs/CHANGELOG.md`, `docs/DECISIONS.md`, `docs/REGRESSION_CHECKLIST.md` 신규 작성
+- Google Ads 전환 회귀 테스트 17개 추가 (`test/google-ads-conversion-regression.test.mjs`)
 
 ### [내부] Google Ads 전환 추적 감사
 - 감사 완료: `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL` 환경 변수 미설정 오류 발견

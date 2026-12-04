@@ -7,23 +7,29 @@
     "pages:build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "cf:deploy": "wrangler deploy --config wrangler.worker.toml",
+    "cf:deploy": "python3 scripts/cloudflare-deploy.py workers",
+    "cf:deploy:pages": "python3 scripts/cloudflare-deploy.py pages",
     "cf:dev": "wrangler dev --config wrangler.worker.toml",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.mjs",
+    "test:browser": "playwright test"
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.8",
     "firebase": "^12.11.0",
     "html2canvas": "^1.4.1",
     "jspdf": "^4.2.1",
+    "jszip": "^3.10.2",
     "next": "^15.5.14",
+    "pdf-lib": "^1.17.1",
     "react": "^19.2.4",
     "react-dom": "^19.2.4"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.2.2",
     "@types/node": "^25.5.0",
     "@types/react": "^19.2.14",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^9.39.4",
     "eslint-config-next": "^16.2.1",
     "postcss": "^8.5.8",

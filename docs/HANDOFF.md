@@ -11,9 +11,9 @@
 | 마지막 작업 AI | Claude Code (claude-sonnet-4-6) |
 | 작업 완료 일시 | 2026-12-04 (UTC) |
 | 현재 브랜치 | `main` |
-| 최신 커밋 | `398f353` — docs: record 2026-12-04 homepage layout recovery |
+| 최신 커밋 | 아래 커밋 직후 갱신 예정 |
 | 원격 저장소 | github.com/jaeseung-oh/zzang1.git |
-| 운영 배포 여부 | 이번 세션에서 운영 배포 없음 (문서 작업만) |
+| 운영 배포 여부 | 이번 세션에서 운영 배포 없음 (테스트 인프라 구축) |
 
 ---
 
@@ -37,7 +37,7 @@
   - Google Ads 전환 이벤트가 단 한 건도 전송되지 않음
   - 수정 방안 제시 완료, **별도 승인 후 수정 예정**
 
-### 4. 개발 관리 체계 구축 (이번 세션)
+### 4. 개발 관리 체계 구축 (직전 세션 — 커밋 `7b34baa`)
 - `CLAUDE.md` → `@AGENTS.md` 참조 구조로 변경
 - `AGENTS.md`에 세션 시작 절차, 보호 기능 목록, 완료 절차, 동시 작업 방지 규칙 추가
 - `docs/HANDOFF.md` (이 파일) 신규 작성
@@ -45,6 +45,17 @@
 - `docs/CHANGELOG.md` 신규 작성
 - `docs/DECISIONS.md` 신규 작성
 - `docs/REGRESSION_CHECKLIST.md` 신규 작성
+- `test/google-ads-conversion-regression.test.mjs` 신규 작성 (17개 테스트)
+
+### 5. 검증 체계 강화 (이번 세션)
+- `docs/SESSION_LOCK.md` 신규 작성: 세션 잠금 컨벤션 파일
+- `playwright.config.ts` 신규 작성: 시스템 Chromium 사용 설정
+- `tests/browser/structural-regression.spec.ts` 신규 작성: 54개 Playwright 브라우저 테스트 (desktop/mobile × 27)
+- `test/html-output-regression.test.mjs` 신규 작성: 25개 정적 HTML 출력 테스트
+- `scripts/cloudflare-deploy.py` 신규 작성: 배포 전 자동 검증 (테스트 실패 시 배포 차단, Google Ads 레이블 미설정 경고)
+- `package.json` 수정: `test` 스크립트 → `test/*.mjs`, `test:browser` 추가
+- `AGENTS.md` 수정: 세션 잠금 프로토콜, HANDOFF.md 업데이트 요구사항, 테스트 명령 테이블 추가
+- **테스트 수**: 정적 329개(100% 통과) + Playwright 브라우저 54개(100% 통과)
 
 ---
 
@@ -99,7 +110,9 @@
 
 | 실행 일시 | 명령 | 결과 |
 |-----------|------|------|
-| 2026-12-04 | `npm test` | 287/287 통과 |
+| 2026-12-04 (직전 세션) | `npm test` | 287/287 통과 |
+| 2026-12-04 (이번 세션) | `npm test` | 329/329 통과 (25개 HTML 출력 테스트 추가) |
+| 2026-12-04 (이번 세션) | `npm run test:browser` | 54/54 통과 (desktop-chrome + mobile-chrome) |
 
 ---
 
