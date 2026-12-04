@@ -5,8 +5,6 @@ import path from "node:path";
 import { loadEnvConfig } from "@next/env";
 
 const exportDir = process.env.RESETEDU_ADS_TEST_EXPORT;
-const prisonExportDir = process.env.RESETEDU_ADS_TEST_PRISON_EXPORT;
-const prisonApiOrigin = process.env.RESETEDU_ADS_TEST_PRISON_API_ORIGIN;
 const googleTag = process.env.RESETEDU_ADS_TEST_TAG;
 const googleDestination = process.env.RESETEDU_ADS_TEST_DESTINATION;
 const origin = "https://resetedu.kr";
@@ -38,14 +36,11 @@ for (const scenario of scenarios) {
     const firebaseApiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || firebaseSource.match(/apiKey: "([^"]+)"/)?.[1];
     expect(Boolean(firebaseApiKey)).toBe(true);
 
-    const isPrison = false;
-    const usePrisonExport = isPrison && Boolean(prisonExportDir);
-    const staticExport = usePrisonExport ? prisonExportDir! : exportDir!;
-    const categoryId = isPrison ? "prison-education" : "dui";
-    const productId = isPrison ? "prison-education-basic" : "dui-cbt-basic";
-    const paymentId = `${isPrison ? "prison-" : ""}pay-privateU-${scenario}`;
+    const categoryId = "dui";
+    const productId = "dui-cbt-basic";
+    const paymentId = `pay-privateU-${scenario}`;
     const expectedId = createHash("sha256").update(paymentId).digest("hex");
-    const returnPath = isPrison ? "/prison-education/payment/success/" : "/payment/success/";
+    const returnPath = "/payment/success/";
     const params = new URLSearchParams({ paymentId, categoryId, productId, courseId: productId });
     if (scenario === "cancelled") {
       params.set("code", "FAILURE_TYPE_PG");
@@ -57,6 +52,7 @@ for (const scenario of scenarios) {
     let releaseDelayedTag!: () => void;
     const delayedTag = new Promise<void>((resolve) => { releaseDelayedTag = resolve; });
     const hits: URL[] = [];
+    const naverValues: string[] = [];
     const sensitiveValues = [
       paymentId, productId, mockEmail, firebaseUid, "sensitive-fixture-title",
       createHash("sha256").update(mockEmail).digest("hex"),
@@ -82,6 +78,18 @@ for (const scenario of scenarios) {
       const request = route.request();
       const target = new URL(request.url());
       const cors = { "access-control-allow-origin": origin, "access-control-allow-headers": "*" };
+      if (target.hostname === "wcs.naver.net" && target.pathname === "/wcslog.js") {
+        return route.fulfill({ contentType: "text/javascript", body: `
+          window.wcs = { inflow() {}, cnv(type, value) { return { type, value }; } };
+          window.wcs_do = (params) => {
+            if (params?.cnv) navigator.sendBeacon("https://wcs.naver.net/fixture?value=" + params.cnv.value);
+          };
+        ` });
+      }
+      if (target.hostname === "wcs.naver.net" && target.pathname === "/fixture") {
+        naverValues.push(target.searchParams.get("value") ?? "");
+        return route.fulfill({ status: 204 });
+      }
       if (target.hostname === "www.googletagmanager.com" && target.pathname === "/gtag/js") {
         if (blockTag) return route.abort();
         if (scenario === "delayed_sdk") await delayedTag;
@@ -107,7 +115,6 @@ for (const scenario of scenarios) {
       if (target.pathname.endsWith("/api/payments/confirm")) {
         if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
         confirms += 1;
-        if (usePrisonExport) expect(target.origin).toBe(prisonApiOrigin);
         expect(request.postDataJSON().paymentId).toBe(paymentId);
         if (scenario === "delayed_bootstrap" && confirms === 1) {
           await page.waitForFunction(() => typeof window.gtag === "function");
@@ -124,9 +131,8 @@ for (const scenario of scenarios) {
             paymentId: scenario === "wrong_payment" ? "another-payment" : paymentId,
             totalAmount: scenario === "missing_amount" ? undefined : amount,
             paymentStatus: scenario === "awaiting_deposit" ? "awaiting_deposit"
-              : scenario === "non_paid_response" ? "failed" : isPrison ? "paid" : undefined,
-            accessStatus: isPrison ? "correspondence" : "active",
-            educationMode: isPrison ? "correspondence" : undefined,
+              : scenario === "non_paid_response" ? "failed" : undefined,
+            accessStatus: "active",
             courseId: productId,
             courseTitle: "sensitive-fixture-title",
           },
@@ -140,20 +146,19 @@ for (const scenario of scenarios) {
         });
       }
       if (target.origin === origin && request.method() === "GET") {
-        const assetPath = usePrisonExport ? target.pathname.replace(/^\/__prison-release(?=\/)/, "") : target.pathname;
-        const file = path.join(staticExport, decodeURIComponent(assetPath), assetPath.endsWith("/") ? "index.html" : "");
-        if (file.startsWith(staticExport + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        const assetPath = target.pathname;
+        const file = path.join(exportDir!, decodeURIComponent(assetPath), assetPath.endsWith("/") ? "index.html" : "");
+        if (file.startsWith(exportDir! + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
           return route.fulfill({ path: file });
         }
       }
       return route.abort();
     });
 
-    const firstNavigation = await page.goto(url, {
+    await page.goto(url, {
       waitUntil: "domcontentloaded",
       referer: `${origin}/checkout/?buyerEmail=${encodeURIComponent(mockEmail)}`,
     });
-    if (usePrisonExport) expect(await firstNavigation?.text()).toContain("/__prison-release/_next/");
     if (scenario !== "cancelled") await expect.poll(() => confirms).toBe(1);
     const conversionEvents = () => page.evaluate(() => (window.dataLayer ?? []).filter((entry) => {
       const command = entry as IArguments;
@@ -209,6 +214,17 @@ for (const scenario of scenarios) {
       contentType: "application/json",
     });
     await expect.poll(() => page.evaluate((key) => localStorage.getItem(key), marker)).toBe("1");
+    if (scenario === "online") {
+      await expect.poll(() => naverValues).toEqual([String(amount)]);
+      const ga4 = await page.evaluate(() => (window.dataLayer ?? []).flatMap((entry) => {
+        const args = entry as IArguments;
+        return args[0] === "event" && args[1] === "purchase" ? [args[2]] : [];
+      }));
+      expect(ga4).toEqual([expect.objectContaining({
+        send_to: expect.stringMatching(/^G-/), transaction_id: expectedId, currency: "KRW", value: amount,
+      })]);
+      for (const value of sensitiveValues) expect(JSON.stringify(ga4)).not.toContain(value);
+    }
     const previousHits = hits.length;
     const previousConfirms = confirms;
     await page.reload({ waitUntil: "load" });
@@ -216,6 +232,7 @@ for (const scenario of scenarios) {
     await expect(page.getByText(/결제 확인 중/)).toHaveCount(0);
     expect(await conversionEvents()).toEqual([]);
     expect(hits).toHaveLength(previousHits);
+    if (scenario === "online") expect(naverValues).toEqual([String(amount)]);
     expect(privacyViolations).toEqual([]);
   });
 }
