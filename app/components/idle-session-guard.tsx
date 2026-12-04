@@ -1,7 +1,7 @@
 "use client";
 
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getFirebaseServices } from "@/lib/firebase/client";
 
@@ -31,7 +31,6 @@ function formatRemainingTime(milliseconds: number) {
 }
 
 export default function IdleSessionGuard() {
-  const router = useRouter();
   const pathname = usePathname();
   const userRef = useRef<User | null>(null);
   const lastActivityAtRef = useRef(Date.now());
@@ -113,7 +112,7 @@ export default function IdleSessionGuard() {
           await signOut(auth);
           window.sessionStorage.setItem("idleLogoutAt", new Date().toISOString());
           if (pathname !== "/login") {
-            router.replace("/login?idle=1");
+            window.location.replace("/login?idle=1");
           }
         } catch (error) {
           console.error(error);
@@ -144,7 +143,7 @@ export default function IdleSessionGuard() {
     } catch (error) {
       console.error(error);
     }
-  }, [pathname, router]);
+  }, [pathname]);
 
   if (!displayUser) {
     return null;

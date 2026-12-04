@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { siteInfo } from "@/lib/site-info";
 
 const quickLinks = [
@@ -37,7 +36,7 @@ export default function LegalFooter() {
             <p className="text-sm font-bold text-[#f1d59c]">바로가기</p>
             <div className="mt-4 flex flex-wrap gap-x-4 gap-y-3 text-sm font-bold text-white">
               {quickLinks.map(([label, href]) => (
-                <Link key={href + label} href={href} className="transition hover:text-[#f1d59c]">{label}</Link>
+                <a key={href + label} href={href} className="transition hover:text-[#f1d59c]">{label}</a>
               ))}
             </div>
           </div>

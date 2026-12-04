@@ -1,8 +1,6 @@
 "use client";
 
-import Link from "next/link";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { getFirebaseServices } from "@/lib/firebase/client";
 import { buttonClass } from "@/app/components/ui/button-styles";
@@ -40,7 +38,6 @@ type AuthNavProps = {
 };
 
 export default function AuthNav({ applyHref = "/courses/", variant = "header", showDocumentVerification = false, onNavigate }: AuthNavProps) {
-  const router = useRouter();
   const [state, setState] = useState<AuthState>({ loading: true, user: null });
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const isPanel = variant === "panel";
@@ -87,8 +84,7 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
       const { auth } = getFirebaseServices();
       await signOut(auth);
       onNavigate?.();
-      router.replace("/");
-      router.refresh();
+      window.location.replace("/");
     } catch (error) {
       console.error(error);
       setIsLoggingOut(false);
@@ -99,18 +95,18 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
     return (
       <ul className="site-account-menu" aria-busy={state.loading}>
         {!state.loading && state.user && (
-          <li><Link href="/certificate" onClick={onNavigate}><CertificateIcon />수료증 안내</Link></li>
+          <li><a href="/certificate" onClick={onNavigate}><CertificateIcon />수료증 안내</a></li>
         )}
-        <li><Link href="/verify-document/" onClick={onNavigate}><ShieldCheckIcon />서류진위확인</Link></li>
+        <li><a href="/verify-document/" onClick={onNavigate}><ShieldCheckIcon />서류진위확인</a></li>
         {!state.loading && (state.user ? (
           <>
-            <li><Link href="/dashboard" onClick={onNavigate}>마이페이지</Link></li>
+            <li><a href="/dashboard" onClick={onNavigate}>마이페이지</a></li>
             <li><button type="button" onClick={handleLogout} disabled={isLoggingOut} aria-busy={isLoggingOut}>로그아웃</button></li>
           </>
         ) : (
           <>
-            <li><Link href="/login" onClick={onNavigate}>로그인</Link></li>
-            <li><Link href="/signup" onClick={onNavigate}>회원가입</Link></li>
+            <li><a href="/login" onClick={onNavigate}>로그인</a></li>
+            <li><a href="/signup" onClick={onNavigate}>회원가입</a></li>
           </>
         ))}
       </ul>
@@ -124,9 +120,9 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
   if (!state.user) {
     return (
       <div className={wrapperClassName}>
-        <Link href="/login" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[42px]" : compactButtonClassName)}>로그인</Link>
-        <Link href="/signup" onClick={onNavigate} className={buttonClass("primary", "sm", isMobileHeader ? primaryButtonClassName + " min-w-[52px]" : primaryButtonClassName)}>회원가입</Link>
-        {showApply ? <Link href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></Link> : null}
+        <a href="/login" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[42px]" : compactButtonClassName)}>로그인</a>
+        <a href="/signup" onClick={onNavigate} className={buttonClass("primary", "sm", isMobileHeader ? primaryButtonClassName + " min-w-[52px]" : primaryButtonClassName)}>회원가입</a>
+        {showApply ? <a href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></a> : null}
       </div>
     );
   }
@@ -134,13 +130,13 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
   return (
     <div className={wrapperClassName}>
       {showDocumentVerification && (
-        <Link href="/verify-document/" onClick={onNavigate} className={buttonClass("secondary", "sm", compactButtonClassName)}>서류 진위확인</Link>
+        <a href="/verify-document/" onClick={onNavigate} className={buttonClass("secondary", "sm", compactButtonClassName)}>서류 진위확인</a>
       )}
-      <Link href="/dashboard" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[60px]" : compactButtonClassName)}>마이페이지</Link>
+      <a href="/dashboard" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[60px]" : compactButtonClassName)}>마이페이지</a>
       <button type="button" onClick={handleLogout} disabled={isLoggingOut} className={buttonClass("danger", "sm", logoutButtonClassName)}>
         {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
       </button>
-      {showApply ? <Link href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></Link> : null}
+      {showApply ? <a href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></a> : null}
     </div>
   );
 }
