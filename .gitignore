@@ -21,3 +21,4 @@ resetedu-*.png
 resetedu-main-check.png
 "+label*"
 "+label, text-[16px]"
+tests/browser/results.json
