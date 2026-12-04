@@ -205,12 +205,19 @@ export default {
             headers.delete("Content-Length");
             return new Response(response.body, { status: response.status, headers });
         }
-        if (!env.PREVIEW_ORIGIN && !isHome && !isCourseList) return rewriteAccountBar(await fetch(request));
+        if (!env.PREVIEW_ORIGIN && !isHome && !isCourseList) {
+            const generalResponse = env.COURSE_GUIDE_PAGES_ORIGIN
+                ? await forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, url.pathname)
+                : await fetch(request);
+            return rewriteAccountBar(generalResponse);
+        }
         if (env.PREVIEW_ORIGIN) {
             const previewOrigin = new URL(env.PREVIEW_ORIGIN);
             url.host = previewOrigin.host;
         }
-        const upstream = courseGuideResponse || await fetch(new Request(url, request));
+        const upstream = courseGuideResponse || (env.COURSE_GUIDE_PAGES_ORIGIN
+            ? await forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, url.pathname)
+            : await fetch(new Request(url, request)));
         if (!isHome && !isCourseList) return rewriteAccountBar(upstream);
         if (!upstream.ok || !upstream.headers.get("Content-Type")?.includes("text/html")) return upstream;
         const rewriter = publicAccountBar(new HTMLRewriter());
