@@ -1,0 +1,326 @@
+diff --git a/app/checkout/checkout-content.tsx b/app/checkout/checkout-content.tsx
+index 109aa1c..4ae021c 100644
+--- a/app/checkout/checkout-content.tsx
++++ b/app/checkout/checkout-content.tsx
+@@ -30,6 +30,8 @@ const CARD_APPROVAL_DELAY_MESSAGE =
+ 
+ type PortOnePaymentResponse = Awaited<ReturnType<typeof PortOne.requestPayment>>;
+ type CheckoutPaymentMethod = "card" | "transfer" | "virtualAccount" | "kakaopay";
++import { rememberNaverCheckout } from "@/lib/analytics/naver";
++
+ type PortOnePayMethod = "CARD" | "TRANSFER" | "VIRTUAL_ACCOUNT" | "EASY_PAY";
+ type CheckoutPaymentTarget = { categoryId: string; product: ApplicationProduct };
+ 
+@@ -565,6 +567,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
+         return;
+       }
+ 
++      rememberNaverCheckout(activePaymentId);
+       paymentWindowRequested = true;
+       const attribution = paymentAttribution;
+       trackEvent("checkout_start", { category: paymentTarget.categoryId, productId: paymentTarget.product.id, price: paymentTarget.product.price, ...attribution });
+diff --git a/app/payment/success/page.tsx b/app/payment/success/page.tsx
+index 9a94d82..5854b01 100644
+--- a/app/payment/success/page.tsx
++++ b/app/payment/success/page.tsx
+@@ -37,7 +37,7 @@ type ConfirmResponse = {
+   status?: string;
+   paymentStatus?: string;
+   totalAmount?: number;
+-  naverVerifiedPurchase?: { paymentId: string; amount: number } | null;
++  naverVerifiedPurchase?: { paymentId: string; orderId: string; amount: number } | null;
+   approvedAt?: string;
+   expiresAt?: string;
+   courseTitle?: string;
+@@ -395,7 +395,7 @@ function PortOnePaymentSuccessContent() {
+           if (!isDepositWaiting) {
+             const verifiedPurchase = payload.naverVerifiedPurchase;
+             if ((payload.accessStatus === "active" || (payload.educationMode === "correspondence" && payload.paymentStatus === "paid")) && verifiedPurchase?.paymentId === paymentId) {
+-              queueNaverPurchase(verifiedPurchase.paymentId, verifiedPurchase.amount);
++              queueNaverPurchase(verifiedPurchase);
+             }
+             if (payload.educationMode !== "correspondence") {
+               const entitlementCourseId =
+diff --git a/lib/analytics/naver.ts b/lib/analytics/naver.ts
+index dad8ee3..66dec38 100644
+--- a/lib/analytics/naver.ts
++++ b/lib/analytics/naver.ts
+@@ -1,14 +1,14 @@
+ const domain = "resetedu.kr";
+ const accountId = "s_282e28d6411b";
+ const successPath = "/payment/success/";
+-const purchaseMode = process.env.NEXT_PUBLIC_NAVER_PURCHASE_MODE;
+-const testSessionKey = "resetedu:naver:self-test";
++const completionPaths = new Set([successPath, "/prison-education/payment/success/"]);
++const landingStorageKey = "resetedu:naver:landing";
+ 
+-type PurchaseType = "test_purchase" | "purchase";
++type VerifiedPurchase = { paymentId: string; orderId: string; amount: number };
+ type TrackingWindow = Window & {
+   wcs?: {
+     inflow?: (domain: string) => void;
+-    trans?: (conversion: { type: PurchaseType; value: string }) => boolean;
++    trans?: (conversion: { type: "purchase"; value: string; id: string }) => boolean;
+   };
+   wcs_add?: { wa?: string };
+   wcs_do?: () => boolean;
+@@ -27,7 +27,9 @@ let lastLanding: string | undefined;
+ let pageviewSent = false;
+ let frame: HTMLIFrameElement | undefined;
+ let sdk: TrackingWindow | undefined;
+-const pendingPurchases = new Map<string, number>();
++let sdkRetryCount = 0;
++let sdkRetryTimer: number | undefined;
++const pendingPurchases = new Map<string, VerifiedPurchase>();
+ const sentPurchases = new Set<string>();
+ const sendingPurchases = new Set<string>();
+ 
+@@ -36,19 +38,18 @@ function getPage(url: URL): Page | undefined {
+ 
+   const pathname = url.pathname.replace(/\/?$/, "/");
+   // Even public course slugs can reveal the nature of a visitor's interest.
+-  const safePath = publicPaths.has(pathname)
+-    ? pathname
+-    : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) ? "/courses/detail/" : "";
+-  if (!safePath) return;
+-
+   const napm = url.searchParams.get("NaPm");
+   // Preserve the original encoded value for the SDK, after checking its format.
+-  const landingQuery = napm && /^(?=.{1,512}$)(?:(?:ct|ci|tr|hk|trx)=[a-zA-Z0-9_-]+\|)*(?:ct|ci|tr|hk|trx)=[a-zA-Z0-9_-]+$/.test(napm)
++  const landingQuery = napm && /^(?=.{1,512}$)(?:(?:ct|ci|tr|hk|trx|et|ba|aa)=[a-zA-Z0-9_.-]+\|)*(?:ct|ci|tr|hk|trx|et|ba|aa)=[a-zA-Z0-9_.-]+$/.test(napm)
+     && /(?:^|\|)tr=(?:sa|sa2)(?:\||$)/.test(napm)
+     && /(?:^|\|)ci=[a-zA-Z0-9_-]+(?:\||$)/.test(napm)
+     ? url.search.match(/(?:^\?|&)NaPm=([a-zA-Z0-9_%=|.-]+)(?=&|$)/)?.[1] ?? ""
+     : "";
+-  return { pathname, safePath, landingQuery };
++  const safePath = completionPaths.has(pathname) ? successPath
++    : publicPaths.has(pathname) ? pathname
++    : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) ? "/courses/detail/"
++    : landingQuery ? "/" : "";
++  return safePath ? { pathname, safePath, landingQuery } : undefined;
+ }
+ 
+ function setFramePage(target: TrackingWindow, page: Page) {
+@@ -73,16 +74,20 @@ function flushNaverTracking() {
+   try {
+     if (landingPage && landingPage !== page) {
+       if (!initializeNaverTracking(target, landingPage)) return;
++      if (hasSafeAttributionCookies(target) && target.wcs_do?.() === true) clearLanding();
+       landingPage = undefined;
+     }
+     if (!pageviewSent) {
+       if (!initializeNaverTracking(target, page)) return;
+-      if (landingPage === page) landingPage = undefined;
+-      pageviewSent = target.wcs_do?.() === true;
++      if (hasSafeAttributionCookies(target)) pageviewSent = target.wcs_do?.() === true;
++      if (landingPage === page && pageviewSent) {
++        landingPage = undefined;
++        clearLanding();
++      }
+     }
+-    if (pageviewSent && page.pathname === successPath) {
+-      for (const [paymentId, amount] of pendingPurchases) {
+-        void sendNaverPurchase(target, page, paymentId, amount);
++    if (completionPaths.has(page.pathname)) {
++      for (const purchase of pendingPurchases.values()) {
++        void sendNaverPurchase(target, page, purchase);
+       }
+     }
+   } catch {
+@@ -91,7 +96,7 @@ function flushNaverTracking() {
+ }
+ 
+ function loadNaverSdk() {
+-  if (frame || !currentPage) return;
++  if (frame || sdkRetryTimer !== undefined || !currentPage) return;
+   const element = document.createElement("iframe");
+   element.hidden = true;
+   element.title = "네이버 광고 측정";
+@@ -103,6 +108,13 @@ function loadNaverSdk() {
+     element.remove();
+     frame = undefined;
+     sdk = undefined;
++    if (sdkRetryCount < 3) {
++      sdkRetryCount += 1;
++      sdkRetryTimer = window.setTimeout(() => {
++        sdkRetryTimer = undefined;
++        loadNaverSdk();
++      }, 1_000 * sdkRetryCount);
++    }
+   };
+   element.addEventListener("load", () => {
+     try {
+@@ -120,6 +132,7 @@ function loadNaverSdk() {
+           return;
+         }
+         sdk = target;
++        sdkRetryCount = 0;
+         flushNaverTracking();
+       };
+       script.onerror = onFailure;
+@@ -132,43 +145,76 @@ function loadNaverSdk() {
+ }
+ 
+ export function trackNaverPage() {
+-  const next = getPage(new URL(window.location.href));
++  const url = new URL(window.location.href);
++  const next = getPage(url);
+   if (next?.landingQuery && next.landingQuery !== lastLanding) {
+     lastLanding = next.landingQuery;
+     landingPage = next;
+     pageviewSent = false;
++    try {
++      sessionStorage.setItem(landingStorageKey, `${next.safePath}?NaPm=${next.landingQuery}`);
++    } catch {
++      // The in-memory landing remains available during client-side navigation.
++    }
++  } else if (next && !lastLanding) {
++    try {
++      const stored = sessionStorage.getItem(landingStorageKey);
++      const landing = stored && getPage(new URL(stored, window.location.origin));
++      if (landing && landing.landingQuery) {
++        landingPage = landing;
++        lastLanding = landing.landingQuery;
++      }
++    } catch {
++      // Ignore unavailable storage or a malformed entry.
++    }
+   }
+   if (next?.pathname !== currentPage?.pathname) pageviewSent = false;
+-  const activePaymentId = next?.pathname === successPath
+-    ? new URLSearchParams(window.location.search).get("paymentId")
++  const activePaymentId = next && completionPaths.has(next.pathname)
++    ? url.searchParams.get("paymentId")
+     : null;
+   for (const paymentId of pendingPurchases.keys()) {
+     if (paymentId !== activePaymentId) pendingPurchases.delete(paymentId);
+   }
+-  if (next?.pathname !== currentPage?.pathname || next?.landingQuery !== currentPage?.landingQuery) {
+-    currentPage = next;
+-  }
++  if (!next || next.pathname !== currentPage?.pathname || next.landingQuery !== currentPage.landingQuery) currentPage = next;
++  if (landingPage && currentPage && landingPage.pathname === currentPage.pathname
++    && landingPage.landingQuery === currentPage.landingQuery) landingPage = currentPage;
+   loadNaverSdk();
+   flushNaverTracking();
+ }
+ 
+-export function queueNaverPurchase(paymentId: string, amount: number) {
+-  const url = new URL(window.location.href);
+-  if ((purchaseMode !== "test_purchase" && purchaseMode !== "purchase")
+-    || getPage(url)?.pathname !== successPath || url.searchParams.get("paymentId") !== paymentId
+-    || !paymentId || !Number.isSafeInteger(amount) || amount <= 0) return;
++function clearLanding() {
++  try {
++    sessionStorage.removeItem(landingStorageKey);
++  } catch {
++    // Session storage is optional for attribution.
++  }
++}
+ 
+-  if (purchaseMode === "test_purchase") {
+-    try {
+-      if (sessionStorage.getItem(testSessionKey) !== "1") return;
+-    } catch {
+-      return;
+-    }
++export function queueNaverPurchase(purchase: VerifiedPurchase) {
++  const { paymentId, orderId, amount } = purchase;
++  const url = new URL(window.location.href);
++  const page = getPage(url);
++  if (!page || !completionPaths.has(page.pathname) || url.searchParams.get("paymentId") !== paymentId
++    || !/^[a-f0-9]{64}$/.test(orderId) || !Number.isSafeInteger(amount) || amount <= 0) return;
++  try {
++    const expiresAt = Number(localStorage.getItem(`resetedu:naver:checkout:${paymentId}`));
++    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
++  } catch {
++    return;
+   }
+-  pendingPurchases.set(paymentId, amount);
++  pendingPurchases.set(paymentId, purchase);
+   trackNaverPage();
+ }
+ 
++export function rememberNaverCheckout(paymentId: string) {
++  try {
++    // Bound retries to a checkout observed by this browser, including delayed deposits.
++    localStorage.setItem(`resetedu:naver:checkout:${paymentId}`, String(Date.now() + 20 * 86_400_000));
++  } catch {
++    // Without persistent storage, skip tracking to avoid duplicates on reload.
++  }
++}
++
+ function hasSafeAttributionCookies(target: TrackingWindow) {
+   // The SDK can embed landing URLs and referrers from cookies written by older installations.
+   // Read only. A fresh qualifying ad click can populate safe attribution via inflow().
+@@ -176,38 +222,52 @@ function hasSafeAttributionCookies(target: TrackingWindow) {
+     const match = /^(?:NA_SA|NA_DA)=(.*)$/.exec(cookie);
+     if (!match) return true;
+ 
+-    return target.atob(match[1]).split("|").every((field) => {
+-      if (field.startsWith("r=")) return field === "r=";
+-      if (!field.startsWith("u=")) return true;
+-      const url = new URL(decodeURIComponent(field.slice(2)));
+-      const page = getPage(url);
+-      return Boolean(page && url.protocol === "https:" && !url.username && !url.password
+-        && url.pathname === page.safePath && !url.hash
+-        && (!url.search || url.search === `?NaPm=${page.landingQuery}`));
+-    });
++    try {
++      return target.atob(match[1]).split("|").every((field) => {
++        if (field.startsWith("r=")) return field === "r=";
++        if (!field.startsWith("u=")) return true;
++        const url = new URL(decodeURIComponent(field.slice(2)));
++        const page = getPage(url);
++        return Boolean(page && url.protocol === "https:" && !url.username && !url.password
++          && url.pathname === page.safePath && !url.hash
++          && (!url.search || url.search === `?NaPm=${page.landingQuery}`));
++      });
++    } catch {
++      return false;
++    }
+   });
+ }
+ 
+-async function sendNaverPurchase(target: TrackingWindow, page: Page, paymentId: string, amount: number) {
+-  const type = purchaseMode;
+-  if ((type !== "test_purchase" && type !== "purchase") || sendingPurchases.has(paymentId)) return;
++async function sendNaverPurchase(target: TrackingWindow, page: Page, { paymentId, orderId, amount }: VerifiedPurchase) {
++  if (!navigator.onLine || sendingPurchases.has(paymentId)) return;
+ 
+-  const key = `resetedu:naver:${type}:${paymentId}`;
++  const key = `resetedu:naver:purchase:${paymentId}`;
+   const send = () => {
+     const url = new URL(window.location.href);
+-    if (currentPage !== page || target !== sdk || !pageviewSent
+-      || getPage(url)?.pathname !== successPath || url.searchParams.get("paymentId") !== paymentId
++    if (currentPage !== page || target !== sdk
++      || getPage(url)?.pathname !== page.pathname || url.searchParams.get("paymentId") !== paymentId
++      || target.wcs_add?.wa !== accountId
+       || typeof target.wcs?.trans !== "function") return;
+ 
+     const sent = sentPurchases.has(key) || localStorage.getItem(key) === "1"
+-      || (type === "purchase" && localStorage.getItem(`resetedu:ga:naver_purchase_conversion:${paymentId}`) === "1");
++      || localStorage.getItem(`resetedu:ga:naver_purchase_conversion:${paymentId}`) === "1";
+     // The SDK returns whether transport accepted the request for dispatch.
+     // This is not a receipt or a reporting/attribution acknowledgment.
+-    if (!sent && (!hasSafeAttributionCookies(target)
+-      || target.wcs.trans({ type, value: String(amount) }) !== true)) return;
++    if (!sent) {
++      if (!hasSafeAttributionCookies(target)) return;
++      if (target.wcs.trans({ type: "purchase", value: String(amount), id: orderId }) !== true) {
++        // The SDK writes its duplicate marker before attempting transport.
++        const marker = target.btoa(`purchase|${orderId}`);
++        if (target.document.cookie.split(/;\s*/).includes(`NA_TRIDTP=${marker}`)) {
++          target.document.cookie = `NA_TRIDTP=; Max-Age=0; Path=/payment; Domain=${domain}`;
++        }
++        return;
++      }
++    }
+     pendingPurchases.delete(paymentId);
+     sentPurchases.add(key);
+     if (!sent) localStorage.setItem(key, "1");
++    localStorage.removeItem(`resetedu:naver:checkout:${paymentId}`);
+   };
+ 
+   sendingPurchases.add(paymentId);

@@ -1,0 +1,45 @@
+window.addEventListener("load", (function installCards() {
+    const key = "data-home-card-release";
+    const desktop = document.getElementById("approved-desktop-cards");
+    const mobile = document.getElementById("approved-mobile-cards");
+    const pairs = [
+        ['section[aria-label="핵심 서비스 특징"]:not([data-home-card-release])', desktop],
+        ['details[class*="home-premium-intro_mobileFeatures__"]:not([data-home-card-release])', mobile],
+    ];
+    const copies = new Map();
+
+    function synchronize() {
+        if (location.pathname === "/") {
+            for (const heading of document.querySelectorAll("h2")) {
+                if (heading.textContent.trim() !== "실제 이용회원 후기") continue;
+                const notice = heading.nextElementSibling;
+                if (notice?.tagName === "P" &&
+                    notice.textContent.trim() === "결제와 이용 사실이 확인되고 관리자 승인을 마친 후기만 공개합니다.") {
+                    notice.hidden = true;
+                }
+            }
+        }
+
+        for (const [selector, template] of pairs) {
+            const original = location.pathname === "/" && document.querySelector(selector);
+            const previous = copies.get(selector);
+            if (previous?.original === original) continue;
+            if (previous) {
+                previous.original.removeAttribute("data-home-card-original");
+                previous.copy.remove();
+                copies.delete(selector);
+            }
+            if (!original || original.querySelectorAll("article").length !== 5) continue;
+            const copy = template.content.firstElementChild.cloneNode(true);
+            copy.setAttribute(key, "");
+            if (original.open) copy.open = true;
+            original.before(copy);
+            original.setAttribute("data-home-card-original", "");
+            copies.set(selector, { original, copy });
+        }
+    }
+
+    synchronize();
+    new MutationObserver(synchronize).observe(document.body, { childList: true, subtree: true });
+    window.addEventListener("popstate", synchronize);
+}), { once: true });

@@ -1,0 +1,15 @@
+<template id="resetedu-account-bar">
+  <nav aria-label="계정 메뉴" class="site-account-bar" data-account-bar-release>
+    <div class="site-account-bar-inner">
+      <span class="site-account-bar-tagline">온라인 재범방지교육 전문기관</span>
+      <ul class="site-account-menu">
+        <li data-account-member><a href="/certificate/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h5M9 13h6M9 17h4"/><path d="m9 9 1.5 1.5L13 8"/></svg>수료증 안내</a></li>
+        <li><a href="/verify-document/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 19 6v5c0 4.4-2.8 7.8-7 10-4.2-2.2-7-5.6-7-10V6z"/><path d="m9 12 2 2 4-5"/></svg>서류진위확인</a></li>
+        <li data-account-guest><a href="/login/">로그인</a></li>
+        <li data-account-guest><a href="/signup/">회원가입</a></li>
+        <li data-account-member><a href="/dashboard/">마이페이지</a></li>
+        <li data-account-member><button type="button" data-account-logout>로그아웃</button></li>
+      </ul>
+    </div>
+  </nav>
+</template>

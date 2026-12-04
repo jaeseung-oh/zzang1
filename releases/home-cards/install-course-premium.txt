@@ -1,0 +1,34 @@
+window.addEventListener("load", () => {
+    const template = document.getElementById("course-premium-preview");
+    if (!template) return;
+    const summaries = JSON.parse(template.dataset.summaries || "{}");
+
+    function synchronize() {
+        if (location.pathname !== "/courses/") return;
+        const main = document.querySelector("main.keep-korean");
+        const list = main?.querySelector('aside[aria-label="교육유형 선택"]');
+        const layout = list?.parentElement;
+        const content = list?.nextElementSibling;
+        const mobileList = content?.querySelector('input[placeholder="교육명 검색"]')?.parentElement;
+        const placeholder = mobileList?.previousElementSibling;
+        const section = layout?.closest("section");
+        if (!section || !placeholder?.querySelector("h2")?.textContent.includes("왼쪽에서 교육유형을 선택해 주세요")) return;
+
+        if (!content.querySelector(".course-premium")) {
+            section.parentElement.classList.add("course-catalog-shell");
+            section.classList.add("course-catalog-section");
+            layout.classList.add("course-catalog-layout");
+            layout.id = "course-catalog";
+            mobileList.querySelector("input + div")?.classList.add("course-catalog-mobile-grid");
+            placeholder.style.setProperty("display", "none", "important");
+            content.append(template.content.cloneNode(true));
+        }
+
+        for (const link of layout.querySelectorAll('a[href^="/courses/"]')) {
+            const summary = summaries[link.getAttribute("href")];
+            if (summary && !link.title) link.title = summary;
+        }
+    }
+    synchronize();
+    new MutationObserver(synchronize).observe(document.body, { childList: true, subtree: true });
+}, { once: true });

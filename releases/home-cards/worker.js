@@ -1,0 +1,236 @@
+import content from "./content.json";
+
+import installCards from "./install-cards.txt";
+import courseIcons from "./course-icons.txt";
+import coursePremiumCss from "../../app/courses/course-premium.css";
+import coursePremiumContent from "./course-premium-content.txt";
+import installCoursePremium from "./install-course-premium.txt";
+import accountBarCss from "../../app/components/account-bar.css";
+import accountBarLegacyCss from "./account-bar-legacy.txt";
+import accountBarMarkup from "./account-bar-markup.txt";
+import installAccountBar from "./install-account-bar.txt";
+import preventionPlanSample from "../../public/재발방지계획서 최종.jpg";
+import actionPlanSample from "../../public/실천계획서 최종.jpg";
+import pledgeSample from "../../public/서약서 최종.jpg";
+
+const markup = `<style>[data-home-card-original]{display:none!important}${content.css}</style>
+<template id="approved-desktop-cards">${content.desktop}</template>
+<template id="approved-mobile-cards">${content.mobile}</template>
+<script>${installCards}</script>`;
+
+function publicAccountBar(rewriter) {
+    return rewriter
+        .on("head", { element(element) {
+            element.append(`<style id="resetedu-account-bar-style">${accountBarCss}\n${accountBarLegacyCss}</style>`, { html: true });
+        } })
+        .on("body", { element(element) {
+            element.append(`${accountBarMarkup}<script>${installAccountBar}</script>`, { html: true });
+        } });
+}
+
+function rewriteHtml(response, rewriter) {
+    const headers = new Headers(response.headers);
+    headers.delete("ETag");
+    headers.delete("Content-Length");
+    return rewriter.transform(new Response(response.body, { status: response.status, headers }));
+}
+
+const prisonAdminMenu = `<script>(() => {
+    const href = "/admin/prison-education/";
+    function addMenuItem() {
+        const heading = Array.from(document.querySelectorAll("aside h1"))
+            .find((element) => element.textContent.trim() === "관리자 페이지");
+        const menu = heading?.closest("aside")?.querySelector("nav");
+        if (!menu || Array.from(menu.querySelectorAll("a")).some((link) =>
+            new URL(link.href).pathname.replace(/\\/?$/, "/") === href)) return;
+        const template = menu.querySelector('a[href="/admin/counseling"]') || menu.querySelector("a");
+        if (!template || template.children.length < 2) return;
+        const link = template.cloneNode(true);
+        link.href = href;
+        link.className = "min-w-0 rounded-xl px-3 py-2.5 text-sm font-semibold transition lg:px-4 lg:py-3 bg-[#f8fafc] text-slate-700 hover:bg-[#eef4ff]";
+        link.children[0].textContent = "교육관리";
+        link.children[1].textContent = "수용자교육 관리";
+        menu.firstElementChild.after(link);
+    }
+    new MutationObserver(addMenuItem).observe(document.body, { childList: true, subtree: true });
+    addMenuItem();
+})();</script>`;
+
+const prisonPages = new Set([
+    "/prison-education/", "/prison-education/checkout/", "/prison-education/payment/success/",
+    "/admin/prison-education/", "/verify-document/",
+]);
+
+const courseGuidePages = new Set([
+    "/", "/verify-document/",
+    ...[
+        "dui-prevention", "fraud-prevention", "violence-prevention",
+        "gambling-relapse-prevention", "sexual-offense-prevention",
+        "prostitution-prevention", "drug-addiction-relapse-prevention",
+        "digital-crime-prevention", "reckless-retaliatory-driving-prevention",
+        "defamation-insult-prevention", "unlicensed-driving-prevention",
+        "hangover-driving-prevention", "voice-phishing-prevention",
+        "digital-sexual-crime-prevention", "legal-compliance-awareness",
+        "obstruction-public-duty-prevention", "gambling-venue-prevention",
+        "corporate-crime-prevention", "property-crime-prevention",
+        "school-violence-prevention", "domestic-violence-prevention",
+    ].map((slug) => `/courses/${slug}/`),
+]);
+
+const courseGuideImages = new Map([
+    [encodeURI("/재발방지계획서 최종.jpg"), preventionPlanSample],
+    [encodeURI("/실천계획서 최종.jpg"), actionPlanSample],
+    [encodeURI("/서약서 최종.jpg"), pledgeSample],
+]);
+
+function forward(request, origin, pathname) {
+    const destination = new URL(request.url);
+    const target = new URL(origin);
+    destination.protocol = target.protocol;
+    destination.host = target.host;
+    destination.pathname = pathname;
+    const headers = new Headers(request.headers);
+    headers.delete("Cookie");
+    return fetch(new Request(destination, request), { headers, redirect: "manual" });
+}
+
+function servePrisonRelease(request, env, url) {
+    if (!env.PRISON_PAGES_ORIGIN) return null;
+    const path = url.pathname;
+    if (!["GET", "HEAD"].includes(request.method)) return null;
+    if (/^\/__prison-release\/(?:_next|images|fonts)\//.test(path)) {
+        return forward(request, env.PRISON_PAGES_ORIGIN, path.slice("/__prison-release".length));
+    }
+    const pagePath = path.replace(/\/index\.(?:html|txt)$/, "/").replace(/\/?$/, "/");
+    if (prisonPages.has(pagePath)) {
+        if (pagePath === "/prison-education/payment/success/" &&
+            !url.searchParams.get("paymentId")?.startsWith("prison-") &&
+            !url.searchParams.get("code")) {
+            return new Response("수용자교육 결제번호를 확인해 주세요.", { status: 400 });
+        }
+        if (path === pagePath.slice(0, -1)) {
+            const location = new URL(url);
+            location.pathname = pagePath;
+            return Response.redirect(location, 308);
+        }
+        return forward(request, env.PRISON_PAGES_ORIGIN, path).then((response) => {
+            const headers = new Headers(response.headers);
+            headers.set("Cache-Control", "no-store");
+            headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+            headers.set("X-Content-Type-Options", "nosniff");
+            headers.set("X-Frame-Options", "DENY");
+            headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+            headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+            headers.set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
+            headers.set("X-ResetEdu-Prison-Release", "scoped");
+            if (!env.PREVIEW_ORIGIN && pagePath === "/prison-education/") {
+                headers.delete("X-Robots-Tag");
+            } else if (pagePath === "/admin/prison-education/") {
+                headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+            }
+            return new Response(response.body, { status: response.status, headers });
+        });
+    }
+    return null;
+}
+
+async function serveCourseGuideRelease(request, env, url) {
+    if (!["GET", "HEAD"].includes(request.method)) return null;
+    const path = url.pathname;
+    const image = courseGuideImages.get(path);
+    if (image) {
+        return new Response(request.method === "HEAD" ? null : image, {
+            headers: {
+                "Content-Type": "image/jpeg",
+                "Content-Length": String(image.byteLength),
+                "Cache-Control": "no-store",
+            },
+        });
+    }
+    if (!env.COURSE_GUIDE_PAGES_ORIGIN) return null;
+    const assetPrefix = "/__course-guide-release";
+    if (path.startsWith(assetPrefix + "/_next/")) {
+        return forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, path.slice(assetPrefix.length));
+    }
+    const pagePath = path.replace(/\/index\.(?:html|txt)$/, "/").replace(/\/?$/, "/");
+    if (!courseGuidePages.has(pagePath)) return null;
+    if (path === pagePath.slice(0, -1)) {
+        const location = new URL(url);
+        location.pathname = pagePath;
+        return Response.redirect(location, 308);
+    }
+    const response = await forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, path);
+    if (!response.ok) return null;
+    const headers = new Headers(response.headers);
+    headers.set("X-ResetEdu-Course-Guide", "scoped");
+    headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
+    if (!env.PREVIEW_ORIGIN) headers.delete("X-Robots-Tag");
+    return new Response(response.body, { status: response.status, headers });
+}
+
+export default {
+    async fetch(request, env) {
+        const url = new URL(request.url);
+        if (url.pathname === "/naver-tracking/") return fetch(request);
+        // These routes must load the document for their own build before fetching chunks.
+        const flightPath = url.pathname.replace(/(?:\/index)?\.txt$/, "/");
+        if (request.method === "GET" && request.headers.get("RSC") === "1" &&
+            flightPath !== url.pathname && (flightPath === "/courses/" || prisonPages.has(flightPath))) {
+            url.pathname = flightPath;
+            url.searchParams.delete("_rsc");
+            return new Response(null, { status: 307, headers: { Location: url.href, "Cache-Control": "no-store" } });
+        }
+        const courseGuideResponse = await serveCourseGuideRelease(request, env, url);
+        const isHome = request.method === "GET" && url.pathname === "/";
+        const isCourseList = request.method === "GET" && url.pathname === "/courses/";
+        const adminPath = /^\/admin(?:\/|$)/.test(url.pathname);
+        const needsAccountBar = request.method === "GET" && !adminPath;
+        function rewriteAccountBar(response) {
+            if (!needsAccountBar || !response.ok || !response.headers.get("Content-Type")?.includes("text/html")) return response;
+            return rewriteHtml(response, publicAccountBar(new HTMLRewriter()));
+        }
+        if (courseGuideResponse && !isHome) return rewriteAccountBar(courseGuideResponse);
+        const prisonResponse = servePrisonRelease(request, env, url);
+        if (prisonResponse) return Promise.resolve(prisonResponse).then(rewriteAccountBar);
+        const isAdmin = request.method === "GET" && adminPath && request.headers.get("Accept")?.includes("text/html");
+        if (isAdmin && !env.PREVIEW_ORIGIN) {
+            const upstream = await fetch(request);
+            if (!upstream.ok || !upstream.headers.get("Content-Type")?.includes("text/html")) return upstream;
+            const response = new HTMLRewriter()
+                .on("body", { element(element) { element.append(prisonAdminMenu, { html: true }); } })
+                .transform(upstream);
+            const headers = new Headers(response.headers);
+            headers.set("Cache-Control", "no-store");
+            headers.delete("ETag");
+            headers.delete("Content-Length");
+            return new Response(response.body, { status: response.status, headers });
+        }
+        if (!env.PREVIEW_ORIGIN && !isHome && !isCourseList) return rewriteAccountBar(await fetch(request));
+        if (env.PREVIEW_ORIGIN) {
+            const previewOrigin = new URL(env.PREVIEW_ORIGIN);
+            url.host = previewOrigin.host;
+        }
+        const upstream = courseGuideResponse || await fetch(new Request(url, request));
+        if (!isHome && !isCourseList) return rewriteAccountBar(upstream);
+        if (!upstream.ok || !upstream.headers.get("Content-Type")?.includes("text/html")) return upstream;
+        const rewriter = publicAccountBar(new HTMLRewriter());
+        if (isCourseList) {
+            const catalogStyles = `
+<style id="course-type-icons">${courseIcons}</style>
+<style id="course-premium-styles">${coursePremiumCss}</style>`;
+            rewriter.on("head", { element(element) { element.append(catalogStyles, { html: true }); } });
+        }
+        const pageMarkup = isHome ? markup : `
+${coursePremiumContent}
+<script>${installCoursePremium}</script>`;
+        const response = rewriter
+            .on("body", { element(element) { element.append(pageMarkup, { html: true }); } })
+            .transform(upstream);
+        const headers = new Headers(response.headers);
+        headers.set("Cache-Control", "no-store");
+        if (isHome) headers.set("X-ResetEdu-Home-Cards", "approved");
+        headers.delete("ETag");
+        headers.delete("Content-Length");
+        return new Response(response.body, { status: response.status, headers });
+    },
+};

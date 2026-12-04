@@ -1,0 +1,71 @@
+body:not(.reset-admin-route) > .global-site-header {
+  --account-bar-height: 36px;
+  padding-top: var(--account-bar-height);
+}
+
+body:not(.reset-admin-route) > .global-site-header:has(> .site-account-bar:not([data-account-bar-release])) {
+  padding-top: 0;
+}
+
+body:not(.reset-admin-route) > .global-site-header:not(:has(> .site-account-bar))::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--account-bar-height);
+  background: #F5F7FA;
+  border-bottom: 1px solid #E5E7EB;
+}
+
+.global-site-header > [data-account-bar-release] {
+  position: absolute;
+  inset: 0 0 auto;
+}
+
+body.reset-admin-route > .global-site-header > [data-account-bar-release] {
+  display: none;
+}
+
+[data-account-bar-release] [data-account-member] {
+  display: none;
+}
+
+.global-site-header:not(:has(a:is([href="/dashboard"],[href="/dashboard/"]):not(.site-account-bar a)))
+  [data-account-bar-release] .site-account-menu > li:nth-child(2)::before {
+  display: none;
+}
+
+.global-site-header:has(a:is([href="/dashboard"],[href="/dashboard/"]):not(.site-account-bar a)) [data-account-member] {
+  display: flex;
+}
+
+.global-site-header:has(a:is([href="/dashboard"],[href="/dashboard/"]):not(.site-account-bar a)) [data-account-guest],
+.global-site-header:not(:has(a:is([href="/login"],[href="/login/"]):not(.site-account-bar a))) [data-account-guest] {
+  display: none;
+}
+
+body:not(.reset-admin-route) > .global-site-header
+  :is(.mobile-auth-nav, .mobile-auth-loading, nav[aria-label="계정 메뉴"]:not([data-account-bar-release]):not(.site-account-bar),
+  nav[aria-label="주요 메뉴"] a:is([href="/certificate"],[href="/certificate/"]),
+  .mobile-menu-panel a:is([href="/certificate"],[href="/certificate/"]),
+  .desktop-header-row > div:last-child a:is([href="/login"],[href="/login/"],[href="/signup"],[href="/signup/"],[href="/dashboard"],[href="/dashboard/"],[href="/verify-document/"]),
+  .desktop-header-row > div:last-child button) {
+  display: none !important;
+}
+
+body:not(.reset-admin-route) > .global-site-header
+  .desktop-header-row > div:last-child:is([aria-label="인증 상태 확인 중"], :has(a:is([href="/login"],[href="/login/"],[href="/dashboard"],[href="/dashboard/"]))) {
+  width: 128px;
+  flex: none;
+}
+
+@media (max-width: 1023px) {
+  body:not(.reset-admin-route) > .global-site-header {
+    --account-bar-height: 45px;
+  }
+
+  body:not(.reset-admin-route) > .global-site-header:has(> [data-account-bar-release]) .mobile-menu-panel {
+    position: absolute !important;
+    top: 100% !important;
+    max-height: calc(100dvh - 8.5rem) !important;
+  }
+}

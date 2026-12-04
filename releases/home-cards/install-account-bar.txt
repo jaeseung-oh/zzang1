@@ -1,0 +1,30 @@
+(() => {
+    const template = document.getElementById("resetedu-account-bar");
+    if (!template) return;
+
+    function mount() {
+        const header = document.querySelector("header.global-site-header");
+        if (!header || header.querySelector(":scope > .site-account-bar")) return;
+        const bar = template.content.firstElementChild.cloneNode(true);
+        bar.querySelector("[data-account-logout]").addEventListener("click", () => {
+            const actions = header.querySelectorAll(
+                'nav[aria-label="계정 메뉴"]:not([data-account-bar-release]) button, .desktop-header-row > div:last-child button, .mobile-auth-nav button',
+            );
+            const logout = [...actions].find(button => button.textContent.trim() === "로그아웃");
+            if (logout && !logout.disabled) logout.click();
+        });
+        header.append(bar);
+    }
+
+    // Legacy header controls remain mounted so their existing auth subscription and logout handler remain active.
+    function start() {
+        mount();
+        new MutationObserver(mount).observe(document.body, { childList: true, subtree: true });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start, { once: true });
+    } else {
+        start();
+    }
+})();

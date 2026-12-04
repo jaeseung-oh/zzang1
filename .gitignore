@@ -20,3 +20,4 @@ tmp-screenshots/
 resetedu-*.png
 resetedu-main-check.png
 "+label*"
+"+label, text-[16px]"
