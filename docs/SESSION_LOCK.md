@@ -1,6 +1,6 @@
 # 세션 잠금 (SESSION LOCK)
 
-**현재 상태: 잠금 없음 (UNLOCKED)**
+**현재 상태: 잠금 중 — Codex / 2026-12-04T13:23Z / Google Ads 구매 전환 검증 및 수정**
 
 ---
 
