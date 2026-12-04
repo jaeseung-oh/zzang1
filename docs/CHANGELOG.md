@@ -7,6 +7,22 @@
 
 ---
 
+## 2026-12-04 (Google Ads 전환 추적 수정)
+
+### [수정] Google Ads 구매 전환 추적 — event_callback 패턴 적용
+- `lib/analytics/ga.ts`: `trackGoogleAdsPurchaseConversionOnce()` 개선
+  - 모듈 수준 `_conversionInProgress: Set<string>` 추가 (세션 내 중복 큐잉 차단)
+  - `event_callback` 추가 (전송 완료 후 `markTracked()` 호출, 콜백 전 재로드 시 재시도 허용)
+  - `event_timeout: 3000` 추가 (SDK 블록 상황 처리)
+- `app/payment/success/page.tsx`: GA4 `purchase` 이벤트 items 익명화
+  - `item_id`: `productId` → `course-{tier}` (범죄유형 제거)
+  - `item_name`: `courseTitle` → 수료유형 명칭 (범죄유형 제거)
+- `.env.example`: `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` 추가
+- `test/google-ads-conversion-regression.test.mjs`: 6개 테스트 추가
+- **운영 배포 미완료** — 별도 승인 후 `.env.local` 설정 + 빌드 + 배포 필요
+
+---
+
 ## 2026-12-04
 
 ### [배포] 홈페이지 레이아웃 복구

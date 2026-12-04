@@ -11,9 +11,6 @@ declare global {
   interface Window {
     dataLayer?: unknown[];
     gtag?: (...args: unknown[]) => void;
-    wcs?: { cnv?: (type: string, value?: string) => unknown; inflow?: (domain: string) => void };
-    wcs_do?: (params?: unknown) => void;
-    _nasa?: Record<string, unknown>;
   }
 }
 
@@ -109,37 +106,34 @@ export function trackPurchaseOnce(params: { transaction_id: string; value?: numb
   return sent;
 }
 
+// 페이지 세션 내 동일 거래 중복 발송 방지용 메모리 집합
+// localStorage 기록 전 재로드가 발생해도 이중 발송 차단
+const _conversionInProgress = new Set<string>();
+
 export function trackGoogleAdsPurchaseConversionOnce(params: { transaction_id: string; value?: number; currency?: string }) {
-  if (!params.transaction_id || typeof window === "undefined" || typeof window.gtag !== "function" || isAlreadyTracked("ads_purchase_conversion", params.transaction_id)) {
+  if (!params.transaction_id || typeof window === "undefined" || typeof window.gtag !== "function") {
     return false;
   }
-
   if (!isProductionAnalyticsHost(window.location.hostname)) return false;
   if (!googleAdsPurchaseConversionSendTo) return false;
+  // localStorage: 이전 세션에서 이미 전송 완료된 경우 차단
+  if (isAlreadyTracked("ads_purchase_conversion", params.transaction_id)) return false;
+  // 메모리: 현재 세션에서 이미 큐잉된 경우 차단 (콜백 미수신 상태 포함)
+  if (_conversionInProgress.has(params.transaction_id)) return false;
 
+  _conversionInProgress.add(params.transaction_id);
   window.gtag("event", "conversion", {
     send_to: googleAdsPurchaseConversionSendTo,
     transaction_id: params.transaction_id,
     value: params.value,
     currency: params.currency || "KRW",
+    // 네트워크 요청 완료 후 localStorage에 기록 — 콜백 미발동 시 재시도 허용
+    // event_timeout: 콜백이 3초 내 미수신 시 강제 호출 (SDK 블록 등 비정상 상황 처리)
+    event_callback: () => {
+      markTracked("ads_purchase_conversion", params.transaction_id);
+    },
+    event_timeout: 3000,
   });
-  markTracked("ads_purchase_conversion", params.transaction_id);
-  return true;
-}
-
-export function trackNaverPurchaseConversionOnce(params: { transaction_id: string; value?: number }) {
-  if (!params.transaction_id || typeof window === "undefined" || isAlreadyTracked("naver_purchase_conversion", params.transaction_id)) {
-    return false;
-  }
-
-  if (!isProductionAnalyticsHost(window.location.hostname)) return false;
-  if (typeof window.wcs_do !== "function" || typeof window.wcs?.cnv !== "function") return false;
-
-  const value = typeof params.value === "number" && Number.isFinite(params.value) ? String(Math.round(params.value)) : undefined;
-  window._nasa = window._nasa || {};
-  window._nasa["cnv"] = window.wcs.cnv("1", value);
-  window.wcs_do(window._nasa);
-  markTracked("naver_purchase_conversion", params.transaction_id);
   return true;
 }
 

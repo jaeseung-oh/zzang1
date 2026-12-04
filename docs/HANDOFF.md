@@ -11,9 +11,9 @@
 | 마지막 작업 AI | Claude Code (claude-sonnet-4-6) |
 | 작업 완료 일시 | 2026-12-04 (UTC) |
 | 현재 브랜치 | `main` |
-| 최신 커밋 | `9f888aa` — Add verification infrastructure: session lock, Playwright tests, deploy safety guards |
+| 최신 커밋 | 이번 세션 커밋 (아래 테스트 결과 섹션 참조) |
 | 원격 저장소 | github.com/jaeseung-oh/zzang1.git |
-| 운영 배포 여부 | 이번 세션에서 운영 배포 없음 (테스트 인프라 구축) |
+| 운영 배포 여부 | 이번 세션에서 운영 배포 없음 (코드 수정 완료, 별도 승인 대기) |
 
 ---
 
@@ -59,25 +59,65 @@
 
 ---
 
+## 완료한 작업 — 이번 세션 (Google Ads 전환 추적 수정)
+
+### 6. Google Ads 전환 추적 코드 수정
+
+#### 6-1. 전환 레이블 환경변수 설정
+- `.env.example`에 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` 추가
+- 주석으로 "NEXT_PUBLIC_* 이므로 비밀이 아님" 명시
+
+#### 6-2. `lib/analytics/ga.ts` — `event_callback` 패턴 적용
+- `trackGoogleAdsPurchaseConversionOnce()` 함수 개선:
+  - 모듈 수준 `_conversionInProgress: Set<string>` 추가 → 세션 내 동일 거래 중복 큐잉 차단
+  - `event_callback` 추가 → 네트워크 전송 완료 후 `markTracked()` 호출 (이전: gtag() 직후 즉시 호출)
+  - `event_timeout: 3000` 추가 → 3초 내 콜백 미수신 시 강제 호출(SDK 블록 상황 처리)
+  - 페이지 재로드 전 콜백이 미발동된 경우 localStorage 미기록 → 재시도 가능
+  - `transaction_id` 기반 Google 측 중복 제거로 재시도 중복 집계 방지
+
+#### 6-3. `app/payment/success/page.tsx` — GA4 items 익명화
+- `item_id: productId` → `item_id: \`course-${_courseTier}\`` (`basic`/`advanced`/`counseling`/`correspondence`)
+- `item_name: payload.courseTitle` → `_tierItemNames[_courseTier]` (범죄유형 미포함 수료유형 명칭)
+- 사유: 광고 측정 데이터에 범죄유형별 교육과정명이 포함되지 않도록
+
+#### 6-4. 테스트 추가 (6개)
+- `event_callback` 존재 여부
+- `event_timeout` 존재 여부
+- `_conversionInProgress` Set 존재 여부
+- `markTracked`가 `event_callback` 내에서 호출되는지 (순서 검증)
+- `item_id: productId` 직접 사용 여부 (부재 검증)
+- `item_name: courseTitle` 직접 사용 여부 (부재 검증)
+
+#### 6-5. AGENTS.md 테스트 카운트 갱신
+- 304 → 335 (실제 `npm test` 결과 기준)
+
+---
+
 ## 미완료 작업 / 다음 세션에서 수행할 사항
 
-### 우선순위 높음
+### 우선순위 높음 (사용자 승인 필요)
 
-1. **Google Ads 전환 레이블 설정 및 배포** (별도 사용자 승인 필요)
-   - 작업: Cloudflare Pages `zzang1` 프로젝트 환경 변수에 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL = [레이블]` 추가
-   - Google Ads 계정에서 전환 액션 레이블 값을 먼저 확인해야 함
-   - 환경 변수 추가 후 재빌드·재배포 필수 (`NEXT_PUBLIC_` 변수는 빌드 타임 번들링)
-   - `.env.example`에 항목 추가 필요
+1. **운영 배포** — 코드 수정 완료, 운영 적용은 별도 승인 필요
+   - 준비 사항:
+     1. 로컬 `.env.local`에 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` 추가
+     2. `npm run build` 실행 → `out/` 생성
+     3. `npm run cf:deploy:pages` 실행 (배포 스크립트가 번들 내 레이블 존재 여부 자동 확인)
+   - 또는: Cloudflare Pages 대시보드에서 환경변수 설정 후 CI 빌드·배포
 
-2. **12월 3일 2건 Supabase DB 직접 조회** (사용자 직접 확인 또는 별도 승인 필요)
-   - `google_gclid` 컬럼 값 확인 → 실제 Google Ads 유료 클릭 여부 판단
-   - 현재 관리자 "Google 2건"이 유료 광고 클릭인지 오가닉인지 미확인
+2. **12월 3일 2건 Supabase DB 직접 조회** (사용자 직접 확인)
+   ```sql
+   SELECT order_id, google_gclid, traffic_source, paid_at, amount
+   FROM payments
+   WHERE DATE(paid_at AT TIME ZONE 'Asia/Seoul') = '2026-12-03'
+     AND traffic_source = 'Google'
+   ORDER BY paid_at DESC;
+   ```
 
 ### 우선순위 보통
 
-3. **가상계좌 전환 처리 개선** (옵션)
+3. **가상계좌 전환 처리 개선** (구조적 한계, Conversion API 필요)
    - 현재: 가상계좌 입금 완료 후 사용자 재방문 없이는 Google Ads 전환 집계 불가
-   - 해결책: Google Ads Conversion API(서버사이드) 구현 — 복잡도 높음
+   - 해결책: Google Ads Conversion API(서버사이드) — 민감 카테고리 정책 검토 필요
 
 4. **관리자 Google/Google Ads 집계 구분** (옵션)
    - `google_gclid IS NOT NULL` 조건으로 Google Ads 유료 클릭 별도 집계
@@ -111,8 +151,10 @@
 | 실행 일시 | 명령 | 결과 |
 |-----------|------|------|
 | 2026-12-04 (직전 세션) | `npm test` | 287/287 통과 |
-| 2026-12-04 (이번 세션) | `npm test` | 329/329 통과 (25개 HTML 출력 테스트 추가) |
-| 2026-12-04 (이번 세션) | `npm run test:browser` | 54/54 통과 (desktop-chrome + mobile-chrome) |
+| 2026-12-04 (이전 세션) | `npm test` | 329/329 통과 (25개 HTML 출력 테스트 추가) |
+| 2026-12-04 (이전 세션) | `npm run test:browser` | 54/54 통과 (desktop-chrome + mobile-chrome) |
+| 2026-12-04 (이번 세션) | `npm test` | 335/335 통과 (6개 Google Ads 전환 추적 테스트 추가) |
+| 2026-12-04 (이번 세션) | `npm run test:browser` | 54/54 통과 (레이아웃 미변경, 회귀 없음 확인) |
 
 ---
 

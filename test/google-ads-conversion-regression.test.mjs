@@ -61,6 +61,37 @@ test("ga.ts에 중복 방지 로직이 존재한다", () => {
   assert.ok(gaSource.includes("ads_purchase_conversion"), "ads_purchase_conversion 키 없음");
 });
 
+test("ga.ts에 전환 이벤트 event_callback이 설정되어 있다", () => {
+  assert.ok(
+    gaSource.includes("event_callback"),
+    "event_callback 없음 — 전송 확인 후 markTracked 필요"
+  );
+});
+
+test("ga.ts에 전환 이벤트 event_timeout이 설정되어 있다", () => {
+  assert.ok(
+    gaSource.includes("event_timeout"),
+    "event_timeout 없음 — SDK 블록 시 콜백 미수신 처리 필요"
+  );
+});
+
+test("ga.ts에 세션 내 중복 발송 방지 메모리 집합이 존재한다", () => {
+  assert.ok(
+    gaSource.includes("_conversionInProgress"),
+    "_conversionInProgress Set 없음 — 세션 내 이중 발송 방지 필요"
+  );
+});
+
+test("ga.ts에서 markTracked가 event_callback 내에서 호출된다", () => {
+  const callbackIdx = gaSource.indexOf("event_callback");
+  assert.ok(callbackIdx !== -1, "event_callback 없음");
+  const markAfterCallback = gaSource.indexOf('markTracked("ads_purchase_conversion"', callbackIdx);
+  assert.ok(
+    markAfterCallback > callbackIdx,
+    "markTracked가 event_callback 이전에 위치함 — 전송 확인 전 중복 방지 처리됨"
+  );
+});
+
 // ─── 결제 완료 페이지에서 전환 발동 구조 ───────────────────────────────────────
 
 test("결제 완료 페이지에서 Google Ads 전환 함수를 호출한다", () => {
@@ -96,6 +127,29 @@ test("결제 완료 페이지에서 transaction_id를 전환 이벤트에 전달
   assert.ok(
     successSource.includes("transaction_id: purchaseTransactionId"),
     "transaction_id 전달 없음"
+  );
+});
+
+test("GA4 purchase 이벤트의 item_id가 범죄유형 productId를 직접 사용하지 않는다", () => {
+  // productId를 그대로 넘기면 'dui-prevention-basic', 'sexual-offense-basic' 등
+  // 범죄 유형이 광고 측정 데이터에 포함된다.
+  // 수정 후: `course-${_courseTier}` 형식의 익명화된 값을 사용한다.
+  assert.ok(
+    !successSource.includes("item_id: productId,"),
+    "item_id에 productId가 그대로 사용됨 — 범죄유형 노출 가능"
+  );
+  assert.ok(
+    successSource.includes("course-"),
+    "item_id에 course- 접두어가 없음 — 익명화 미적용"
+  );
+});
+
+test("GA4 purchase 이벤트의 item_name이 courseTitle을 직접 사용하지 않는다", () => {
+  // courseTitle은 '음주운전 재범방지교육 기본과정' 형태로 범죄 유형을 포함한다.
+  // 수정 후: 수료 유형 기반 일반 명칭을 사용한다.
+  assert.ok(
+    !successSource.includes("item_name:\n                    payload.courseTitle"),
+    "item_name에 courseTitle이 그대로 사용됨 — 범죄유형 노출 가능"
   );
 });
 
