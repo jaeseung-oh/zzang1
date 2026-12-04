@@ -57,6 +57,12 @@ The following features are designated critical. Any change that could affect the
 - Privacy consent and withdrawal
 - Expert columns
 - Cloudflare Pages and Worker routing (homepage origin, prison origin, account bar injection)
+- Member course reviews (submit, edit, delete, public list, admin moderation)
+- Psychological counseling application and admin functions
+- Family education documents
+- Daily check-in and daily reflection features
+- Document verification (`/verify-document/`)
+- Account find-ID feature
 
 ## Work completion and handoff procedure
 
@@ -75,7 +81,7 @@ After completing any work session:
 
 | Command | Purpose |
 |---------|---------|
-| `npm test` | Full static analysis suite (335 tests as of 2026-12-04). Required before every commit and deploy. |
+| `npm test` | Full static analysis suite (336 tests as of 2026-12-04). Required before every commit and deploy. |
 | `npm run test:browser` | Playwright browser tests against the local `out/` build. Requires `out/` to exist. |
 
 Run `npm test` as a minimum before every commit. Run `npm run test:browser` before Pages deployments that change shared layout files.
@@ -127,6 +133,16 @@ Do not modify source files or deploy to production if `docs/HANDOFF.md` indicate
 - After each deployment, verify that key features are working on the live production domain.
 - If a feature needs to change for a specific reason, explain the reason and expected impact before modifying it.
 - Do not report a feature as working unless it has been verified.
+
+## Source integrity
+
+As of 2026-12-04 commit `0971a35`, the entire production feature set is committed to Git HEAD. The working tree is clean (`git status` shows no changes). All future work must maintain this alignment:
+
+- **Before any build or deploy**, run `git status`. If the working tree is not clean, commit or stash changes first.
+- **Before writing new code**, confirm the feature does not already exist in source. Many features (reviews, counseling, prison education, columns, daily reflection, family education, etc.) are already committed.
+- **Do not deploy from a dirty tree**. The deploy script enforces a clean-tree check; use `git commit` to record changes before building.
+- Untracked files referenced by committed code are a build risk. Any CSS or component file imported by a committed source file must itself be committed.
+- When a production build is made from an isolated worktree or git snapshot, uncommitted working-tree changes are silently excluded. Confirm the committed state matches the intended release before deploying from a snapshot.
 
 ## Uncommitted changes and deployment
 
