@@ -1,6 +1,6 @@
 # 세션 잠금 (SESSION LOCK)
 
-**현재 상태: 잠금 중 — Codex / 2026-12-04T13:23Z / Google Ads 구매 전환 검증 및 수정**
+**현재 상태: 잠금 없음 (UNLOCKED)**
 
 ---
 
@@ -61,3 +61,4 @@
 | 2026-12-04 | Claude Code | 검증 체계 강화 (Playwright, 배포 안전장치) | 정상 완료 |
 | 2026-12-04 | Claude Code | Google Ads 전환 레이블 설정, event_callback 패턴, GA4 items 익명화 | 정상 완료 |
 | 2026-12-04 | Codex | 세션 시작 체크리스트 확인 | 정상 완료 |
+| 2026-12-04 | Codex | Google Ads 구매 전환 검증 및 수정 | 로컬 검증 완료 |
