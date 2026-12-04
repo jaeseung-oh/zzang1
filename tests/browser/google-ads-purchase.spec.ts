@@ -3,8 +3,24 @@ import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { loadEnvConfig } from "@next/env";
+import { routePaymentRelease } from "../../releases/payment-success/route.mjs";
 
 const exportDir = process.env.RESETEDU_ADS_TEST_EXPORT;
+const legacyDir = process.env.RESETEDU_PAYMENT_TEST_LEGACY_EXPORT;
+const prefix = "/__payment-release-ga-20261204a";
+const paymentRouteEnv = {
+  PAYMENT_RELEASE_ENABLED: "true",
+  PAYMENT_RELEASE_ORIGIN: "https://abcd1234.payment-fixture.pages.dev",
+  PAYMENT_RELEASE_ASSET_PREFIX: prefix,
+};
+
+function assetType(file: string) {
+  if (file.endsWith(".js")) return "application/javascript";
+  if (file.endsWith(".css")) return "text/css";
+  if (file.endsWith(".html")) return "text/html";
+  return "application/octet-stream";
+}
+
 const googleTag = process.env.RESETEDU_ADS_TEST_TAG;
 const googleDestination = process.env.RESETEDU_ADS_TEST_DESTINATION;
 const origin = "https://resetedu.kr";
@@ -14,7 +30,7 @@ const firebaseUid = "privateU-fixture";
 const mockEmail = "fixture@example.invalid";
 
 test.use({ serviceWorkers: "block" });
-test.skip(!exportDir || !googleTag, "Requires an isolated static export and a local copy of Google tag JS.");
+test.skip(!exportDir || !legacyDir || !googleTag, "Requires an isolated static export and a local copy of Google tag JS.");
 
 const scenarios = [
   "online",
@@ -52,6 +68,13 @@ for (const scenario of scenarios) {
     let releaseDelayedTag!: () => void;
     const delayedTag = new Promise<void>((resolve) => { releaseDelayedTag = resolve; });
     const hits: URL[] = [];
+    const badChunks: string[] = [];
+    const sharedChunksDuringPayment: string[] = [];
+    let onPayment = true;
+    const pageErrors: string[] = [];
+    page.on("pageerror", (error) => {
+      if (onPayment) pageErrors.push(error.message);
+    });
     const naverValues: string[] = [];
     const sensitiveValues = [
       paymentId, productId, mockEmail, firebaseUid, "sensitive-fixture-title",
@@ -146,9 +169,26 @@ for (const scenario of scenarios) {
         });
       }
       if (target.origin === origin && request.method() === "GET") {
-        const assetPath = target.pathname;
-        const file = path.join(exportDir!, decodeURIComponent(assetPath), assetPath.endsWith("/") ? "index.html" : "");
-        if (file.startsWith(exportDir! + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
+        const routed = await routePaymentRelease(new Request(target, { headers: request.headers() }), paymentRouteEnv,
+          async (upstream) => {
+            const assetPath = new URL(upstream.url).pathname;
+            const file = path.join(exportDir!, assetPath, assetPath.endsWith("/") ? "index.html" : "");
+            if (!file.startsWith(exportDir! + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) {
+              badChunks.push(assetPath);
+              return new Response(null, { status: 404 });
+            }
+            return new Response(fs.readFileSync(file), { headers: { "Content-Type": assetType(file) } });
+          });
+        if (routed) return route.fulfill({
+          status: routed.status,
+          headers: Object.fromEntries(routed.headers),
+          body: Buffer.from(await routed.arrayBuffer()),
+        });
+        if (onPayment && target.pathname.startsWith("/_next/static/")) sharedChunksDuringPayment.push(target.pathname);
+        const assetPath = decodeURIComponent(target.pathname);
+        let file = path.join(legacyDir!, assetPath);
+        if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, "index.html");
+        if (file.startsWith(legacyDir! + path.sep) && fs.existsSync(file) && fs.statSync(file).isFile()) {
           return route.fulfill({ path: file });
         }
       }
@@ -234,5 +274,28 @@ for (const scenario of scenarios) {
     expect(hits).toHaveLength(previousHits);
     if (scenario === "online") expect(naverValues).toEqual([String(amount)]);
     expect(privacyViolations).toEqual([]);
+    expect(sharedChunksDuringPayment).toEqual([]);
+    expect(badChunks).toEqual([]);
+    expect(pageErrors).toEqual([]);
+    if (scenario === "online") {
+      const flight = await page.evaluate(async () => {
+        const response = await fetch("/payment/success/index.txt?paymentId=pay-rsc-fixture&_rsc=fixture", {
+          headers: { RSC: "1", "Next-Router-Prefetch": "1" },
+        });
+        return { url: response.url, type: response.headers.get("Content-Type"), success: response.ok };
+      });
+      expect(flight).toEqual({
+        url: `${origin}/payment/success/?paymentId=pay-rsc-fixture`,
+        type: "text/html",
+        success: true,
+      });
+      const navigation = page.waitForRequest((request) =>
+        new URL(request.url()).pathname.replace(/\/$/, "") === "/course-room");
+      const accountLink = page.getByRole("link", { name: "내 강의실로 이동" });
+      onPayment = false;
+      const [document] = await Promise.all([navigation, accountLink.click()]);
+      expect(document.resourceType()).toBe("document");
+    }
+
   });
 }
