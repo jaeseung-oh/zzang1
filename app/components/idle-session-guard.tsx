@@ -33,7 +33,7 @@ function formatRemainingTime(milliseconds: number) {
 export default function IdleSessionGuard() {
   const pathname = usePathname();
   const userRef = useRef<User | null>(null);
-  const lastActivityAtRef = useRef(Date.now());
+  const lastActivityAtRef = useRef(0);
   const lastActivityEventAtRef = useRef(0);
   const lectureActiveRef = useRef(false);
   const logoutInFlightRef = useRef(false);

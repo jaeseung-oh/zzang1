@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentReleaseDocumentLink } from "@/app/components/payment-release-document-link";
 import { onAuthStateChanged, signOut, type User } from "firebase/auth";
 import { useEffect, useState } from "react";
 import { getFirebaseServices } from "@/lib/firebase/client";
@@ -95,18 +96,18 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
     return (
       <ul className="site-account-menu" aria-busy={state.loading}>
         {!state.loading && state.user && (
-          <li><a href="/certificate" onClick={onNavigate}><CertificateIcon />수료증 안내</a></li>
+          <li><PaymentReleaseDocumentLink href="/certificate" onClick={onNavigate}><CertificateIcon />수료증 안내</PaymentReleaseDocumentLink></li>
         )}
-        <li><a href="/verify-document/" onClick={onNavigate}><ShieldCheckIcon />서류진위확인</a></li>
+        <li><PaymentReleaseDocumentLink href="/verify-document/" onClick={onNavigate}><ShieldCheckIcon />서류진위확인</PaymentReleaseDocumentLink></li>
         {!state.loading && (state.user ? (
           <>
-            <li><a href="/dashboard" onClick={onNavigate}>마이페이지</a></li>
+            <li><PaymentReleaseDocumentLink href="/dashboard" onClick={onNavigate}>마이페이지</PaymentReleaseDocumentLink></li>
             <li><button type="button" onClick={handleLogout} disabled={isLoggingOut} aria-busy={isLoggingOut}>로그아웃</button></li>
           </>
         ) : (
           <>
-            <li><a href="/login" onClick={onNavigate}>로그인</a></li>
-            <li><a href="/signup" onClick={onNavigate}>회원가입</a></li>
+            <li><PaymentReleaseDocumentLink href="/login" onClick={onNavigate}>로그인</PaymentReleaseDocumentLink></li>
+            <li><PaymentReleaseDocumentLink href="/signup" onClick={onNavigate}>회원가입</PaymentReleaseDocumentLink></li>
           </>
         ))}
       </ul>
@@ -120,9 +121,9 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
   if (!state.user) {
     return (
       <div className={wrapperClassName}>
-        <a href="/login" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[42px]" : compactButtonClassName)}>로그인</a>
-        <a href="/signup" onClick={onNavigate} className={buttonClass("primary", "sm", isMobileHeader ? primaryButtonClassName + " min-w-[52px]" : primaryButtonClassName)}>회원가입</a>
-        {showApply ? <a href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></a> : null}
+        <PaymentReleaseDocumentLink href="/login" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[42px]" : compactButtonClassName)}>로그인</PaymentReleaseDocumentLink>
+        <PaymentReleaseDocumentLink href="/signup" onClick={onNavigate} className={buttonClass("primary", "sm", isMobileHeader ? primaryButtonClassName + " min-w-[52px]" : primaryButtonClassName)}>회원가입</PaymentReleaseDocumentLink>
+        {showApply ? <PaymentReleaseDocumentLink href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></PaymentReleaseDocumentLink> : null}
       </div>
     );
   }
@@ -130,13 +131,13 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
   return (
     <div className={wrapperClassName}>
       {showDocumentVerification && (
-        <a href="/verify-document/" onClick={onNavigate} className={buttonClass("secondary", "sm", compactButtonClassName)}>서류 진위확인</a>
+        <PaymentReleaseDocumentLink href="/verify-document/" onClick={onNavigate} className={buttonClass("secondary", "sm", compactButtonClassName)}>서류 진위확인</PaymentReleaseDocumentLink>
       )}
-      <a href="/dashboard" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[60px]" : compactButtonClassName)}>마이페이지</a>
+      <PaymentReleaseDocumentLink href="/dashboard" onClick={onNavigate} className={buttonClass("secondary", "sm", isMobileHeader ? compactButtonClassName + " min-w-[60px]" : compactButtonClassName)}>마이페이지</PaymentReleaseDocumentLink>
       <button type="button" onClick={handleLogout} disabled={isLoggingOut} className={buttonClass("danger", "sm", logoutButtonClassName)}>
         {isLoggingOut ? "로그아웃 중..." : "로그아웃"}
       </button>
-      {showApply ? <a href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></a> : null}
+      {showApply ? <PaymentReleaseDocumentLink href={applyHref} onClick={onNavigate} className={buttonClass("warning", "sm", applyButtonClassName)}><span className={isPanel ? "" : "sm:hidden"}>수강 신청</span><span className={isPanel ? "hidden" : "hidden sm:inline"}>교육 신청하기</span></PaymentReleaseDocumentLink> : null}
     </div>
   );
 }

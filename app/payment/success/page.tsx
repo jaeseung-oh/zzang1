@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentReleaseDocumentLink } from "@/app/components/payment-release-document-link";
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { duiPreventionCourseProduct } from "@/lib/course/product";
@@ -328,8 +329,8 @@ function PortOnePaymentSuccessContent() {
             {paymentSupportMessage}
           </p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <a href="/courses/apply/?category=dui" className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>결제 페이지로 돌아가기</a>
-            <a href="/refund-policy" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>환불규정 보기</a>
+            <PaymentReleaseDocumentLink href="/courses/apply/?category=dui" className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>결제 페이지로 돌아가기</PaymentReleaseDocumentLink>
+            <PaymentReleaseDocumentLink href="/refund-policy" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>환불규정 보기</PaymentReleaseDocumentLink>
           </div>
         </div>
       </main>
@@ -377,8 +378,8 @@ function PortOnePaymentSuccessContent() {
           ) : null}
         </div>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          {!isAwaitingDeposit ? <a href={courseRoomHref} className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>내 강의실로 이동</a> : null}
-          <a href="/courses/apply/?category=dui" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>결제 페이지로 이동</a>
+          {!isAwaitingDeposit ? <PaymentReleaseDocumentLink href={courseRoomHref} className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>내 강의실로 이동</PaymentReleaseDocumentLink> : null}
+          <PaymentReleaseDocumentLink href="/courses/apply/?category=dui" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>결제 페이지로 이동</PaymentReleaseDocumentLink>
         </div>
       </div>
     </main>
@@ -392,8 +393,8 @@ function InvalidPaymentSuccessContent() {
         <h1 className="text-3xl font-bold sm:text-4xl">결제 정보가 없습니다.</h1>
         <p className="mt-4 text-sm leading-7 text-slate-600">공식 결제 페이지에서 결제를 진행해 주세요. 이 화면에서는 수강권을 생성하거나 변경하지 않습니다.</p>
         <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <a href="/courses/apply/?category=dui" className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>결제 페이지로 이동</a>
-          <a href="/dashboard" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>내 수강권 확인</a>
+          <PaymentReleaseDocumentLink href="/courses/apply/?category=dui" className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>결제 페이지로 이동</PaymentReleaseDocumentLink>
+          <PaymentReleaseDocumentLink href="/dashboard" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>내 수강권 확인</PaymentReleaseDocumentLink>
         </div>
       </div>
     </main>

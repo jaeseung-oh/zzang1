@@ -1,5 +1,6 @@
 "use client";
 
+import { PaymentReleaseDocumentLink } from "@/app/components/payment-release-document-link";
 import { useState } from "react";
 import { usePathname } from "next/navigation";
 import AuthNav from "@/app/components/auth-nav";
@@ -102,17 +103,17 @@ export default function GlobalSiteHeader() {
       </nav>
       <div className="mobile-header-row mx-auto flex max-w-7xl flex-col px-3 py-1 sm:px-6 lg:hidden">
         <div className="mobile-top-row flex w-full items-center justify-between gap-2">
-          <a href="/" className="mobile-brand-link flex min-w-0 items-center gap-1.5 text-left" aria-label="리셋 재범방지교육센터 홈" onClick={closeAllMenus}>
+          <PaymentReleaseDocumentLink href="/" className="mobile-brand-link flex min-w-0 items-center gap-1.5 text-left" aria-label="리셋 재범방지교육센터 홈" onClick={closeAllMenus}>
             <img src={centerLogoPath} alt="리셋 재범방지교육센터 로고" width={30} height={30} style={{ width: 30, height: 30 }} className="h-[30px] w-[30px] shrink-0 object-contain" />
             <span className="mobile-brand-text min-w-0 whitespace-nowrap text-[13px] font-black leading-none text-[#173968]">리셋재범방지<wbr />교육센터</span>
-          </a>
+          </PaymentReleaseDocumentLink>
         </div>
         <nav aria-label="모바일 빠른 메뉴" className="mobile-quick-links grid w-full grid-cols-5 gap-1">
-          <a href="/courses" onClick={closeAllMenus} className="mobile-course-trigger flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-[#EFF6FF] px-0.5 text-[11px] font-black text-[#1E3A8A]">교육과정</a>
-          {!isHome && <a href="/family-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">가족교육</a>}
-          <a href="/prison-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#D8E0E8] bg-white px-0.5 text-center text-[10px] font-black leading-tight text-[#1F2937]">수용자교육</a>
-          <a href="/reviews" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#B8934F] bg-[#D3B271] px-0.5 text-[11px] font-black text-[#111827]">수강후기</a>
-          {isHome && <a href="/columns" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">전문가 칼럼</a>}
+          <PaymentReleaseDocumentLink href="/courses" onClick={closeAllMenus} className="mobile-course-trigger flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-[#EFF6FF] px-0.5 text-[11px] font-black text-[#1E3A8A]">교육과정</PaymentReleaseDocumentLink>
+          {!isHome && <PaymentReleaseDocumentLink href="/family-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">가족교육</PaymentReleaseDocumentLink>}
+          <PaymentReleaseDocumentLink href="/prison-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#D8E0E8] bg-white px-0.5 text-center text-[10px] font-black leading-tight text-[#1F2937]">수용자교육</PaymentReleaseDocumentLink>
+          <PaymentReleaseDocumentLink href="/reviews" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#B8934F] bg-[#D3B271] px-0.5 text-[11px] font-black text-[#111827]">수강후기</PaymentReleaseDocumentLink>
+          {isHome && <PaymentReleaseDocumentLink href="/columns" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">전문가 칼럼</PaymentReleaseDocumentLink>}
           <button type="button" aria-label={mobileMenuOpen ? "모바일 메뉴 닫기" : "모바일 전체 메뉴 열기"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} className={(mobileMenuOpen ? "border-[#173968] bg-[#173968] !text-white" : "border-[#D8E0E8] bg-white text-[#1F2937]") + " mobile-menu-trigger flex min-h-11 min-w-0 items-center justify-center rounded-[10px] border"}>
             <MenuIcon open={mobileMenuOpen} />
           </button>
@@ -122,26 +123,26 @@ export default function GlobalSiteHeader() {
         <div className="mobile-menu-panel absolute inset-x-0 z-[80] border-t border-slate-100 bg-white px-4 py-4 shadow-[0_24px_70px_rgba(15,23,42,0.18)] lg:hidden">
           <nav aria-label="모바일 전체 메뉴" className="mx-auto grid max-w-md gap-2 text-[15px] font-black text-slate-950">
             {mobileMenuItems.map((item) => (
-              <a key={item.href + item.label} href={item.href} onClick={closeAllMenus} aria-current={displayedActiveHref === item.href ? "page" : undefined} className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#D8E0E8] bg-white px-4 py-3 text-center text-[15px] font-black text-[#1F2937] transition hover:border-[#173968] hover:bg-[#F1F6FD] hover:text-[#2457C5]">
+              <PaymentReleaseDocumentLink key={item.href + item.label} href={item.href} onClick={closeAllMenus} aria-current={displayedActiveHref === item.href ? "page" : undefined} className="flex min-h-[48px] items-center justify-center rounded-xl border border-[#D8E0E8] bg-white px-4 py-3 text-center text-[15px] font-black text-[#1F2937] transition hover:border-[#173968] hover:bg-[#F1F6FD] hover:text-[#2457C5]">
                 {item.label}
-              </a>
+              </PaymentReleaseDocumentLink>
             ))}
           </nav>
         </div>
       ) : null}
       <div className="desktop-header-row mx-auto hidden w-full flex-nowrap items-center justify-between gap-3 px-4 py-3 lg:flex">
         <div className="flex min-w-0 shrink-0 items-center gap-2">
-          <a href="/" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="리셋 재범방지교육센터 홈" onClick={closeCourseMenu}>
+          <PaymentReleaseDocumentLink href="/" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="리셋 재범방지교육센터 홈" onClick={closeCourseMenu}>
             <img src={centerLogoPath} alt="리셋 재범방지교육센터 로고" width={40} height={40} style={{ width: 40, height: 40 }} className="h-10 w-10 xl:h-11 xl:w-11 shrink-0 object-contain" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="whitespace-nowrap text-[16px] font-black leading-tight text-[#173968] xl:text-lg">리셋재범방지교육센터</span>
               <span className="hidden text-xs font-bold leading-tight text-slate-500 xl:block">Prevention Education Center</span>
             </span>
-          </a>
+          </PaymentReleaseDocumentLink>
         </div>
 
         <nav aria-label="주요 메뉴" className="flex w-auto items-center justify-center gap-1 overflow-visible xl:gap-2 pb-0 text-sm font-bold text-slate-700">
-          <a href="/about" className={linkClass(displayedActiveHref === "/about")} onClick={() => { setSelectedNavHref("/about"); closeCourseMenu(); }}>센터소개</a>
+          <PaymentReleaseDocumentLink href="/about" className={linkClass(displayedActiveHref === "/about")} onClick={() => { setSelectedNavHref("/about"); closeCourseMenu(); }}>센터소개</PaymentReleaseDocumentLink>
 
           <div className="relative shrink-0" onMouseEnter={() => setCourseMenuOpen(true)} onMouseLeave={closeCourseMenu}>
             <button
@@ -160,9 +161,9 @@ export default function GlobalSiteHeader() {
               <>
                 <div className="absolute left-0 top-full z-[70] grid max-h-[min(70vh,420px)] w-[300px] gap-1 overflow-auto rounded-2xl border border-slate-200 bg-white p-2 shadow-[0_18px_45px_rgba(15,23,42,0.18)]" role="menu">
                   {courseLinks.map((item) => (
-                    <a key={item.href + item.label} href={item.href} role="menuitem" onClick={() => { setSelectedNavHref("/courses"); closeCourseMenu(); }} className="reset-dropdown-item rounded-xl px-3 py-2 text-sm font-bold text-slate-800 hover:bg-[#F1F6FD] hover:text-[#2457C5] focus:bg-[#F1F6FD] focus:text-[#2457C5] focus:outline-none">
+                    <PaymentReleaseDocumentLink key={item.href + item.label} href={item.href} role="menuitem" onClick={() => { setSelectedNavHref("/courses"); closeCourseMenu(); }} className="reset-dropdown-item rounded-xl px-3 py-2 text-sm font-bold text-slate-800 hover:bg-[#F1F6FD] hover:text-[#2457C5] focus:bg-[#F1F6FD] focus:text-[#2457C5] focus:outline-none">
                       {item.label}
-                    </a>
+                    </PaymentReleaseDocumentLink>
                   ))}
                 </div>
               </>
@@ -170,13 +171,13 @@ export default function GlobalSiteHeader() {
           </div>
 
           {primaryNavItems.slice(1).map((item) => (
-            <a key={item.href} href={item.href} aria-current={displayedActiveHref === item.href ? "page" : undefined} className={linkClass(displayedActiveHref === item.href)} onClick={() => { setSelectedNavHref(item.href); closeCourseMenu(); }}>
+            <PaymentReleaseDocumentLink key={item.href} href={item.href} aria-current={displayedActiveHref === item.href ? "page" : undefined} className={linkClass(displayedActiveHref === item.href)} onClick={() => { setSelectedNavHref(item.href); closeCourseMenu(); }}>
               {item.label}
-            </a>
+            </PaymentReleaseDocumentLink>
           ))}
         </nav>
 
-        <a href="/courses/" onClick={closeCourseMenu} className={buttonClass("warning", "sm", "shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-black")}>교육 신청하기</a>
+        <PaymentReleaseDocumentLink href="/courses/" onClick={closeCourseMenu} className={buttonClass("warning", "sm", "shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-black")}>교육 신청하기</PaymentReleaseDocumentLink>
       </div>
     </header>
   );
