@@ -4,6 +4,41 @@
 
 ---
 
+## 2026-12-04 소스 정합성 복원 완료
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-04T16:30Z |
+| 최종 커밋 | `e8f00b3` |
+| 테스트 결과 | 336/336 통과 |
+| 작업트리 상태 | 클린 (git status 무변경) |
+
+### 완료한 작업
+
+- **수강후기 비정상 삭제 조사**: Supabase 직접 조회로 전체 7건 모두 정상 공개 중 확인. 삭제 없음. 복원 불필요.
+- **소스 정합성 복원**: 운영 배포에는 있으나 Git HEAD에 없던 모든 소스를 커밋 (커밋 `0971a35`, `cac5460`, `1a5c716`, `3491fc0`). 211개 파일, 34,181 라인 추가.
+  - worker.js: 수강후기·상담·교도소교육·칼럼·가족교육·일일성찰·서류진위확인 등 26개 핸들러 추가
+  - app/: admin/reviews, counseling, prison-education, columns, reviews/, family-education, print, verify-document 등
+  - lib/: reviews, counseling, columns, daily-reflection, prison, legal, analytics/naver.ts 등
+  - public/: 과정 아이콘, 한글 PDF, naver-tracking, fonts, certificate 등
+  - test/: 24개 회귀 테스트 추가
+  - supabase-*.sql: DB 스키마 7개 파일 커밋
+  - functions/_middleware.js: Pages Functions (칼럼 가시성 제어)
+- **AGENTS.md 갱신**: 소스 정합성 규칙 명시, 보호 기능 목록 갱신, 테스트 수 336 갱신 (`e8f00b3`)
+
+### 미완료 작업
+
+- 없음 — 이번 세션에서 요청된 모든 작업 완료.
+
+### 다음 세션 주의사항
+
+- **작업트리가 클린 상태이므로** 새 기능 개발 시 `git status` 먼저 확인 후 시작
+- **운영 Worker 소스와 Git 소스가 일치**하므로 Worker 재배포 시 현재 커밋에서 빌드
+- **Google Ads 전환 레이블** `8QAaCN7_lMUdENTr1slE`는 `.env.local`에만 있고 커밋되지 않음 — 빌드 시 반드시 설정 필요
+- **Pages 재배포** 시 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` 환경변수 포함 빌드
+
+---
+
 ## 2026-12-04 Google Ads 구매 전환 추적 운영 배포 완료
 
 | 항목 | 현재 상태 |
