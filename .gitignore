@@ -11,3 +11,12 @@ out/
 .env
 *.env
 *.tsbuildinfo
+
+# 임시 파일 및 세션 산출물
+test-results/
+tmp-screenshots/
+*.zip
+*.sha256
+resetedu-*.png
+resetedu-main-check.png
+"+label*"

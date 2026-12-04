@@ -4,12 +4,13 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = fs.readFileSync(new URL('../worker.js', import.meta.url), 'utf8')
+  .replace(/^import .*;$/gm, '')
   .replace('export default {', 'const __defaultExport = {')
   .replace(/export \{ getEnrollmentAccessDecision, isFirestoreEnrollmentActiveRecord, normalizeEnrollmentSourceType \};\s*$/, '')
-  + '\nglobalThis.__exports = { getEnrollmentAccessDecision, getActiveDuplicateEnrollmentDecision, isFirestoreEnrollmentActiveRecord, normalizeEnrollmentSourceType, resolveCanonicalCourseId, isStreamUidAllowedForCourse, getIncludedBaseProductForManualGrant, APPLICATION_PRODUCTS, isCourseEntitlementEquivalent, isValidCompletedPaymentForEntitlement };';
+  + '\nglobalThis.__exports = { getEnrollmentAccessDecision, getActiveDuplicateEnrollmentDecision, isFirestoreEnrollmentActiveRecord, normalizeEnrollmentSourceType, resolveCanonicalCourseId, resolveApplicationProductIdFromRecord, getTrustedPaymentProductId, getAuthoritativePaymentCourseId, isStreamUidAllowedForCourse, getIncludedBaseProductForManualGrant, APPLICATION_PRODUCTS, isCourseEntitlementEquivalent, isValidCompletedPaymentForEntitlement, certificateCourseMatchesPaidRecord };';
 const context = { console, crypto: { subtle: {} }, TextEncoder, TextDecoder, URL, URLSearchParams, Date, Promise, Set, Map, Object, String, Number, Boolean, Array, Math, RegExp, Error };
 vm.runInNewContext(source, context, { filename: 'worker.js' });
-const { getEnrollmentAccessDecision, getActiveDuplicateEnrollmentDecision, isFirestoreEnrollmentActiveRecord, resolveCanonicalCourseId, isStreamUidAllowedForCourse, getIncludedBaseProductForManualGrant, APPLICATION_PRODUCTS, isCourseEntitlementEquivalent, isValidCompletedPaymentForEntitlement } = context.__exports;
+const { getEnrollmentAccessDecision, getActiveDuplicateEnrollmentDecision, isFirestoreEnrollmentActiveRecord, resolveCanonicalCourseId, resolveApplicationProductIdFromRecord, getTrustedPaymentProductId, getAuthoritativePaymentCourseId, isStreamUidAllowedForCourse, getIncludedBaseProductForManualGrant, APPLICATION_PRODUCTS, isCourseEntitlementEquivalent, isValidCompletedPaymentForEntitlement, certificateCourseMatchesPaidRecord } = context.__exports;
 
 const base = {
   userId: 'user_1',
@@ -29,6 +30,40 @@ test('PAYMENT enrollment allows course access', () => {
   assert.equal(isFirestoreEnrollmentActiveRecord(enrollment), true);
 });
 
+
+test('shared price never falls back to DUI when course metadata is missing', () => {
+  assert.equal(resolveApplicationProductIdFromRecord({ amount: 49000 }), '');
+  assert.equal(resolveApplicationProductIdFromRecord({ amount: 99000 }), '');
+});
+
+test('known course metadata resolves the matching product before shared price', () => {
+  assert.equal(resolveApplicationProductIdFromRecord({ courseId: 'legal-compliance-awareness-basic', amount: 49000 }), 'legal-compliance-awareness-basic');
+});
+
+test('PortOne customData is authoritative over an incorrectly stored DUI course', () => {
+  const payment = {
+    courseId: 'dui-prevention-basic',
+    canonicalCourseId: 'dui-prevention-basic',
+    productId: 'dui-cbt-basic',
+    rawResponse: { customData: { productId: 'legal-compliance-awareness-basic', courseId: 'legal-compliance-awareness-basic' } }
+  };
+  assert.equal(getTrustedPaymentProductId(payment), 'legal-compliance-awareness-basic');
+  assert.equal(getAuthoritativePaymentCourseId(payment), 'legal-compliance-awareness-basic');
+  assert.equal(getEnrollmentAccessDecision({
+    ...base,
+    sourceType: 'PAYMENT',
+    paymentStatus: 'paid',
+    paymentId: 'pay_wrong_course',
+    productId: 'sexual-offense-advanced-counseling'
+  }, 'user_1', 'dui-prevention-basic').reason, 'PRODUCT_COURSE_MISMATCH');
+});
+
+test('scope-all enrollment lookup hides a payment-linked enrollment whose course disagrees with trusted PortOne customData', () => {
+  assert.match(source, /authoritativeCourseByPaymentId/);
+  assert.match(source, /getTrustedPaymentProductId\(payment\)/);
+  assert.match(source, /authoritativeCourseId && enrollmentCourseId !== authoritativeCourseId && !isVerifiedIncludedCourse/);
+  assert.match(source, /enrollment_hidden_due_to_trusted_payment_mismatch/);
+});
 
 test('pending PAYMENT enrollment is denied and cannot behave as active access', () => {
   const enrollment = { ...base, sourceType: 'PAYMENT', paymentStatus: 'pending', paymentId: 'pay_pending', orderId: 'pay_pending' };
@@ -209,7 +244,43 @@ test('advanced courses can request CBT stream videos', () => {
   assert.equal(isStreamUidAllowedForCourse('7c452891a700328cdb8f56cb39260970', 'drug-addiction-relapse-prevention', { productId: 'drug-addiction-basic' }), false);
 });
 
+test('legal compliance add-on stream is limited to legal courses and non-legal advanced entitlements', () => {
+  const legalUid = 'a2b66d1b575d82d361f7680ec1e7e48b';
+  assert.equal(isStreamUidAllowedForCourse(legalUid, 'legal-compliance-awareness-basic', { productId: 'legal-compliance-awareness-basic' }), true);
+  assert.equal(isStreamUidAllowedForCourse(legalUid, 'violence-basic', { productId: 'violence-basic' }), false);
+  assert.equal(isStreamUidAllowedForCourse(legalUid, 'violence-advanced', { productId: 'violence-advanced' }), true);
+  assert.equal(isStreamUidAllowedForCourse(legalUid, 'violence-advanced', { productId: 'violence-advanced-counseling', planId: 'counseling' }), true);
+  assert.equal(isStreamUidAllowedForCourse(legalUid, 'drug-addiction-relapse-prevention', { productId: 'drug-addiction-basic' }), false);
+  assert.equal(isStreamUidAllowedForCourse(legalUid, 'drug-addiction-relapse-prevention', { productId: 'drug-addiction-premium' }), true);
+});
+
+test('advanced products record the legal compliance add-on without changing the legal course itself', () => {
+  assert.equal(APPLICATION_PRODUCTS['dui-cbt-basic'].totalLessons, 4);
+  assert.equal(APPLICATION_PRODUCTS['dui-cbt-advanced'].totalLessons, 10);
+  assert.equal(APPLICATION_PRODUCTS['dui-cbt-counseling'].totalLessons, 10);
+  assert.equal(APPLICATION_PRODUCTS['violence-basic'].totalLessons, 3);
+  assert.equal(APPLICATION_PRODUCTS['violence-advanced'].totalLessons, 9);
+  assert.equal(APPLICATION_PRODUCTS['violence-advanced-counseling'].totalLessons, 9);
+  assert.equal(APPLICATION_PRODUCTS['violence-advanced'].includesLegalComplianceCourse, true);
+  assert.equal(APPLICATION_PRODUCTS['violence-advanced-counseling'].includesLegalComplianceCourse, true);
+  assert.equal(APPLICATION_PRODUCTS['legal-compliance-awareness-advanced'].totalLessons, 6);
+  assert.equal(APPLICATION_PRODUCTS['legal-compliance-awareness-advanced'].includesLegalComplianceCourse, undefined);
+  assert.equal(isCourseEntitlementEquivalent({ productId: 'violence-advanced' }, 'legal-compliance-awareness-basic'), true);
+  assert.equal(isCourseEntitlementEquivalent({ productId: 'violence-basic' }, 'legal-compliance-awareness-basic'), false);
+  assert.equal(certificateCourseMatchesPaidRecord({ productId: 'violence-advanced', birthDate: '1990-01-01', status: 'paid' }, 'legal-compliance-awareness-basic'), true);
+  assert.equal(certificateCourseMatchesPaidRecord({ productId: 'violence-basic', birthDate: '1990-01-01', status: 'paid' }, 'legal-compliance-awareness-basic'), false);
+});
+
 test('basic course videos remain available to basic courses', () => {
+  assert.equal(isStreamUidAllowedForCourse('7a35985c171706e94c26829f56f962fe', 'dui-prevention-basic'), true);
+  for (const uid of ['69078c2f07f46678408c443910dd90fb', '03e146cde3a00b1660abf2be6cb14557']) {
+    assert.equal(isStreamUidAllowedForCourse(uid, 'dui-prevention-basic'), false);
+    assert.equal(isStreamUidAllowedForCourse(uid, 'dui-cbt-advanced'), true);
+    assert.equal(isStreamUidAllowedForCourse(uid, 'violence-basic'), false);
+    assert.equal(isStreamUidAllowedForCourse(uid, 'violence-advanced'), true);
+  }
+  assert.equal(isStreamUidAllowedForCourse('69078c2f07f46678408c443910dd90fb', 'violence-basic', null, Date.parse('2026-11-01')), true);
+  assert.equal(isStreamUidAllowedForCourse('69078c2f07f46678408c443910dd90fb', 'dui-prevention-basic', null, Date.parse('2026-11-01')), true);
   assert.equal(isStreamUidAllowedForCourse('22193ede6a22e4b27b2dc1d3ecce214c', 'dui-prevention-basic'), true);
   assert.equal(isStreamUidAllowedForCourse('9e7a8bca74cc08b48622a4dcf8df070f', 'drug-addiction-basic'), true);
   assert.equal(isStreamUidAllowedForCourse('c3ee448bc45d30d329b76a89e2d1a547', 'fraud-basic'), true);
@@ -262,7 +333,7 @@ test('all counseling products resolve as advanced-equivalent products', () => {
     const resolvedCourseId = resolveCanonicalCourseId({ productId: product.productId, courseId: product.courseId, canonicalCourseId: product.canonicalCourseId });
     assert.equal(Boolean(resolvedCourseId), true, product.productId);
     assert.equal(product.includesCbtCourse, true, product.productId);
-    assert.equal(product.amount, 199000, product.productId);
+    assert.equal(product.amount, 219000, product.productId);
   });
 });
 
@@ -275,6 +346,31 @@ test('payment confirmation writes only the purchased course enrollment', () => {
   const confirmSource = source.slice(confirmStart, confirmEnd);
   assert.equal(confirmSource.includes('ensureIncluded'), false);
   assert.equal(confirmSource.includes('includedWithProductId'), false);
+});
+
+test('payment confirmation persists primary enrollment before payment mirrors', () => {
+  const confirmStart = source.indexOf('async function handlePortOnePaymentConfirm');
+  const confirmEnd = source.indexOf('async function handleAdminPaymentResync', confirmStart);
+  assert.notEqual(confirmStart, -1);
+  assert.notEqual(confirmEnd, -1);
+  const confirmSource = source.slice(confirmStart, confirmEnd);
+  const primaryEnrollmentWrite = confirmSource.indexOf('await grantCourseAccess(env, { ...enrollmentRecord');
+  const paymentMirrorWrite = confirmSource.indexOf('await firestorePatchIfUnchanged(env, orderDocPath, paymentRecord,');
+  const includedEnrollmentWrite = confirmSource.indexOf('await grantMissingIncludedCourseAccess(env, product, enrollmentRecord,');
+  assert.notEqual(primaryEnrollmentWrite, -1);
+  assert.notEqual(paymentMirrorWrite, -1);
+  assert.notEqual(includedEnrollmentWrite, -1);
+  assert.ok(primaryEnrollmentWrite < paymentMirrorWrite);
+  assert.ok(paymentMirrorWrite < includedEnrollmentWrite);
+});
+
+test('payment confirmation retries a partial write for the same payment enrollment', () => {
+  const confirmStart = source.indexOf('async function handlePortOnePaymentConfirm');
+  const confirmEnd = source.indexOf('async function handleAdminPaymentResync', confirmStart);
+  const confirmSource = source.slice(confirmStart, confirmEnd);
+  assert.ok(confirmSource.includes('recoveringSamePaymentEnrollment = duplicate.blocked && duplicatePaymentIds.includes(paymentId);'));
+  assert.ok(confirmSource.includes('if (duplicate.blocked && !recoveringSamePaymentEnrollment)'));
+  assert.ok(confirmSource.includes('[payment:portone-recovering-partial-write]'));
 });
 
 
@@ -316,9 +412,26 @@ test('existing certificate issue path returns the stored certificate number for 
   const certificateSource = source.slice(start, end);
   assert.equal(certificateSource.includes('existing?.certificateNo || existing?.issueNumber'), true);
   assert.equal(certificateSource.includes('alreadyIssued: true'), true);
-  assert.equal(certificateSource.includes("existingDocumentType !== 'attendance'"), true);
+  const existingBranch = certificateSource.slice(certificateSource.indexOf('if (existing?.certificateNo'), certificateSource.indexOf('// Use the durable entitlement lookup'));
+  assert.equal(existingBranch.includes('updateCertificateFlags('), false);
+  assert.equal(existingBranch.includes('certificate-reissued'), false);
   assert.equal(certificateSource.includes('CERTIFICATE_EXISTING_READ_DELAYED'), false);
   assert.equal(certificateSource.includes('issuing-without-existing-read'), true);
+});
+test('new certificate issue recovers a missing enrollment from trusted paid records', () => {
+  const start = source.indexOf('async function handleCertificateIssue');
+  const end = source.indexOf('async function handleDocumentOutputLog', start);
+  const certificateSource = source.slice(start, end);
+  assert.ok(certificateSource.includes("const certificateEnrollmentLookup = canonicalCourseId === 'legal-compliance-awareness-basic'"));
+  assert.ok(certificateSource.includes('getWorkerEnrollmentRecord;'));
+  assert.ok(certificateSource.includes("certificateEnrollmentLookup(env, uid, canonicalCourseId, firebaseUser.email || '')"));
+});
+
+
+test('Firestore writes retry transient quota and server failures', () => {
+  assert.ok(source.includes('return status === 429 || status === 500 || status === 502 || status === 503 || status === 504;'));
+  assert.ok(source.includes('const retryAfterMs = getRetryAfterMs(response);'));
+  assert.ok(source.includes('const maxAttempts = 4;'));
 });
 
 test('counseling products can request included advanced stream videos', () => {
@@ -355,4 +468,3 @@ test('frontend verified enrollment lookup does not run Firestore fallback after 
   assert.equal(lookupSource.includes('getUserEnrollment(user.uid'), false);
   assert.ok(lookupSource.includes('throw error'));
 });
-

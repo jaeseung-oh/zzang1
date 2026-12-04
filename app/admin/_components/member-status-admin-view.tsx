@@ -143,6 +143,9 @@ export function MemberStatusAdminView() {
   const [error, setError] = useState("");
   const [readLog, setReadLog] = useState("조회 전");
   const [selected, setSelected] = useState<MemberDetailResponse | null>(null);
+  const [editName, setEditName] = useState("");
+  const [nameSaving, setNameSaving] = useState(false);
+  const [nameMessage, setNameMessage] = useState("");
   const inFlightKey = useRef("");
 
   const loadPage = async (cursor = "", direction: "first" | "next" | "prev" = "first") => {
@@ -182,6 +185,8 @@ export function MemberStatusAdminView() {
       if (member.email) params.set("email", member.email);
       const payload = await fetchAdminJson("/api/admin/member-detail?" + params.toString()) as MemberDetailResponse;
       setSelected(payload);
+      setEditName(payload.member ? getName(payload.member) : "");
+      setNameMessage("");
       const message = `상세 ${payload.readCount || 0} reads / UID ${uid}`;
       setReadLog(message);
       console.info("[admin-member-status:reads]", { type: "detail", uid, readCount: payload.readCount });
@@ -190,6 +195,35 @@ export function MemberStatusAdminView() {
       setError(detailError instanceof Error ? detailError.message : String(detailError));
     } finally {
       setDetailLoading(false);
+    }
+  };
+
+  const updateMemberName = async () => {
+    const uid = selected?.member?.uid || selected?.member?.userId || selected?.member?.id || "";
+    const normalizedName = editName.trim();
+    if (!uid || normalizedName.length < 2) {
+      setError("변경할 회원 이름을 2자 이상 입력해 주세요.");
+      return;
+    }
+    if (!window.confirm(`${getName(selected!.member!)} 회원의 수강권 및 모든 출력서류 이름을 '${normalizedName}'(으)로 변경할까요?\n결제 금액, 상품 ID, 진도, 발급번호와 발급일은 변경되지 않습니다.`)) return;
+    setNameSaving(true);
+    setError("");
+    setNameMessage("");
+    try {
+      const payload = await fetchAdminJson("/api/admin/member-name", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid, realName: normalizedName, reason: "관리자 회원 상세에서 실명 정정" }),
+      });
+      setNameMessage(`${payload.message} (총 ${payload.updatedDocuments || 0}개 문서)`);
+      const refreshed = await fetchAdminJson("/api/admin/member-detail?" + new URLSearchParams({ uid, ...(selected?.member?.email ? { email: selected.member.email } : {}) }).toString()) as MemberDetailResponse;
+      setSelected(refreshed);
+      setEditName(normalizedName);
+      setMembers((rows) => rows.map((row) => (row.uid || row.userId || row.id) === uid ? { ...row, name: normalizedName, realName: normalizedName, fullName: normalizedName } : row));
+    } catch (updateError) {
+      setError(updateError instanceof Error ? updateError.message : String(updateError));
+    } finally {
+      setNameSaving(false);
     }
   };
 
@@ -265,6 +299,15 @@ export function MemberStatusAdminView() {
       <div className="rounded-lg border border-[#d7deea] bg-white p-4">
         <h2 className="text-xl font-black text-slate-950">{getName(detailMember)} 상세</h2>
         <p className="mt-1 text-sm text-slate-600">{detailMember.uid || detailMember.id} / {detailMember.email || "이메일 없음"}</p>
+        <div className="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4">
+          <label htmlFor="admin-member-real-name" className="text-sm font-black text-amber-950">출력서류 실명 변경</label>
+          <p className="mt-1 text-xs leading-5 text-amber-900">관리자가 변경하면 회원 프로필, 수강권, 진도 기록, 이미 발급된 수료증의 표시 이름이 함께 바뀝니다. 결제 기록과 발급번호·발급일은 유지됩니다.</p>
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+            <input id="admin-member-real-name" value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={40} className="min-h-10 flex-1 rounded-lg border border-amber-300 bg-white px-3 text-sm font-bold text-slate-950 outline-none focus:border-[#173968]" />
+            <button type="button" onClick={() => void updateMemberName()} disabled={nameSaving || editName.trim().length < 2} className="min-h-10 rounded-lg bg-[#173968] px-4 py-2 text-sm font-black text-white disabled:bg-slate-300">{nameSaving ? "변경 중" : "이름 일괄 변경"}</button>
+          </div>
+          {nameMessage ? <p className="mt-2 text-sm font-bold text-emerald-800">{nameMessage}</p> : null}
+        </div>
       </div>
       <MiniTable title="전체 결제 이력" rows={selected.payments || []} columns={[{ key: "orderId", label: "주문번호" }, { key: "paymentMethod", label: "결제수단", render: (r) => r.paymentMethod || r.method || r.payMethod || "-" }, { key: "courseName", label: "과정명", render: (r) => r.courseName || r.courseTitle || r.productTitle || "-" }, { key: "amount", label: "결제금액", render: (r) => formatKrw(r.amount || r.paidAmount) }, { key: "paymentStatus", label: "상태", render: (r) => r.paymentStatus || r.status || "-" }, { key: "paidAt", label: "결제일", render: (r) => formatDate(r.paidAt || r.approvedAt || r.createdAt) }, { key: "refundStatus", label: "환불", render: (r) => r.refundStatus || (r.refundedAt ? "refunded" : "none") }]} />
       <MiniTable title="전체 수강 이력" rows={selected.enrollments || []} columns={[{ key: "courseName", label: "과정명", render: (r) => r.courseName || r.courseTitle || r.courseId || "-" }, { key: "paymentId", label: "paymentId", render: (r) => r.paymentId || r.orderId || "-" }, { key: "startedAt", label: "수강 시작", render: (r) => formatDate(r.startedAt || r.createdAt || r.purchasedAt) }, { key: "expiresAt", label: "만료일", render: (r) => formatDate(r.expiresAt) }, { key: "progress", label: "진도율", render: (r) => String(r.progress ?? r.progressRate ?? 0) + "%" }, { key: "completionStatus", label: "수료", render: (r) => getCompletionText(r) }, { key: "completionDate", label: "수료일", render: (r) => formatDate(r.completionDate || r.completedAt) }, { key: "certificateIssued", label: "수료증", render: (r) => r.certificateIssued ? "발급" : "미발급" }]} />

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { buttonClass } from "@/app/components/ui/button-styles";
 import { useSearchParams } from "next/navigation";
+import { getCourseApplyHref } from "@/lib/course/catalog";
 
 const paymentSupportMessage = "결제 실패 시 언제든 고객센터 010-7727-8619로 연락주시면 즉시 조치해드리겠습니다.";
 const birthDateMissingDocumentNotice = "출력서류에 생년월일이 미표시되는 경우 마이페이지-회원정보 변경에서 생년월일을 입력하여 주시기 바랍니다.";
@@ -15,6 +16,7 @@ function getPaymentFailureDisplayMessage(message: string) {
 export default function PaymentFailContent() {
   const searchParams = useSearchParams();
   const message = getPaymentFailureDisplayMessage(searchParams.get("message") || "");
+  const retryHref = getCourseApplyHref(searchParams.get("courseId") || "");
 
   return (
     <main className="min-h-screen bg-[#f3f6f9] px-4 py-10 text-slate-950 sm:px-6 lg:px-8">
@@ -32,7 +34,7 @@ export default function PaymentFailContent() {
         </p>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Link href="/courses/apply/?category=dui" className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>
+          <Link href={retryHref} className={buttonClass("primary", "md", "rounded-full px-6 font-bold")}>
             결제 페이지로 돌아가기
           </Link>
           <Link href="/refund-policy" className={buttonClass("secondary", "md", "rounded-full px-6 font-bold")}>

@@ -6,7 +6,7 @@ import Link from "next/link";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { DUI_CBT_ADVANCED_COURSE_ID, defaultCourse, getCourseApplyHref, getCourseDefinition, getCourseModules, isKnownCourseId } from "@/lib/course/catalog";
+import { DUI_CBT_ADVANCED_COURSE_ID, defaultCourse, getCourseApplyHref, getCourseDefinition, getMemberCourseModules, isKnownCourseId } from "@/lib/course/catalog";
 import { moduleProgressToLessonProgress, saveCourseProgressSnapshot } from "@/lib/course/progress-service";
 import { getFirebaseServices } from "@/lib/firebase/client";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
@@ -43,6 +43,7 @@ type CloudflareStreamPlayer = {
   duration: number;
   paused: boolean;
   ended: boolean;
+  play: () => void | Promise<void>;
   addEventListener: (eventName: string, listener: () => void) => void;
   removeEventListener: (eventName: string, listener: () => void) => void;
 };
@@ -64,6 +65,7 @@ type ModuleProgressState = {
 };
 
 type StoredPlaybackSnapshot = {
+  userId: string;
   caseType: CaseType;
   selectedModuleId: string;
   legalAccepted: boolean;
@@ -81,6 +83,8 @@ type ProgressRecord = {
   completionRate?: number;
   remainingSeconds?: number;
   lastPlaybackPositionSeconds?: number;
+  lastLessonId?: string;
+  lastLessonTime?: number;
   completedModuleCount?: number;
   totalModuleCount?: number;
   moduleProgress?: Record<string, ModuleProgressState>;
@@ -105,8 +109,8 @@ const disclaimer =
 
 // TODO: 실제 운영에서는 Cloudflare Stream signed URL 또는 서버 발급 토큰을 사용해 결제자와 관리자만 영상 재생 URL을 받을 수 있도록 구현해야 함.
 
-function getLocalStorageKey(courseId: string) {
-  return `course-room-progress:${courseId}`;
+function getLocalStorageKey(userId: string, courseId: string) {
+  return `course-room-progress:${userId}:${courseId}`;
 }
 
 const lectureActivityEvent = "resetedu:lecture-activity";
@@ -337,18 +341,19 @@ function buildEmptyModuleProgress(modules = defaultCourse.modules) {
   ) as Record<string, ModuleProgressState>;
 }
 
-function readLocalSnapshot(courseId: string): StoredPlaybackSnapshot | null {
+function readLocalSnapshot(userId: string, courseId: string): StoredPlaybackSnapshot | null {
   if (typeof window === "undefined") {
     return null;
   }
 
-  const raw = window.localStorage.getItem(getLocalStorageKey(courseId));
+  const raw = window.localStorage.getItem(getLocalStorageKey(userId, courseId));
   if (!raw) {
     return null;
   }
 
   try {
-    return JSON.parse(raw) as StoredPlaybackSnapshot;
+    const snapshot = JSON.parse(raw) as StoredPlaybackSnapshot;
+    return snapshot.userId === userId ? snapshot : null;
   } catch {
     return null;
   }
@@ -357,15 +362,17 @@ function readLocalSnapshot(courseId: string): StoredPlaybackSnapshot | null {
 function mergeModuleProgress(
   base: Record<string, ModuleProgressState>,
   remote?: Record<string, ModuleProgressState>,
-  local?: Record<string, ModuleProgressState>
+  local?: Record<string, ModuleProgressState>,
+  preferLocalPlaybackPosition = false
 ) {
   const merged = { ...base };
 
   for (const moduleId of Object.keys(base)) {
     const module = { id: moduleId };
     const fallback = base[module.id];
-    const remoteItem = remote?.[module.id];
-    const localItem = local?.[module.id];
+    const legacyModuleId = module.id === "dui-renewal-cbt-lesson-1" ? "dui-lesson-5" : module.id;
+    const remoteItem = remote?.[module.id] ?? remote?.[legacyModuleId];
+    const localItem = local?.[module.id] ?? local?.[legacyModuleId];
     const safeFallback = sanitizeModuleProgressItem(fallback);
     const safeRemote = sanitizeModuleProgressItem(remoteItem);
     const safeLocal = sanitizeModuleProgressItem(localItem);
@@ -374,10 +381,12 @@ function mergeModuleProgress(
       durationSeconds || Number.MAX_SAFE_INTEGER,
       Math.max(safeRemote.watchedSeconds, safeLocal.watchedSeconds, safeFallback.watchedSeconds)
     );
-    const lastPlaybackPositionSeconds = Math.min(
-      durationSeconds || Number.MAX_SAFE_INTEGER,
-      Math.max(safeRemote.lastPlaybackPositionSeconds, safeLocal.lastPlaybackPositionSeconds, safeFallback.lastPlaybackPositionSeconds)
-    );
+    const preferredPosition = preferLocalPlaybackPosition && localItem
+      ? safeLocal.lastPlaybackPositionSeconds
+      : remoteItem
+        ? safeRemote.lastPlaybackPositionSeconds
+        : safeLocal.lastPlaybackPositionSeconds;
+    const lastPlaybackPositionSeconds = Math.min(durationSeconds || Number.MAX_SAFE_INTEGER, preferredPosition);
     const completionRate = durationSeconds > 0 ? clampProgressRate((watchedSeconds / durationSeconds) * 100) : Math.max(safeRemote.completionRate, safeLocal.completionRate, safeFallback.completionRate);
 
     merged[module.id] = {
@@ -436,7 +445,8 @@ function CourseRoomPageContent() {
   const isCbtAdvancedCourse = effectiveCourseId === DUI_CBT_ADVANCED_COURSE_ID;
   const isAdvancedCourse = isCbtAdvancedCourse || getCourseDefinition(effectiveCourseId)?.level === "advanced";
   const courseDefinition = getCourseDefinition(effectiveCourseId);
-  const courseModules = getCourseModules(effectiveCourseId);
+  const [accountCreatedAt, setAccountCreatedAt] = useState<string>();
+  const courseModules = useMemo(() => getMemberCourseModules(effectiveCourseId, accountCreatedAt), [effectiveCourseId, accountCreatedAt]);
   const courseTitle = isCbtAdvancedCourse ? "인지행동 개선교육" : courseDefinition?.title || defaultCourse.title;
   const coursePreventionDocuments = getPreventionDocumentsForCourse(effectiveCourseId, { includeAdvancedOnly: isAdvancedCourse });
   const courseDocumentCategory = coursePreventionDocuments[0]?.category || "dui";
@@ -473,6 +483,7 @@ function CourseRoomPageContent() {
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamIframeRef = useRef<HTMLIFrameElement | null>(null);
+  const playerSectionRef = useRef<HTMLDivElement | null>(null);
   const streamPlayerRef = useRef<CloudflareStreamPlayer | null>(null);
   const saveInFlightRef = useRef(false);
   const backupInFlightRef = useRef(false);
@@ -502,6 +513,7 @@ function CourseRoomPageContent() {
   const reviewAcceptedRef = useRef(reviewAccepted);
   const purchaseNoticeAcceptedRef = useRef(purchaseNoticeAccepted);
   const selectedModuleIdRef = useRef(selectedModuleId);
+  const autoPlayNextLessonRef = useRef(false);
   const moduleProgressRef = useRef(moduleProgress);
 
   useEffect(() => {
@@ -560,7 +572,7 @@ function CourseRoomPageContent() {
     };
   }, [moduleProgress]);
 
-  const selectedModuleIndex = useMemo(() => courseModules.findIndex((module) => module.id === selectedModuleId), [selectedModuleId]);
+  const selectedModuleIndex = useMemo(() => courseModules.findIndex((module) => module.id === selectedModuleId), [courseModules, selectedModuleId]);
   const previousModule = selectedModuleIndex > 0 ? courseModules[selectedModuleIndex - 1] : null;
   const nextModule = selectedModuleIndex >= 0 && selectedModuleIndex < courseModules.length - 1 ? courseModules[selectedModuleIndex + 1] : null;
   const selectedProgress = moduleProgress[selectedModuleId] ?? buildEmptyModuleProgress(courseModules)[selectedModule?.id ?? courseModules[0]?.id ?? ""] ?? { watchedSeconds: 0, durationSeconds: 1, completionRate: 0, lastPlaybackPositionSeconds: 0, isCompleted: false };
@@ -595,6 +607,8 @@ function CourseRoomPageContent() {
         }
 
         setUid(user.uid);
+        setAccountCreatedAt(user.metadata.creationTime);
+        const courseModules = getMemberCourseModules(effectiveCourseId, user.metadata.creationTime);
 
         const resolvedName =
           profile?.certificateIdentity?.realName?.trim() ||
@@ -664,11 +678,21 @@ function CourseRoomPageContent() {
         }
         const progressSnapshot = await getDoc(doc(db, "courseProgress", user.uid + "_" + effectiveCourseId));
         const remote = progressSnapshot.exists() ? (progressSnapshot.data() as ProgressRecord) : null;
-        const local = readLocalSnapshot(effectiveCourseId);
-        const mergedProgress = mergeModuleProgress(buildEmptyModuleProgress(courseModules), remote?.moduleProgress, local?.moduleProgress);
-        const initialModuleId = remote?.moduleProgress?.[selectedModuleId]?.lastPlaybackPositionSeconds
-          ? selectedModuleId
-          : (local?.selectedModuleId && courseModules.some((module) => module.id === local.selectedModuleId) ? local.selectedModuleId : courseModules[0]?.id ?? "");
+        const local = readLocalSnapshot(user.uid, effectiveCourseId);
+        const localIsNewest = Boolean(local && Date.parse(local.savedAt) >= Number(remote?.updatedAt?.seconds || 0) * 1000);
+        const mergedProgress = mergeModuleProgress(
+          buildEmptyModuleProgress(courseModules),
+          remote?.moduleProgress,
+          local?.moduleProgress,
+          localIsNewest
+        );
+        const storedModuleId = localIsNewest ? local?.selectedModuleId : remote?.lastLessonId || local?.selectedModuleId;
+        const savedModuleId = storedModuleId === "dui-lesson-5" && courseModules.some((module) => module.id === "dui-renewal-cbt-lesson-1")
+          ? "dui-renewal-cbt-lesson-1"
+          : storedModuleId;
+        const initialModuleId = savedModuleId && courseModules.some((module) => module.id === savedModuleId)
+          ? savedModuleId
+          : courseModules[0]?.id ?? "";
 
         setModuleProgress(mergedProgress);
         setSelectedModuleId(initialModuleId);
@@ -732,16 +756,18 @@ function CourseRoomPageContent() {
     return () => {
       cancelled = true;
     };
-  }, [router, requestedCourseId, effectiveCourseId, courseIdError, courseModules, hasExplicitCourseId]);
+  }, [router, requestedCourseId, effectiveCourseId, courseIdError, hasExplicitCourseId]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
       return;
     }
 
+    if (!uid) return;
     window.localStorage.setItem(
-      getLocalStorageKey(effectiveCourseId),
+      getLocalStorageKey(uid, effectiveCourseId),
       JSON.stringify({
+        userId: uid,
         caseType,
         selectedModuleId,
         legalAccepted,
@@ -749,10 +775,10 @@ function CourseRoomPageContent() {
         reviewAccepted,
         purchaseNoticeAccepted,
         moduleProgress,
-        savedAt: new Date().toLocaleString("ko-KR"),
+        savedAt: new Date().toISOString(),
       } satisfies StoredPlaybackSnapshot)
     );
-  }, [effectiveCourseId, caseType, selectedModuleId, legalAccepted, reviewAccepted, purchaseNoticeAccepted, moduleProgress]);
+  }, [uid, effectiveCourseId, caseType, selectedModuleId, legalAccepted, reviewAccepted, purchaseNoticeAccepted, moduleProgress]);
 
   useEffect(() => {
     return () => {
@@ -796,7 +822,35 @@ function CourseRoomPageContent() {
     const progress = buildCurrentLessonProgress();
     if (!progress) return null;
     try {
+      const current = moduleProgressRef.current[progress.lessonId];
+      const currentModuleProgress = {
+        ...current,
+        durationSeconds: progress.duration,
+        watchedSeconds: Math.max(current?.watchedSeconds ?? 0, progress.currentTime),
+        completionRate: Math.max(current?.completionRate ?? 0, progress.progressRate),
+        lastPlaybackPositionSeconds: progress.currentTime,
+        isCompleted: Boolean(current?.isCompleted || progress.completed),
+      };
+      const nextModuleProgress = {
+        ...moduleProgressRef.current,
+        [progress.lessonId]: currentModuleProgress,
+      };
+      moduleProgressRef.current = nextModuleProgress;
       window.localStorage.setItem("lesson-progress-" + progress.userId + "-" + progress.courseId + "-" + progress.lessonId, JSON.stringify(progress));
+      window.localStorage.setItem(
+        getLocalStorageKey(progress.userId, progress.courseId),
+        JSON.stringify({
+          userId: progress.userId,
+          caseType: caseTypeRef.current,
+          selectedModuleId: progress.lessonId,
+          legalAccepted: legalAcceptedRef.current,
+          legalAcceptedDate: legalAcceptedRef.current ? getTodayKey() : "",
+          reviewAccepted: reviewAcceptedRef.current,
+          purchaseNoticeAccepted: purchaseNoticeAcceptedRef.current,
+          moduleProgress: nextModuleProgress,
+          savedAt: new Date().toISOString(),
+        } satisfies StoredPlaybackSnapshot)
+      );
     } catch {
       // localStorage 저장 실패는 수강을 막지 않습니다.
     }
@@ -839,6 +893,7 @@ function CourseRoomPageContent() {
       const snapshotResult = await saveCourseProgressSnapshot(progress.userId, progress.courseId, moduleProgressRef.current, {
         lastLessonId: progress.lessonId,
         lastLessonTime: progress.currentTime,
+        courseModules,
       });
 
       if (!snapshotResult.ok) {
@@ -1062,6 +1117,13 @@ function CourseRoomPageContent() {
       updateSelectedModuleProgress({ durationSeconds: actualDuration });
       setPlayerReady(true);
 
+      if (autoPlayNextLessonRef.current) {
+        autoPlayNextLessonRef.current = false;
+        Promise.resolve(player.play()).catch(() => {
+          setStatusMessage("다음 강의가 준비되었습니다. 재생 버튼을 눌러 이어서 수강해 주세요.");
+        });
+      }
+
       if (!restoreAppliedRef.current) {
         restoreAppliedRef.current = true;
         const resumeTime = Math.min(progress.lastPlaybackPositionSeconds, Math.max(actualDuration - 1, 0));
@@ -1101,9 +1163,19 @@ function CourseRoomPageContent() {
         lastPlaybackPositionSeconds: durationSeconds,
         isCompleted: true,
       });
-      setTimeout(() => {
-        void syncCurrentLessonBackup({ force: true });
+      setTimeout(async () => {
+        await syncCurrentLessonBackup({ force: true });
         void persistProgress("ended");
+        const currentIndex = courseModules.findIndex((module) => module.id === selectedModuleIdRef.current);
+        const followingModule = currentIndex >= 0 ? courseModules[currentIndex + 1] : null;
+        if (followingModule) {
+          autoPlayNextLessonRef.current = true;
+          setStatusMessage("현재 강의 진도를 저장하고 다음 강의를 자동으로 재생합니다.");
+          setSelectedModuleId(followingModule.id);
+          setVideoProvider("storage");
+          setVideoUrl("");
+          setPlayerReady(false);
+        }
       }, 0);
     };
 
@@ -1348,6 +1420,13 @@ function CourseRoomPageContent() {
     updateSelectedModuleProgress({ durationSeconds: actualDuration });
     setPlayerReady(true);
 
+    if (autoPlayNextLessonRef.current) {
+      autoPlayNextLessonRef.current = false;
+      void player.play().catch(() => {
+        setStatusMessage("다음 강의가 준비되었습니다. 재생 버튼을 눌러 이어서 수강해 주세요.");
+      });
+    }
+
     if (!restoreAppliedRef.current) {
       restoreAppliedRef.current = true;
       const resumeTime = Math.min(selectedProgress.lastPlaybackPositionSeconds, Math.max(actualDuration - 1, 0));
@@ -1398,13 +1477,23 @@ function CourseRoomPageContent() {
       lastPlaybackPositionSeconds: durationSeconds,
       isCompleted: true,
     });
-    setTimeout(() => {
+    setTimeout(async () => {
+      await syncCurrentLessonBackup({ force: true });
       void persistProgress("ended");
+      if (nextModule) {
+        autoPlayNextLessonRef.current = true;
+        setStatusMessage("현재 강의 진도를 저장하고 다음 강의를 자동으로 재생합니다.");
+        setSelectedModuleId(nextModule.id);
+        setVideoProvider("storage");
+        setVideoUrl("");
+        setPlayerReady(false);
+      }
     }, 0);
   };
 
   const handleSelectModule = (moduleId: string) => {
     if (moduleId === selectedModuleId) {
+      playerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
       return;
     }
 
@@ -1429,6 +1518,37 @@ function CourseRoomPageContent() {
     setVideoProvider("storage");
     setVideoUrl("");
     setPlayerReady(false);
+    window.setTimeout(() => {
+      playerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 80);
+  };
+
+  const handlePlaySelectedLesson = () => {
+    playerSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+
+    if (!videoUrl || isVideoLoading) {
+      setStatusMessage("선택한 강의 영상을 준비하고 있습니다. 잠시 후 영상의 재생 버튼을 눌러 주세요.");
+      return;
+    }
+
+    if (videoProvider === "cloudflare-stream") {
+      const player = streamPlayerRef.current;
+      if (player) {
+        Promise.resolve(player.play()).catch(() => {
+          setStatusMessage("영상 화면 가운데의 재생 버튼을 눌러 수강을 시작해 주세요.");
+        });
+      } else {
+        setStatusMessage("영상 화면 가운데의 재생 버튼을 눌러 수강을 시작해 주세요.");
+      }
+      return;
+    }
+
+    const player = videoRef.current;
+    if (player) {
+      void player.play().catch(() => {
+        setStatusMessage("영상 화면 가운데의 재생 버튼을 눌러 수강을 시작해 주세요.");
+      });
+    }
   };
 
   const selectedRemainingSeconds = selectedProgress.durationSeconds > 0 ? Math.max(selectedProgress.durationSeconds - selectedProgress.watchedSeconds, 0) : 0;
@@ -1475,17 +1595,17 @@ function CourseRoomPageContent() {
 
   if (accessChecking) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
-        <p className="rounded-xl border border-white/15 bg-white/10 px-5 py-4 text-sm font-semibold shadow-[0_18px_48px_rgba(0,0,0,0.24)]">수강권 정보를 먼저 확인하고 있습니다.</p>
+      <main className="course-room-dark flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
+        <p className="rounded-xl border border-white/15 bg-white/10 px-5 py-4 text-sm font-semibold !text-[#facc15] shadow-[0_18px_48px_rgba(0,0,0,0.24)]">수강권 정보를 먼저 확인하고 있습니다.</p>
       </main>
     );
   }
 
   if (accessBlockedMessage) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
+      <main className="course-room-dark flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
         <section className="max-w-md rounded-xl border border-white/15 bg-white/10 p-6 text-center shadow-[0_18px_48px_rgba(0,0,0,0.24)]">
-          <h1 className="text-2xl font-black">수강권 확인이 필요합니다.</h1>
+          <h1 className="text-2xl font-black text-white">수강권 확인이 필요합니다.</h1>
           <p className="mt-3 text-sm leading-7 text-slate-200">{accessBlockedMessage}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <Link href="/courses/apply/?category=dui" className={buttonClass("warning", "sm", "rounded-full font-black")}>과정 선택하기</Link>
@@ -1497,7 +1617,7 @@ function CourseRoomPageContent() {
   }
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[linear-gradient(145deg,#07111f_0%,#0b1930_45%,#10213f_100%)] px-3 py-4 text-white sm:px-6 lg:px-8 lg:py-8">
+    <main className="course-room-dark relative min-h-screen overflow-hidden bg-[linear-gradient(145deg,#07111f_0%,#0b1930_45%,#10213f_100%)] px-3 pb-28 pt-4 text-white sm:px-6 md:pb-4 lg:px-8 lg:py-8">
       <Script
         src="https://embed.cloudflarestream.com/embed/sdk.latest.js"
         strategy="afterInteractive"
@@ -1565,13 +1685,13 @@ function CourseRoomPageContent() {
             <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[360px]">
               <Link
                 href="/"
-                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/60 bg-transparent px-6 py-3 text-sm font-black text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-950 hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-white/50"
+                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/60 bg-transparent px-6 py-3 text-sm font-black !text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white/10 hover:!text-white hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-white/50"
               >
                 홈으로 이동
               </Link>
               <Link
                 href="/dashboard"
-                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/60 bg-transparent px-6 py-3 text-sm font-black text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white hover:text-slate-950 hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-white/50"
+                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/60 bg-transparent px-6 py-3 text-sm font-black !text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white/10 hover:!text-white hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-white/50"
               >
                 내 수강현황
               </Link>
@@ -1643,6 +1763,17 @@ function CourseRoomPageContent() {
               <span className="rounded-full border border-[#d7deea] bg-white/[0.06] px-3 py-1 text-xs font-semibold text-slate-200">현재 {selectedModule?.title.split(".")[0] ?? "선택 대기"}</span>
             </div>
 
+            <button
+              type="button"
+              onClick={handlePlaySelectedLesson}
+              disabled={!selectedModule || isVideoLoading}
+              className="mt-4 inline-flex min-h-14 w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#facc15_0%,#f59e0b_100%)] px-5 py-3 text-base font-black text-slate-950 shadow-[0_16px_36px_rgba(245,158,11,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_rgba(245,158,11,0.34)] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-amber-200/60 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
+              aria-label={`${selectedModule?.title ?? "선택한 강의"} 재생하기`}
+            >
+              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-sm text-white" aria-hidden="true">▶</span>
+              {isVideoLoading ? "강의 준비 중..." : selectedProgress.lastPlaybackPositionSeconds > 5 ? "현재 강의 이어보기" : "현재 강의 재생하기"}
+            </button>
+
             <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
               {courseModules.map((module, index) => {
                 const progress = moduleProgress[module.id];
@@ -1691,7 +1822,7 @@ function CourseRoomPageContent() {
           <section className="space-y-6 xl:order-2">
             <section className="rounded-[1.5rem] border border-white/12 bg-white/[0.08] p-4 shadow-[0_24px_60px_rgba(15,23,42,0.08)] backdrop-blur-2xl sm:rounded-[2rem] sm:p-6 lg:p-7">
               <div className="space-y-5">
-                <div className="rounded-[1.25rem] border border-white/12 bg-[linear-gradient(180deg,#091221_0%,#0d1730_100%)] shadow-[0_24px_60px_rgba(15,23,42,0.18)] sm:rounded-[1.8rem]">
+                <div ref={playerSectionRef} className="scroll-mt-3 rounded-[1.25rem] border border-white/12 bg-[linear-gradient(180deg,#091221_0%,#0d1730_100%)] shadow-[0_24px_60px_rgba(15,23,42,0.18)] sm:scroll-mt-6 sm:rounded-[1.8rem]">
                   <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-6">
                     <div className="max-w-3xl">
                       <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#9fbef9]">현재 재생 중인 강의</p>
@@ -2031,10 +2162,11 @@ function CourseRoomPageContent() {
             <section className="rounded-[2rem] border border-white/12 bg-white/[0.08] backdrop-blur-2xl p-5 shadow-[0_20px_55px_rgba(15,23,42,0.07)] sm:p-6">
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#274690]">Completion Assets</p>
               <h3 className="mt-2 text-xl font-semibold text-white">수강 즉시 출력 자료</h3>
+              <p className="mt-1 text-[11px] leading-5 text-slate-400">수료증·이수증·교육이수 상세내역서는 수료율 60% 이상부터 출력할 수 있으며, 그 밖의 작성자료는 수료율과 관계없이 결제한 수강권 구성에 따라 이용할 수 있습니다.</p>
               {isAdvancedCourse ? (
                 <div className="mt-4 space-y-3 rounded-[1.5rem] border-2 border-amber-300 bg-amber-50 p-4 shadow-[0_18px_44px_rgba(245,158,11,0.18)]">
                   <p className="text-sm font-black text-amber-950">인지행동기반 재발방지교육 이수 서류</p>
-                  <p className="text-sm leading-6 text-amber-900">심화이수과정 수강권은 과정 수료증, 인지행동기반 재발방지교육 이수증, 교육이수 상세내역서를 출력할 수 있으며 교육 소감문 작성자료를 함께 이용할 수 있습니다.</p>
+                  <p className="text-sm leading-6 text-amber-900">심화이수과정과 심리상담 종합과정 수강권은 과정 수료증과 함께 인지행동기반 재범방지교육 및 이수증, 준법의식교육 및 수료증, 반성문 자기점검 및 작성 참고자료, 교육소감문, 교육이수 상세내역서를 이용할 수 있습니다.</p>
                   <Link href={"/certificate?courseId=" + encodeURIComponent(isCbtAdvancedCourse ? "dui-prevention-basic" : effectiveCourseId) + "&documentType=completion"} className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-slate-950 bg-[#facc15] px-4 py-4 text-sm font-black !text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.22)] transition hover:-translate-y-0.5 hover:bg-[#fde047] hover:!text-slate-950 hover:shadow-[0_20px_42px_rgba(15,23,42,0.28)]">
                     <span className="min-w-0 break-keep leading-6">{isCbtAdvancedCourse ? "음주운전 재범방지교육 수료증" : (courseDefinition?.certificateTitle || courseTitle) + " 수료증"}</span>
                     <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
@@ -2047,6 +2179,12 @@ function CourseRoomPageContent() {
                     <span className="min-w-0 break-keep leading-6">교육이수 상세내역서</span>
                     <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
                   </Link>
+                  {!effectiveCourseId.includes("legal-compliance-awareness") ? (
+                    <Link href="/certificate?courseId=legal-compliance-awareness-basic&documentType=completion" className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-slate-950 bg-[#facc15] px-4 py-4 text-sm font-black !text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.22)] transition hover:-translate-y-0.5 hover:bg-[#fde047] hover:!text-slate-950 hover:shadow-[0_20px_42px_rgba(15,23,42,0.28)]">
+                      <span className="min-w-0 break-keep leading-6">준법의식 교육 수료증</span>
+                      <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
+                    </Link>
+                  ) : null}
                 </div>
               ) : null}
               <div className="mt-4 space-y-3 rounded-[1.5rem] border-2 border-sky-300 bg-sky-50 p-4 shadow-[0_18px_44px_rgba(14,165,233,0.20)]">
@@ -2067,14 +2205,32 @@ function CourseRoomPageContent() {
           </aside>
         </div>
       </div>
+
+      {!legalGateOpen && selectedModule ? (
+        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/15 bg-[#07111f]/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-16px_40px_rgba(2,6,23,0.45)] backdrop-blur-xl md:hidden">
+          <button
+            type="button"
+            onClick={handlePlaySelectedLesson}
+            disabled={isVideoLoading}
+            className="mx-auto flex min-h-14 w-full max-w-xl cursor-pointer items-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#facc15_0%,#f59e0b_100%)] px-4 py-2 text-left text-slate-950 shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-amber-200/60 disabled:cursor-wait disabled:opacity-75"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-950 text-base text-white" aria-hidden="true">▶</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-xs font-bold text-slate-700">{selectedModule.title}</span>
+              <span className="mt-0.5 block text-sm font-black">{isVideoLoading ? "강의 준비 중..." : selectedProgress.lastPlaybackPositionSeconds > 5 ? "이어서 재생하기" : "바로 재생하기"}</span>
+            </span>
+            <span className="shrink-0 rounded-full bg-white/70 px-2.5 py-1 text-xs font-black">{selectedProgress.completionRate}%</span>
+          </button>
+        </div>
+      ) : null}
     </main>
   );
 }
 
 function CourseRoomFallback() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
-      <p className="rounded-xl border border-white/15 bg-white/10 px-5 py-4 text-sm font-semibold shadow-[0_18px_48px_rgba(0,0,0,0.24)]">수강권 정보를 먼저 확인하고 있습니다.</p>
+    <main className="course-room-dark flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
+      <p className="rounded-xl border border-white/15 bg-white/10 px-5 py-4 text-sm font-semibold !text-[#facc15] shadow-[0_18px_48px_rgba(0,0,0,0.24)]">수강권 정보를 먼저 확인하고 있습니다.</p>
     </main>
   );
 }

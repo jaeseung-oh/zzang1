@@ -13,6 +13,15 @@ const VOICE_PHISHING_BODY = "위 사람은 본 기관에서 실시한 「보이�
 const DIGITAL_CRIME_BODY = "위 사람은 본 기관에서 실시한 「디지털범죄 재범방지교육」 과정에 참여하여 디지털 환경에서 발생하는 범죄의 특성과 피해 영향에 대한 이해, 온라인상 위법행동과 관련된 인지적·행동적 위험요인의 점검 및 책임 있는 디지털 행동을 위한 구체적인 재범 예방 실천방안 수립 등 소정의 교육과정을 이수하였기에 본 수료증을 발급합니다.";
 const DEFAMATION_INSULT_BODY = "위 사람은 본 기관에서 실시한 「악플·모욕·명예훼손 재범방지교육」 과정에 참여하여 온라인상 모욕·명예훼손 행위의 특성과 피해 영향에 대한 이해, 충동적 표현과 왜곡된 의사소통 방식의 위험요인 점검 및 타인의 권리를 존중하는 책임 있는 의사소통을 위한 구체적인 재범 예방 실천방안 수립 등 소정의 교육과정을 이수하였기에 본 수료증을 발급합니다.";
 const LEGAL_COMPLIANCE_BODY = "위 사람은 본 기관에서 실시한 「준법의식교육」 과정에 참여하여 법질서와 사회적 규범의 의미, 위법행동에 따른 개인적·사회적 책임에 대한 이해, 자신의 의사결정과 행동양식에 대한 점검 및 준법행동을 지속하기 위한 구체적인 실천방안 수립 등 소정의 교육과정을 이수하였기에 본 수료증을 발급합니다.";
+const GAMBLING_VENUE_BODY = "위 사람은 본 기관에서 실시한 「도박장개설죄 재범방지교육」 과정에 참여하여 도박장 개설 및 가담의 책임, 이용자와 가족이 경험할 수 있는 피해, 재가담 위험요인과 거절 방법 및 합법적인 경제활동 실천계획을 다루는 교육과정을 이수하였기에 본 수료증을 발급합니다.";
+const CORPORATE_CRIME_BODY = "위 사람은 본 기관에서 실시한 「횡령,배임,담합 등 기업범죄 재범방지교육」 과정에 참여하여 횡령·배임·담합에서 발생하는 피해와 업무상 책임, 부정행위의 위험요인, 준법경영과 내부통제 및 재범 예방 실천계획을 다루는 교육과정을 이수하였기에 본 수료증을 발급합니다.";
+const PROPERTY_CRIME_BODY = "위 사람은 본 기관에서 실시한 「재산범죄 재범방지교육」 과정에 참여하여 절도·횡령·배임·손괴·장물범죄의 차이와 법적 책임, 피해자의 경제적 손실과 신뢰 훼손에 대한 이해, 범죄행동의 합리화와 인지왜곡 점검 및 합법적 대안 선택을 위한 구체적인 재범 예방 실천계획 수립 등 소정의 교육과정을 이수하였기에 본 수료증을 발급합니다.";
+const SCHOOL_VIOLENCE_BODY = "위 사람은 본 기관에서 실시한 「학교폭력 재발방지교육」 과정에 참여하여 학교폭력과 사이버폭력의 유형 및 피해 영향에 대한 이해, 반복 위험행동의 점검, STOP 기법과 건강한 갈등 해결·의사소통을 활용한 구체적인 재발방지 실천계획 수립 등 소정의 교육과정을 이수하였기에 본 수료증을 발급합니다.";
+const DOMESTIC_VIOLENCE_BODY = "위 사람은 본 기관에서 실시한 「가정폭력 재발방지교육」 과정에 참여하여 가정폭력의 유형과 폭력의 순환고리, 배우자·자녀·가족에게 미치는 피해에 대한 이해, 위험행동 점검과 분노조절 및 존중·공감에 기반한 비폭력적 의사소통을 위한 구체적인 재발방지 실천계획 수립 등 소정의 교육과정을 이수하였기에 본 수료증을 발급합니다.";
+const FAMILY_DUI_BODY = "위 사람은 본 기관에서 실시한 「음주운전 재범방지 가족교육」을 성실히 이수하였습니다. 본 과정은 교육대상자의 음주운전 재범 위험요인과 위험상황을 이해하고, 음주관리·차량 이용·숙취운전 예방 등 일상생활에서 가족이 실천할 수 있는 구체적인 대응 및 지원방법을 학습하여 재범방지를 위한 가족의 역할과 실천계획을 마련하는 교육으로 구성되었습니다. 이에 교육과정을 정상적으로 이수하였음을 확인하며 본 수료증을 발급합니다.";
+const FAMILY_SEXUAL_OFFENSE_BODY = "위 사람은 본 기관에서 실시한 「성범죄 재범방지 가족교육」을 성실히 이수하였습니다. 본 과정은 교육대상자의 성범죄 재범 위험요인과 위험상황을 이해하고, 타인의 의사와 경계를 존중하는 태도와 재범 위험상황에 대한 적절한 대응 및 지원방법을 학습하여 재범방지를 위한 가족의 역할과 실천계획을 마련하는 교육으로 구성되었습니다. 이에 교육과정을 정상적으로 이수하였음을 확인하며 본 수료증을 발급합니다.";
+const FAMILY_VIOLENCE_BODY = "위 사람은 본 기관에서 실시한 「폭력범죄 재범방지 가족교육」을 성실히 이수하였습니다. 본 과정은 교육대상자의 폭력행동과 관련된 재범 위험요인 및 위험상황을 이해하고, 분노와 갈등이 높아지는 상황에서 비폭력적인 문제해결과 감정조절을 지원하기 위한 가족의 구체적인 대응방법을 학습하여 재범방지를 위한 가족의 역할과 실천계획을 마련하는 교육으로 구성되었습니다. 이에 교육과정을 정상적으로 이수하였음을 확인하며 본 수료증을 발급합니다.";
+const FAMILY_PROPERTY_CRIME_BODY = "위 사람은 본 기관에서 실시한 「재산범죄 재범방지 가족교육」을 성실히 이수하였습니다. 본 과정은 교육대상자의 재산범죄와 관련된 재범 위험요인 및 위험상황을 이해하고, 경제적 어려움이나 금전문제 등 위험상황에서 책임 있는 판단과 건전한 경제생활을 지원하기 위한 가족의 구체적인 대응방법을 학습하여 재범방지를 위한 가족의 역할과 실천계획을 마련하는 교육으로 구성되었습니다. 이에 교육과정을 정상적으로 이수하였음을 확인하며 본 수료증을 발급합니다.";
 
 export const basicCompletionCertificateBodies = {
   dui: DUI_BODY,
@@ -83,6 +92,30 @@ export const basicCompletionCertificateBodies = {
   "legal-compliance-awareness-basic": LEGAL_COMPLIANCE_BODY,
   "legal-compliance-awareness-advanced": LEGAL_COMPLIANCE_BODY,
   "legal-compliance-awareness-advanced-counseling": LEGAL_COMPLIANCE_BODY,
+  "gambling-venue-prevention": GAMBLING_VENUE_BODY,
+  "gambling-venue-basic": GAMBLING_VENUE_BODY,
+  "gambling-venue-advanced": GAMBLING_VENUE_BODY,
+  "gambling-venue-advanced-counseling": GAMBLING_VENUE_BODY,
+  "corporate-crime-prevention": CORPORATE_CRIME_BODY,
+  "corporate-crime-basic": CORPORATE_CRIME_BODY,
+  "corporate-crime-advanced": CORPORATE_CRIME_BODY,
+  "corporate-crime-advanced-counseling": CORPORATE_CRIME_BODY,
+  "property-crime-prevention": PROPERTY_CRIME_BODY,
+  "property-crime-basic": PROPERTY_CRIME_BODY,
+  "property-crime-advanced": PROPERTY_CRIME_BODY,
+  "property-crime-advanced-counseling": PROPERTY_CRIME_BODY,
+  "school-violence-prevention": SCHOOL_VIOLENCE_BODY,
+  "school-violence-basic": SCHOOL_VIOLENCE_BODY,
+  "school-violence-advanced": SCHOOL_VIOLENCE_BODY,
+  "school-violence-advanced-counseling": SCHOOL_VIOLENCE_BODY,
+  "domestic-violence-prevention": DOMESTIC_VIOLENCE_BODY,
+  "domestic-violence-basic": DOMESTIC_VIOLENCE_BODY,
+  "domestic-violence-advanced": DOMESTIC_VIOLENCE_BODY,
+  "domestic-violence-advanced-counseling": DOMESTIC_VIOLENCE_BODY,
+  "family-dui-prevention": FAMILY_DUI_BODY,
+  "family-sexual-offense-prevention": FAMILY_SEXUAL_OFFENSE_BODY,
+  "family-violence-prevention": FAMILY_VIOLENCE_BODY,
+  "family-property-crime-prevention": FAMILY_PROPERTY_CRIME_BODY,
 } as const;
 
 export type BasicCompletionCertificateBodyCourseId = keyof typeof basicCompletionCertificateBodies;

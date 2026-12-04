@@ -23,32 +23,80 @@ import {
   type PreventionDocumentKind,
 } from "@/lib/course/prevention-documents";
 import { centerLogoPath } from "@/app/components/SealStamp";
+import { AnnotatedWritingText, HandwritingComment, HandwritingExample } from "@/app/components/handwriting-example";
 import { downloadPdfFromJpeg, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
 import { fullPreventionPlanBodies } from "@/lib/course/prevention-plan-fulltext";
 import { prostitutionEducationReviewExamples, prostitutionEducationReviewQuestions } from "@/lib/course/prostitution-document-fulltext";
+import { courseWritingMaterials } from "@/lib/course/course-writing-materials";
+import { newCourseDocumentBodies } from "@/lib/course/new-course-document-fulltext";
 
 const blank = "____________";
 const exampleNotice = "본 자료는 참고용 작성자료입니다. 그대로 제출하기보다 반드시 본인의 실제 사건 경위, 생활환경, 반성 내용, 재발방지 실천계획에 맞게 자필로 수정·보완하여 작성해 주세요.";
-const printStyles = "@page { size: A4; margin: 14mm; } .document-watermark { opacity: 0.055; } @media print { html, body { width: 210mm !important; margin: 0 !important; padding: 0 !important; background: #fff !important; } body * { visibility: hidden !important; } .document-print-area, .document-print-area * { visibility: visible !important; } .document-print-area { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: #fff !important; } .document-paper { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; box-shadow: none !important; border: 0 !important; outline: 0 !important; --tw-ring-shadow: 0 0 #0000 !important; } .document-watermark { opacity: 0.06 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; } .no-print { display: none !important; } .document-paper section { break-inside: avoid; page-break-inside: avoid; } .document-paper h1 { margin-top: 0 !important; } }";
+const printStyles = `
+  @page { size: A4 portrait; margin: 20mm 20mm 18mm; }
+  .document-paper { color:#222; font-family:"Noto Sans KR",Pretendard,"Malgun Gothic",sans-serif; font-size:10.5pt; line-height:1.65; }
+  .document-letterhead { border-bottom:1.5px solid #1e3550; padding-bottom:7mm; }
+  .document-center-name { color:#1e3550; font-size:9.5pt; font-weight:700; letter-spacing:.04em; }
+  .document-title { margin:4mm 0 0; color:#1e3550; font-size:21pt; font-weight:800; line-height:1.3; letter-spacing:.04em; text-align:center; }
+  .document-identity { width:100%; margin-top:7mm; border-collapse:collapse; table-layout:fixed; font-size:10pt; }
+  .document-identity th,.document-identity td { border:1px solid #d9e1e8; padding:2.6mm 3mm; vertical-align:middle; }
+  .document-identity th { width:22mm; background:#f4f6f8; color:#1e3550; font-weight:700; text-align:left; }
+  .document-section { margin-top:7mm; break-inside:auto; page-break-inside:auto; }
+  .document-section-title { margin:0 0 3mm; border-left:2.5px solid #1e3550; padding-left:3mm; color:#1e3550; font-size:12.5pt; font-weight:800; line-height:1.45; break-after:avoid; page-break-after:avoid; }
+  .document-section-content { color:#222; font-size:10.5pt; line-height:1.65; }
+  .document-section-content p + p { margin-top:3mm; }
+  .document-section-content li { margin-top:1.5mm; }
+  .document-table { width:100%; border-collapse:collapse; table-layout:fixed; font-size:10pt; }
+  .document-table thead { display:table-header-group; }
+  .document-table tr { break-inside:avoid; page-break-inside:avoid; }
+  .document-table th,.document-table td { border:1px solid #d9e1e8; padding:3mm; vertical-align:top; overflow-wrap:anywhere; }
+  .document-table th { background:#f4f6f8; color:#1e3550; font-weight:700; }
+  .document-signature { break-inside:avoid; page-break-inside:avoid; }
+  .document-notice { border:1px solid #d9e1e8; background:#f4f6f8; color:#666; }
+  .document-watermark { opacity:.035; }
+  .document-footer { display:none; color:#666; font-size:8.5pt; }
+  @media print {
+    html,body { width:210mm !important; margin:0 !important; padding:0 !important; background:#fff !important; -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+    body * { visibility:hidden !important; }
+    .document-print-area,.document-print-area * { visibility:visible !important; }
+    .document-print-area { position:absolute !important; inset:0 auto auto 0 !important; width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; background:#fff !important; }
+    .document-paper { width:100% !important; max-width:none !important; margin:0 !important; padding:0 !important; overflow:visible !important; box-shadow:none !important; border:0 !important; outline:0 !important; --tw-ring-shadow:0 0 #0000 !important; }
+    .document-watermark { display:none !important; }
+    .no-print { display:none !important; }
+    .document-notice { background:#f4f6f8 !important; }
+    .document-footer { position:fixed; right:0; bottom:-11mm; left:0; display:flex; justify-content:space-between; border-top:1px solid #d9e1e8; padding-top:2.5mm; }
+    .document-page-number::after { content:counter(page) " / " counter(pages); }
+    h1,h2,h3 { break-after:avoid; page-break-after:avoid; }
+    p,li { orphans:3; widows:3; }
+  }
+`;
 
 type DocumentSection = { title: string; paragraphs?: string[]; items?: string[]; table?: string[] };
 type DocumentContent = { heading: string; purpose: string[]; sections: DocumentSection[]; closing: string[]; signatureLabel?: string; extraSignature?: boolean };
-type BasicPreventionDocumentKind = Exclude<PreventionDocumentKind, "education-review">;
+type BasicPreventionDocumentKind = Exclude<PreventionDocumentKind, "education-review" | "reflection-guide">;
 type CourseDocumentPack = Record<BasicPreventionDocumentKind, DocumentContent>;
 
-function Line({ label, value }: { label: string; value?: string }) {
-  return <p><span className="font-semibold">{label}:</span> <span>{value?.trim() || blank}</span></p>;
-}
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return <section className="mt-7 break-inside-avoid"><h2 className="text-lg font-bold text-slate-950">{title}</h2><div className="mt-3 space-y-3 text-[15px] leading-8 text-slate-800">{children}</div></section>;
+  return <section className="document-section"><h2 className="document-section-title">{title}</h2><div className="document-section-content">{children}</div></section>;
 }
 
 function Signature({ label = "작성자", extra }: { label?: string; extra?: boolean }) {
-  return <><div className="mt-8 grid grid-cols-2 gap-4 text-[15px]"><p>{label}: {blank}</p><p>서명: {blank}</p></div>{extra ? <div className="mt-6 grid grid-cols-3 gap-4 text-[15px]"><p>확인자: {blank}</p><p>서명: {blank}</p><p>관계: {blank}</p></div> : null}</>;
+  return <div className="document-signature"><div className="mt-8 grid grid-cols-2 gap-4 text-[15px]"><p>{label}: {blank}</p><p>서명: {blank}</p></div>{extra ? <div className="mt-6 grid grid-cols-3 gap-4 text-[15px]"><p>확인자: {blank}</p><p>서명: {blank}</p><p>관계: {blank}</p></div> : null}</div>;
 }
 
-const packs: Record<PreventionDocumentCategory, CourseDocumentPack> = {
+function DocumentHeader({ title }: { title: string }) {
+  return <header className="document-letterhead"><p className="document-center-name">리셋재범방지교육센터</p><h1 className="document-title">{title}</h1></header>;
+}
+
+function IdentityTable({ identity }: { identity: PreventionDocumentIdentity }) {
+  return <table className="document-identity !mt-0"><tbody><tr><th>성명:</th><td>{identity.name?.trim() || blank}</td><th>생년월일:</th><td>{identity.birthDate?.trim() || blank}</td></tr><tr><th>연락처:</th><td>{identity.phoneNumber?.trim() || blank}</td><th>작성일:</th><td>{identity.writtenDate?.trim() || blank}</td></tr><tr><th>주소:</th><td colSpan={3}>{identity.address?.trim() || blank}</td></tr></tbody></table>;
+}
+
+function DocumentFooter() {
+  return <footer className="document-footer" aria-hidden="true"><span>리셋재범방지교육센터</span><span className="document-page-number" /></footer>;
+}
+
+const packs: Partial<Record<PreventionDocumentCategory, CourseDocumentPack>> = {
   dui: {
     "prevention-plan": { heading: "재발방지계획서", purpose: ["본인은 음주운전이 단순한 실수나 순간적 판단 착오가 아니라 타인의 생명과 안전을 위협할 수 있는 중대한 위법행위임을 깨달았습니다.", "본 계획서는 음주 습관, 이동수단, 주변 확인 체계, 생활 관리 방안을 구체적으로 정리해 같은 잘못을 반복하지 않기 위해 작성합니다."], sections: [{ title: "재발 원인 분석", items: ["음주 전 귀가 방법을 미리 정하지 않았습니다.", "술이 깼다고 스스로 과신했습니다.", "대리운전·택시 이용을 비용이나 번거로움으로 가볍게 생각했습니다.", "가족이나 지인의 제지를 받을 수 있는 확인 체계를 만들지 않았습니다."] }, { title: "구체적인 재발방지계획", items: ["음주 가능성이 있는 날에는 차량을 가져가지 않겠습니다.", "음주 전 대리운전·택시·대중교통 등 귀가 수단을 먼저 정하겠습니다.", "음주 후 가까운 거리라도 운전하지 않겠습니다.", "전날 과음한 경우 숙취 운전 가능성을 고려해 대중교통을 이용하겠습니다.", "가족에게 술자리 장소와 귀가 방법을 공유하고 차량 열쇠 관리를 부탁하겠습니다."] }, { title: "실천 점검 항목", table: ["술자리 전 귀가 방법을 정했는가", "차량을 가져간 날 술을 마시지 않았는가", "음주 후 운전하지 않았는가", "가족 또는 지인에게 귀가 사실을 알렸는가"] }], closing: ["본인은 앞으로 어떠한 상황에서도 음주 후 운전하지 않겠습니다. 말뿐인 반성이 아니라 실제 생활 변화와 반복 점검으로 신뢰를 회복하겠습니다."] },
     "action-plan": { heading: "음주예방실천계획서", purpose: ["본 계획서는 음주운전 재발을 예방하기 위해 음주 습관을 점검하고 음주 상황에서 지켜야 할 실천 기준을 정하기 위해 작성합니다."], sections: [{ title: "현재 음주습관 점검", items: ["음주 빈도: 주 ____회 / 월 ____회", "주된 음주 상황: 회식, 지인 모임, 혼술, 경조사, 기타 ____________", "평균 음주량: 소주 ____병 / 맥주 ____잔 / 기타 ____________", "음주 후 귀가 방법: 자가용, 택시, 대리운전, 대중교통, 기타 ____________"] }, { title: "음주 예방 실천 원칙", items: ["차량을 가져간 날에는 술을 마시지 않겠습니다.", "술을 마실 가능성이 있으면 차량을 가져가지 않겠습니다.", "술자리 참석 전 음주량과 귀가 시간을 정하겠습니다.", "대리운전 앱과 택시 앱의 결제수단을 미리 등록하겠습니다."] }, { title: "실천 점검표", table: ["정한 음주량을 지켰는가", "음주 후 이동수단을 미리 확보했는가", "음주 기록을 작성했는가"] }], closing: ["본인은 음주 전 계획, 음주 중 절제, 음주 후 이동수단 확보를 생활화하겠습니다."] },
@@ -207,7 +255,7 @@ const packs: Record<PreventionDocumentCategory, CourseDocumentPack> = {
 };
 
 
-const educationReviewQuestions: Record<PreventionDocumentCategory, string[]> = {
+const educationReviewQuestions: Partial<Record<PreventionDocumentCategory, string[]>> = {
   dui: ["교육 전에는 음주 후 운전 가능 여부를 어떤 기준으로 판단했습니까?", "본인에게 가장 위험한 음주·운전 상황은 무엇입니까?", "교육을 통해 새롭게 알게 된 음주운전 위험은 무엇입니까?", "앞으로 술자리 전에 미리 차단할 행동은 무엇입니까?", "다음 술자리부터 바꿀 행동 3가지는 무엇입니까?"],
   violence: ["갈등 상황에서 본인에게 먼저 나타나는 분노 신호는 무엇입니까?", "화를 낸 이유와 실제 폭력 행동의 책임을 어떻게 구분할 수 있습니까?", "상대방 탓으로 돌렸던 생각이나 표현은 무엇입니까?", "폭력으로 이어질 수 있는 위험한 생각은 무엇입니까?", "다음 갈등 상황에서 대화를 멈출 기준은 무엇입니까?", "피해자의 입장에서 다시 생각하게 된 점은 무엇입니까?"],
   gambling: ["도박을 다시 하게 만드는 생각이나 상황은 무엇입니까?", "손실을 만회하려는 마음이 판단에 어떤 영향을 주었습니까?", "본인에게 가장 위험한 시간, 장소, 금전 상황은 무엇입니까?", "도박 접근 경로 중 먼저 차단할 것은 무엇입니까?", "돈과 휴대폰 사용을 어떻게 관리하겠습니까?", "충동이 생겼을 때 도움을 요청할 사람은 누구입니까?"],
@@ -225,7 +273,7 @@ const educationReviewQuestions: Record<PreventionDocumentCategory, string[]> = {
   "defamation-insult": ["감정적으로 말이나 글을 남기게 되는 상황은 무엇입니까?", "게시 전 확인하지 않으면 어떤 피해가 생길 수 있습니까?", "본인이 조심해야 할 모욕적 표현이나 단정적 표현은 무엇입니까?", "글을 올리기 전 사실 여부와 공개 범위를 어떻게 확인하겠습니까?", "감정이 격할 때 30분 동안 대신 할 행동은 무엇입니까?", "피해자 접촉과 2차 피해를 막기 위해 무엇을 지키겠습니까?"],
 };
 
-const educationReviewExamples: Record<PreventionDocumentCategory, string[]> = {
+const educationReviewExamples: Partial<Record<PreventionDocumentCategory, string[]>> = {
   dui: [
     "이번 음주운전 재범방지교육을 들으면서 가장 크게 느낀 점은 음주운전이 단순히 술을 마신 상태에서 운전대를 잡는 한 번의 실수로만 볼 수 있는 행동이 아니라는 것이었습니다. 이전에는 음주운전을 하지 않기 위해서는 술을 마신 날 운전만 하지 않으면 된다고 단순하게 생각했습니다. 하지만 교육을 통해 음주운전이 발생하기까지에는 음주 상황, 이동수단에 대한 준비 부족, 순간적인 판단, 자신의 상태에 대한 과신, 귀찮음이나 비용에 대한 생각 등 여러 요인이 연속적으로 작용할 수 있다는 것을 알게 되었습니다.",
     "특히 행동사슬에 대한 내용이 기억에 남았습니다. 음주운전은 운전대를 잡는 마지막 순간에 갑자기 발생하는 것이 아니라 그 이전부터 여러 선택이 이어진 결과일 수 있다는 설명을 들으면서 제 행동을 돌아보게 되었습니다. 술자리에 차를 가지고 가는 것, 술을 얼마나 마실지 미리 정하지 않는 것, ‘조금밖에 마시지 않았으니 괜찮다’고 생각하는 것, 대리운전이나 택시를 이용하는 것을 번거롭게 여기는 것과 같은 행동들이 결국 위험한 상황으로 이어질 수 있다는 점을 이해하게 되었습니다.",
@@ -356,29 +404,91 @@ const educationReviewExamples: Record<PreventionDocumentCategory, string[]> = {
   ],
 };
 function EducationReviewBody({ category, identity }: { category: PreventionDocumentCategory; identity: PreventionDocumentIdentity }) {
-  const questions = educationReviewQuestions[category];
-  const examples = educationReviewExamples[category];
+  const fallbackCategory = category === "property-crime" ? "fraud" : "violence";
+  const questions = educationReviewQuestions[category] || educationReviewQuestions[fallbackCategory] || [];
+  const examples = educationReviewExamples[category] || educationReviewExamples[fallbackCategory] || [];
   const title = category === "prostitution" ? "성매매 재범방지교육 교육소감문" : "교육 소감문";
-  return <><h1 className="text-center text-3xl font-bold tracking-[0.08em] text-slate-950">{title}</h1><div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-7 text-amber-950"><p className="font-bold">교육 소감문 작성 안내</p><p className="mt-2">아래 소감문은 교육내용을 바탕으로 작성 방법을 이해할 수 있도록 제공하는 예시자료입니다. 예시문을 그대로 복사하기보다 교육을 통해 새롭게 알게 된 내용과 본인의 경험, 잘못된 판단, 앞으로의 재범방지 계획을 직접 작성하시기 바랍니다.</p><p className="mt-2">소감문에는 사건의 구체적인 내용을 모두 기재할 필요는 없습니다. 다만 ① 교육에서 새롭게 알게 된 점, ② 자신의 생각이나 행동에서 돌아보게 된 부분, ③ 다시 같은 행동을 하지 않기 위한 구체적인 실천방법을 자신의 상황에 맞게 작성하면 보다 충실한 교육 소감문을 작성할 수 있습니다.</p><p className="mt-2">소감문은 가능하면 본인이 직접 수기로 작성하는 것을 권장합니다. 아래 작성 질문에 먼저 답을 정리한 뒤, 그 내용을 바탕으로 본인의 말로 작성해 주세요.</p></div><Section title="1. 작성자 인적사항"><div className="grid gap-2 sm:grid-cols-2"><Line label="성명" value={identity.name} /><Line label="생년월일" value={identity.birthDate} /><Line label="연락처" value={identity.phoneNumber} /><Line label="주소" value={identity.address} /><Line label="작성일" value={identity.writtenDate} /></div></Section><Section title="2. 작성 질문"><ol className="list-decimal pl-5">{questions.map((question) => <li key={question}>{question}</li>)}</ol></Section><Section title="3. 소감문 예시"><div className="space-y-3">{examples.map((paragraph) => <p key={paragraph}>{paragraph}</p>)}</div></Section><Section title="4. 직접 작성란"><p className="font-semibold text-slate-700">위 질문에 대한 답을 바탕으로 본인의 말로 작성해 주세요. 가능하면 수기로 작성하는 것을 권장합니다.</p><div className="space-y-5 text-slate-500">{Array.from({ length: 18 }).map((_, index) => <p key={index} className="border-b border-slate-300 pb-4">&nbsp;</p>)}</div><p className="mt-6">작성일: {identity.writtenDate || "20____년 ____월 ____일"}</p><Signature label="작성자" /></Section></>;
+  return <><DocumentHeader title={title} /><div className="document-notice mt-5 rounded-xl p-4 text-sm font-semibold leading-7"><p className="font-bold">교육 소감문 작성 안내</p><p className="mt-2">아래 소감문은 교육내용을 바탕으로 작성 방법을 이해할 수 있도록 제공하는 예시자료입니다. 예시문을 그대로 복사하기보다 교육을 통해 새롭게 알게 된 내용과 본인의 경험, 잘못된 판단, 앞으로의 재범방지 계획을 직접 작성하시기 바랍니다.</p><p className="mt-2">소감문에는 사건의 구체적인 내용을 모두 기재할 필요는 없습니다. 다만 ① 교육에서 새롭게 알게 된 점, ② 자신의 생각이나 행동에서 돌아보게 된 부분, ③ 다시 같은 행동을 하지 않기 위한 구체적인 실천방법을 자신의 상황에 맞게 작성하면 보다 충실한 교육 소감문을 작성할 수 있습니다.</p><p className="mt-2">소감문은 가능하면 본인이 직접 수기로 작성하는 것을 권장합니다. 아래 작성 질문에 먼저 답을 정리한 뒤, 그 내용을 바탕으로 본인의 말로 작성해 주세요.</p></div><Section title="1. 작성자 인적사항"><IdentityTable identity={identity} /></Section><Section title="2. 작성 질문"><ol className="list-decimal pl-5">{questions.map((question) => <li key={question}>{question}</li>)}</ol></Section><Section title="3. 소감문 예시"><div className="space-y-3">{examples.map((paragraph, index) => <HandwritingExample key={index} category={category} kind="education-review" text={paragraph} section="소감문 예시" index={index} />)}</div></Section><Section title="4. 직접 작성란"><p className="font-semibold text-slate-700">위 질문에 대한 답을 바탕으로 본인의 말로 작성해 주세요. 가능하면 수기로 작성하는 것을 권장합니다.</p><div className="space-y-5 text-slate-500">{Array.from({ length: 18 }).map((_, index) => <p key={index} className="border-b border-slate-300 pb-4">&nbsp;</p>)}</div><p className="mt-6">작성일: {identity.writtenDate || "20____년 ____월 ____일"}</p><Signature label="작성자" /></Section></>;
 }
 
-function renderSection(section: DocumentSection) {
-  return <Section title={section.title}>{section.paragraphs?.map((p) => <p key={p}>{p}</p>)}{section.items ? <ul className="list-disc pl-5">{section.items.map((item) => <li key={item}>{item}</li>)}</ul> : null}{section.table ? <table className="w-full border-collapse text-sm"><tbody>{section.table.map((item) => <tr key={item}><td className="border border-slate-300 px-3 py-2">{item}</td><td className="w-32 border border-slate-300 px-3 py-2 text-center">예 / 아니오</td></tr>)}</tbody></table> : null}</Section>;
+function renderSection(section: DocumentSection, category: PreventionDocumentCategory, kind: BasicPreventionDocumentKind) {
+  const sampleText = [...(section.paragraphs ?? []), ...(section.items ?? [])].join(" ");
+  return (
+    <Section title={section.title}>
+      {section.paragraphs?.map((text, index) => <p key={index}>{text}</p>)}
+      {section.items && <ul className="list-disc pl-5">{section.items.map((text, index) => <li key={index}>{text}</li>)}</ul>}
+      {sampleText && <HandwritingComment category={category} kind={kind} text={sampleText} section={section.title} index={0} />}
+      {section.table && <table className="document-table"><tbody>{section.table.map((item) => <tr key={item}><td>{item}</td><td className="w-32 text-center">예 / 아니오</td></tr>)}</tbody></table>}
+    </Section>
+  );
 }
 
-function FullPreventionPlanBody({ body, identity }: { body: string; identity: PreventionDocumentIdentity }) {
+function FullPreventionPlanBody({ body, identity, category, kind }: { body: string; identity: PreventionDocumentIdentity; category: PreventionDocumentCategory; kind: PreventionDocumentKind }) {
   const lines = body.split("\n");
   const title = lines[0] || "재발방지계획서";
   const rest = lines.slice(1).join("\n").trimStart();
-  return <><h1 className="text-center text-3xl font-bold tracking-[0.08em] text-slate-950">{title}</h1><div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-7 text-amber-950">{exampleNotice}</div><Section title="1. 작성자 인적사항"><div className="grid gap-2 sm:grid-cols-2"><Line label="성명" value={identity.name} /><Line label="생년월일" value={identity.birthDate} /><Line label="연락처" value={identity.phoneNumber} /><Line label="주소" value={identity.address} /><Line label="작성일" value={identity.writtenDate} /></div></Section><div className="mt-7 whitespace-pre-line text-[15px] leading-8 text-slate-800">{rest}</div></>;
+  return <>
+    <DocumentHeader title={title} />
+    <div className="document-notice mt-5 rounded-xl p-4 text-sm font-semibold leading-7">{exampleNotice}</div>
+    <Section title="1. 작성자 인적사항"><IdentityTable identity={identity} /></Section>
+    <div className="mt-7"><AnnotatedWritingText category={category} kind={kind} text={rest} /></div>
+  </>;
+}
+
+function CourseWritingMaterial({ body, identity }: { body: string; identity: PreventionDocumentIdentity }) {
+  const [title, ...lines] = body.split("\n");
+  return <>
+    <DocumentHeader title={title} />
+    <Section title="작성자 인적사항"><IdentityTable identity={identity} /></Section>
+    <div className="mt-7 space-y-4 break-keep text-[15px] leading-relaxed">
+      {lines.join("\n").trim().split(/\n{2,}/).map((block, index) => {
+        if (block.startsWith("### ")) return <h3 key={index} className="pt-2 font-bold">{block.slice(4)}</h3>;
+        if (block.startsWith("**") && block.endsWith("**")) {
+          return <p key={index} className="font-bold">{block.slice(2, -2)}</p>;
+        }
+        if (block.startsWith("|")) {
+          const rows = block.split("\n").map((row) => row.slice(1, -1).split("|").map((cell) => cell.trim()));
+          const [headings, , ...entries] = rows;
+          return <table key={index} className="document-table">
+            <thead><tr>{headings.map((heading) => <th key={heading} scope="col">{heading}</th>)}</tr></thead>
+            <tbody>{entries.map(([period, activity, criterion]) => <tr key={period}>
+              <th scope="row">{period}</th><td>{activity}</td><td>{criterion}</td>
+            </tr>)}</tbody>
+          </table>;
+        }
+        if (block.startsWith("- ")) return <ul key={index} className="list-disc pl-5">
+          {block.split("\n").map((item) => <li key={item}>{item.slice(2)}</li>)}
+        </ul>;
+        return <p key={index} className="whitespace-pre-line">{block}</p>;
+      })}
+    </div>
+  </>;
 }
 
 function DocumentBody({ category, kind, identity }: { category: PreventionDocumentCategory; kind: PreventionDocumentKind; identity: PreventionDocumentIdentity }) {
+  const writingMaterial = courseWritingMaterials[category]?.[kind];
+  if (writingMaterial) return <CourseWritingMaterial body={writingMaterial} identity={identity} />;
+  const newCourseBody = newCourseDocumentBodies[category]?.[kind];
+  if (newCourseBody) return <FullPreventionPlanBody body={newCourseBody} identity={identity} category={category} kind={kind} />;
   if (kind === "education-review") return <EducationReviewBody category={category} identity={identity} />;
+  if (kind === "reflection-guide") return <EducationReviewBody category={category} identity={identity} />;
   const fullPlanBody = kind === "prevention-plan" ? fullPreventionPlanBodies[category] : undefined;
-  if (fullPlanBody) return <FullPreventionPlanBody body={fullPlanBody} identity={identity} />;
-  const content = packs[category][kind];
-  return <><h1 className="text-center text-3xl font-bold tracking-[0.08em] text-slate-950">{content.heading}</h1><div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-7 text-amber-950">{exampleNotice}</div><Section title="1. 작성자 인적사항"><div className="grid gap-2 sm:grid-cols-2"><Line label="성명" value={identity.name} /><Line label="생년월일" value={identity.birthDate} /><Line label="연락처" value={identity.phoneNumber} /><Line label="주소" value={identity.address} /><Line label="작성일" value={identity.writtenDate} /></div></Section><Section title="2. 작성 취지">{content.purpose.map((p) => <p key={p}>{p}</p>)}</Section>{content.sections.map((section, index) => <div key={section.title}>{renderSection({ ...section, title: String(index + 3) + ". " + section.title })}</div>)}<Section title={String(content.sections.length + 3) + ". 향후 다짐"}>{content.closing.map((p) => <p key={p}>{p}</p>)}<p className="mt-6">작성일: {identity.writtenDate || "20____년 ____월 ____일"}</p><Signature label={content.signatureLabel} extra={content.extraSignature} /></Section></>;
+  if (fullPlanBody) return <FullPreventionPlanBody body={fullPlanBody} identity={identity} category={category} kind={kind} />;
+  const fallbackCategory = category === "property-crime" ? "fraud" : "violence";
+  const basePack = packs[category] || packs[fallbackCategory] || packs.dui;
+  const rawContent = basePack![kind];
+  const newCategoryCopy = ({
+    "property-crime": ["사기", "재산범죄"],
+    "school-violence": ["폭력범죄", "학교폭력"],
+    "domestic-violence": ["폭력범죄", "가정폭력"],
+  } as Partial<Record<PreventionDocumentCategory, [string, string]>>)[category];
+  const content = newCategoryCopy
+    ? JSON.parse(JSON.stringify(rawContent).replaceAll(newCategoryCopy[0], newCategoryCopy[1])) as DocumentContent
+    : rawContent;
+  if (newCategoryCopy) {
+    content.heading = kind === "prevention-plan" ? newCategoryCopy[1] + " 재발방지계획서" : kind === "action-plan" ? newCategoryCopy[1] + " 예방 실천계획서" : newCategoryCopy[1] + " 재발방지 서약서";
+  }
+  return <><DocumentHeader title={content.heading} /><div className="document-notice mt-5 rounded-xl p-4 text-sm font-semibold leading-7">{exampleNotice}</div><Section title="1. 작성자 인적사항"><IdentityTable identity={identity} /></Section><Section title="2. 작성 취지">{content.purpose.map((text, index) => <p key={index}>{text}</p>)}{content.purpose.length > 0 && <HandwritingComment category={category} kind={kind} text={content.purpose.join(" ")} section="작성 취지" index={0} />}</Section>{content.sections.map((section, index) => <div key={section.title}>{renderSection({ ...section, title: String(index + 3) + ". " + section.title }, category, kind)}</div>)}<Section title={String(content.sections.length + 3) + ". 향후 다짐"}>{content.closing.map((text, index) => <p key={index}>{text}</p>)}{content.closing.length > 0 && <HandwritingComment category={category} kind={kind} text={content.closing.join(" ")} section="향후 다짐" index={0} />}<p className="mt-6">작성일: {identity.writtenDate || "20____년 ____월 ____일"}</p><Signature label={content.signatureLabel} extra={content.extraSignature} /></Section></>;
 }
 
 function PreventionDocumentsContent() {
@@ -412,7 +522,8 @@ function PreventionDocumentsContent() {
           return null;
         });
         const selectedFromType = getPreventionDocument(searchParams.get("type"), requestedCourseId);
-        const allowed = adminAccess || enrollments.some((item) => isEnrollmentActive(item) && canAccessPreventionDocument(selectedFromType, item));
+        const eligibleEnrollment = enrollments.find((item) => isEnrollmentActive(item) && canAccessPreventionDocument(selectedFromType, item));
+        const allowed = adminAccess || Boolean(eligibleEnrollment);
         if (cancelled) return;
         setHasAccess(allowed);
         setIdentity(buildDocumentIdentity(profile));
@@ -482,30 +593,27 @@ function PreventionDocumentsContent() {
     const { default: html2canvas } = await import("html2canvas");
     const snapshot = paper.cloneNode(true) as HTMLElement;
     snapshot.style.position = "fixed";
-    snapshot.style.left = "-10000px";
+    snapshot.style.left = "0";
+    snapshot.style.zIndex = "-2147483647";
     snapshot.style.top = "0";
     snapshot.style.pointerEvents = "none";
     snapshot.style.width = "210mm";
     snapshot.style.maxWidth = "210mm";
     snapshot.style.minHeight = "297mm";
     snapshot.style.margin = "0";
-    snapshot.style.padding = "14mm";
+    snapshot.style.padding = "20mm 20mm 18mm";
     snapshot.style.boxShadow = "none";
     snapshot.style.borderRadius = "0";
     snapshot.style.overflow = "visible";
     snapshot.style.backgroundColor = "#ffffff";
     snapshot.style.color = "#0f172a";
 
-    normalizeCanvasColors(snapshot);
-
     [snapshot, ...Array.from(snapshot.querySelectorAll<HTMLElement>("*"))].forEach((element) => {
       element.style.boxShadow = "none";
       element.style.textDecorationColor = "currentColor";
     });
 
-    snapshot.querySelectorAll<HTMLElement>("section").forEach((section) => {
-      section.style.breakInside = "avoid";
-    });
+    snapshot.querySelectorAll<HTMLElement>(".document-footer").forEach((footer) => footer.remove());
     snapshot.querySelectorAll<HTMLElement>("p, li").forEach((text) => {
       text.style.wordBreak = "keep-all";
       text.style.overflowWrap = "normal";
@@ -513,18 +621,25 @@ function PreventionDocumentsContent() {
 
     document.body.appendChild(snapshot);
     try {
+      normalizeCanvasColors(snapshot);
       await inlineImages(snapshot);
       await document.fonts.ready;
+      const width = snapshot.offsetWidth;
+      const height = Math.max(snapshot.offsetHeight, snapshot.scrollHeight);
+      // Keep long annotated reference documents within the canvas size limit.
+      const scale = Math.min(2, 15000 / height, Math.sqrt(16_000_000 / (width * height)));
       const canvas = await html2canvas(snapshot, {
         backgroundColor: "#ffffff",
-        scale: 2,
+        scale,
         useCORS: false,
         allowTaint: false,
         logging: false,
-        width: snapshot.offsetWidth,
-        height: Math.max(snapshot.offsetHeight, snapshot.scrollHeight),
-        windowWidth: snapshot.offsetWidth,
-        windowHeight: Math.max(snapshot.offsetHeight, snapshot.scrollHeight),
+        width,
+        height,
+        windowWidth: width,
+        windowHeight: height,
+        imageTimeout: 4000,
+        ignoreElements: (element) => element.parentElement === document.body && element !== snapshot && element.tagName !== "STYLE",
       });
       const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("PDF 이미지를 생성하지 못했습니다.")), "image/jpeg", 0.95));
       return { bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height };
@@ -542,7 +657,7 @@ function PreventionDocumentsContent() {
       const image = await renderDocumentPdfImage();
       const safeName = sanitizeFilePart(identity.name || "회원");
       const safeDocument = sanitizeFilePart(selected.title);
-      await downloadPdfFromJpeg(image.bytes, image.width, image.height, `${safeName}_${safeDocument}_${formatCompactDate(new Date())}.pdf`);
+      await downloadPdfFromJpeg(image.bytes, image.width, image.height, `${safeName}_${safeDocument}_${formatCompactDate(new Date())}.pdf`, { footerLeft: "리셋재범방지교육센터", pageNumbers: true });
       void recordMaterialOutput("pdf");
     } catch (downloadError) {
       console.error(downloadError);
@@ -566,7 +681,7 @@ function PreventionDocumentsContent() {
     return () => window.clearTimeout(timer);
   }, [loading, hasAccess, shouldAutoPrint, shouldAutoPdf, selected.id]);
 
-  return <main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-slate-950 print:bg-white print:p-0"><style>{printStyles}</style><div className="mx-auto max-w-5xl"><div className="no-print mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-[#274690]">{preventionDocumentCategoryLabels[selected.category]} 작성자료</p><h1 className="mt-1 text-3xl font-bold">{selected.title}</h1><p className="mt-2 text-sm text-slate-600">{selected.description}</p><p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold leading-6 text-amber-950">{exampleNotice}</p></div><div className="flex flex-wrap gap-2"><Link href="/course-room/?v=202607161010" className={buttonClass("secondary", "sm", "rounded-full")}>수강실로 이동</Link><button type="button" disabled={!hasAccess} onClick={printDocument} className={buttonClass("warning", "sm", "rounded-full font-bold disabled:opacity-60")}>인쇄하기</button><button type="button" disabled={!hasAccess || pdfSaving} onClick={() => void savePdfFile()} className={buttonClass("primary", "sm", "rounded-full font-bold disabled:opacity-60")}>{pdfSaving ? "PDF 생성 중" : "PDF 저장"}</button></div></div><div className="no-print mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-5"><label className="text-sm font-semibold text-slate-700">성명<input value={identity.name} onChange={(e) => setIdentity({ ...identity, name: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700">생년월일<input value={identity.birthDate} onChange={(e) => setIdentity({ ...identity, birthDate: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700">연락처<input value={identity.phoneNumber} onChange={(e) => setIdentity({ ...identity, phoneNumber: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700 sm:col-span-2">주소<input value={identity.address} onChange={(e) => setIdentity({ ...identity, address: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label></div><div className="no-print mb-5 flex flex-wrap gap-2">{categoryDocuments.map((doc) => <Link key={doc.id} href={"/prevention-documents?type=" + encodeURIComponent(doc.id) + (requestedCourseId ? "&courseId=" + encodeURIComponent(requestedCourseId) : "")} className={doc.id === selected.id ? buttonClass("primary", "sm", "rounded-full") : buttonClass("secondary", "sm", "rounded-full")}>{doc.title}</Link>)}</div>{loading ? <p className="no-print rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">작성자료 이용 권한을 확인하는 중입니다...</p> : null}{error && !loading ? <p className="no-print rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{error}</p> : null}{hasAccess ? <article ref={documentPaperRef} className="document-print-area document-paper relative mx-auto max-w-[210mm] overflow-hidden bg-white p-8 shadow-[0_20px_60px_rgba(15,23,42,0.12)] ring-1 ring-slate-200"><img src={centerLogoPath} alt="" aria-hidden="true" className="document-watermark pointer-events-none absolute left-1/2 top-[44%] z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 select-none object-contain" /><div className="relative z-10"><DocumentBody category={selected.category} kind={selected.kind} identity={identity} /></div></article> : null}</div></main>;
+  return <main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-slate-950 print:bg-white print:p-0"><style>{printStyles}</style><div className="mx-auto max-w-5xl"><div className="no-print mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-[#274690]">{preventionDocumentCategoryLabels[selected.category]} 작성자료</p><h1 className="mt-1 text-3xl font-bold">{selected.title}</h1><p className="mt-2 text-sm text-slate-600">{selected.description}</p><p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold leading-6 text-amber-950">{exampleNotice}</p></div><div className="flex flex-wrap gap-2"><Link href="/course-room/?v=202607161010" className={buttonClass("secondary", "sm", "rounded-full")}>수강실로 이동</Link><button type="button" disabled={!hasAccess} onClick={printDocument} className={buttonClass("warning", "sm", "rounded-full font-bold disabled:opacity-60")}>인쇄하기</button><button type="button" disabled={!hasAccess || pdfSaving} onClick={() => void savePdfFile()} className={buttonClass("primary", "sm", "rounded-full font-bold disabled:opacity-60")}>{pdfSaving ? "PDF 생성 중" : "PDF 저장"}</button></div></div><div className="no-print mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-5"><label className="text-sm font-semibold text-slate-700">성명<input value={identity.name} onChange={(e) => setIdentity({ ...identity, name: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700">생년월일<input value={identity.birthDate} onChange={(e) => setIdentity({ ...identity, birthDate: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700">연락처<input value={identity.phoneNumber} onChange={(e) => setIdentity({ ...identity, phoneNumber: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700 sm:col-span-2">주소<input value={identity.address} onChange={(e) => setIdentity({ ...identity, address: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label></div><div className="no-print mb-5 flex flex-wrap gap-2">{categoryDocuments.map((doc) => <Link key={doc.id} href={"/prevention-documents?type=" + encodeURIComponent(doc.id) + (requestedCourseId ? "&courseId=" + encodeURIComponent(requestedCourseId) : "")} className={doc.id === selected.id ? buttonClass("primary", "sm", "rounded-full") : buttonClass("secondary", "sm", "rounded-full")}>{doc.title}</Link>)}</div>{loading ? <p className="no-print rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">작성자료 이용 권한을 확인하는 중입니다...</p> : null}{error && !loading ? <p className="no-print rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{error}</p> : null}{hasAccess ? <article ref={documentPaperRef} className="document-print-area document-paper relative mx-auto max-w-[210mm] overflow-hidden bg-white px-[20mm] pb-[18mm] pt-[20mm] shadow-[0_20px_60px_rgba(15,23,42,0.12)] ring-1 ring-slate-200"><img src={centerLogoPath} alt="" aria-hidden="true" className="document-watermark pointer-events-none absolute left-1/2 top-[44%] z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 select-none object-contain" /><div className="relative z-10"><DocumentBody category={selected.category} kind={selected.kind} identity={identity} /></div><DocumentFooter /></article> : null}</div></main>;
 }
 
 export default function PreventionDocumentsPage() {

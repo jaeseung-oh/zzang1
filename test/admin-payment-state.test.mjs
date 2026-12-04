@@ -17,6 +17,11 @@ const {
 const adminSource = fs.readFileSync(new URL('../app/admin/_components/admin-page.tsx', import.meta.url), 'utf8');
 const workerSource = fs.readFileSync(new URL('../worker.js', import.meta.url), 'utf8');
 
+test('admin payment names use the authoritative course and level display name', () => {
+  assert.match(adminSource, /getApplicationProductDisplayName\(r\)/);
+  assert.match(adminSource, /return getApplicationProductDisplayName\(payment\)/);
+});
+
 test('CASE 1 payment paid renders as 결제완료', () => {
   assert.equal(getMemberPaymentState([{ paymentStatus: 'paid', approvedAt: '2026-08-27T01:00:00.000Z' }], []), '결제완료');
 });
@@ -109,7 +114,7 @@ test('CASE 16 admin users CRM does not fetch read-heavy completion documents for
   const usersConfigStart = workerSource.indexOf('users: {');
   const paymentsConfigStart = workerSource.indexOf('payments: {');
   const usersConfig = workerSource.slice(usersConfigStart, paymentsConfigStart);
-  assert.ok(usersConfig.includes("relatedLimit: 100"));
+  assert.ok(usersConfig.includes("relatedLimit: 200"));
   assert.ok(usersConfig.includes("payments: ['uid', 'userId', 'firebaseUid', 'customerUid', 'buyerUid', 'email', 'userEmail', 'customerEmail', 'buyerEmail']"));
   assert.ok(usersConfig.includes("enrollments: ['uid', 'userId', 'firebaseUid', 'customerUid', 'buyerUid', 'email', 'userEmail']"));
   assert.ok(!usersConfig.includes('courseProgress'));
@@ -127,7 +132,7 @@ test('CASE 17 admin CRM list removes noisy completion/progress columns', () => {
 });
 
 test('CASE 18 admin CRM cache key is bumped after payment matching changes', () => {
-  assert.ok(adminSource.includes('resetedu:admin-dataset:v15'));
+  assert.ok(adminSource.includes('resetedu:admin-dataset:v16'));
 });
 
 test('CASE 19 admin users CRM includes the same recent payment ledgers as payment management', () => {
@@ -184,7 +189,19 @@ test('CASE 25 member login event does not create an empty Firestore users profil
 
 test('CASE 26 Firestore rules allow all user profile fields written on signup', () => {
   const rulesSource = fs.readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8');
-  for (const key of ['uid', 'userId', 'loginId', 'fullName', 'realName', 'email', 'phoneNumber', 'phone', 'dateOfBirth', 'birthDate', 'joinedAt', 'crmJoinedAt', 'createdAt', 'updatedAt']) {
+  for (const key of ['uid', 'userId', 'loginId', 'fullName', 'realName', 'email', 'phoneNumber', 'phone', 'dateOfBirth', 'birthDate', 'termsAgreedAt', 'termsVersion', 'privacyAgreedAt', 'privacyVersion', 'joinedAt', 'crmJoinedAt', 'createdAt', 'updatedAt']) {
     assert.ok(rulesSource.includes("\"" + key + "\""), key + " missing from allowedUserProfileKeys");
   }
+});
+
+test('CASE 27 recent CRM pages always merge Firebase Auth users, including missing profiles', () => {
+  assert.ok(workerSource.includes('listFirebaseAuthUsersSince(env, 60, 1000)'));
+  assert.ok(workerSource.includes('isAdminMemberBeforeCursor(authUser, cursorState)'));
+  assert.ok(workerSource.includes('const authProfileRows = await getUserProfileRowsByDocumentIds'));
+});
+
+test('CASE 28 recent CRM payment summaries fall back to legacy email-linked records', () => {
+  assert.ok(workerSource.includes('async function getAdminRowsByEmailFields'));
+  assert.ok(workerSource.includes("getAdminRowsByEmailFields(env, 'payments', fallbackEmails"));
+  assert.ok(workerSource.includes("['email', 'userEmail', 'customerEmail', 'buyerEmail']"));
 });

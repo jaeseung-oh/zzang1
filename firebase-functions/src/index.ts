@@ -10,6 +10,7 @@ initializeApp();
 
 const db = getFirestore();
 const storage = getStorage();
+
 const openaiApiKey = process.env.OPENAI_API_KEY;
 const openai = openaiApiKey ? new OpenAI({ apiKey: openaiApiKey }) : null;
 
@@ -25,6 +26,28 @@ const DUI_CERTIFICATE_ISSUER = {
   issuerContact: process.env.CERTIFICATE_ISSUER_CONTACT || "",
   issuerEmail: process.env.CERTIFICATE_ISSUER_EMAIL || "",
 };
+
+function normalizePhoneNumberInput(value: unknown) {
+  const raw = String(value || "").trim();
+  const digits = raw.replace(/\D/g, "");
+  if (digits.length === 11 && digits.startsWith("010")) return `${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`;
+  if (digits.length === 10 && digits.startsWith("02")) return `${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6)}`;
+  if (digits.length === 10) return `${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`;
+  return raw;
+}
+
+function maskEmailAddress(value: unknown) {
+  const email = String(value || "").trim().toLowerCase();
+  const [localPart, domain] = email.split("@");
+  if (!localPart || !domain) return "";
+
+  const visible = localPart.length <= 2 ? localPart.slice(0, 1) : localPart.slice(0, 2);
+  return `${visible}${"*".repeat(Math.max(3, localPart.length - visible.length))}@${domain}`;
+}
+
+function getProfileEmail(data: Record<string, any>) {
+  return String(data.email || data.loginId || "").trim().toLowerCase();
+}
 
 const COURSE_ID_ALIASES: Record<string, string> = {
   dui: DUI_COURSE_ID,
@@ -744,7 +767,7 @@ async function issueDuiCertificate(uid: string, courseId: string) {
   }
 
   if (!activeEnrollment) {
-    throw new HttpsError("failed-precondition", "정상 결제된 교육과정이 확인되지 않습니다.");
+    throw new HttpsError("failed-precondition", "유효한 수강권이 확인되지 않습니다.");
   }
 
   const userData = userSnapshot.data() ?? {};
@@ -761,8 +784,9 @@ async function issueDuiCertificate(uid: string, courseId: string) {
   const progress = Math.max(Number(enrollmentData.progress || 0), Number(progressData.completionRate || 0));
   const progressCompleted = Boolean(progressData.isCompleted) || completedLessons >= DUI_TOTAL_LESSONS || progress >= 100;
 
-  const purchasedAt = parseTimestampToDate(enrollmentData.purchasedAt) ?? parseTimestampToDate(purchaseSnapshot.data().purchasedAt ?? purchaseSnapshot.data().approvedAt);
-  const expiresAt = parseTimestampToDate(enrollmentData.expiresAt) ?? parseTimestampToDate(purchaseSnapshot.data().expiresAt);
+  const purchaseData = purchaseSnapshot?.data() ?? {};
+  const purchasedAt = parseTimestampToDate(enrollmentData.purchasedAt) ?? parseTimestampToDate(purchaseData.purchasedAt ?? purchaseData.approvedAt);
+  const expiresAt = parseTimestampToDate(enrollmentData.expiresAt) ?? parseTimestampToDate(purchaseData.expiresAt);
   if (expiresAt && expiresAt.getTime() < Date.now()) {
     throw new HttpsError("failed-precondition", "수강기간이 만료되어 수료증을 발급받을 수 없습니다.");
   }
@@ -824,21 +848,23 @@ async function issueDuiCertificate(uid: string, courseId: string) {
       },
       { merge: true }
     );
-    transaction.set(
-      purchaseSnapshot.ref,
-      {
-        certificateIssued: true,
-        certificateIssuedAt: issuedAt,
-        attendanceCertificateIssued: !progressCompleted,
-        attendanceCertificateIssuedAt: !progressCompleted ? issuedAt : null,
-        certificateId,
-        certificateNo,
-        completedLessons,
-        progress,
-        updatedAt: FieldValue.serverTimestamp(),
-      },
-      { merge: true }
-    );
+    if (purchaseSnapshot) {
+      transaction.set(
+        purchaseSnapshot.ref,
+        {
+          certificateIssued: true,
+          certificateIssuedAt: issuedAt,
+          attendanceCertificateIssued: !progressCompleted,
+          attendanceCertificateIssuedAt: !progressCompleted ? issuedAt : null,
+          certificateId,
+          certificateNo,
+          completedLessons,
+          progress,
+          updatedAt: FieldValue.serverTimestamp(),
+        },
+        { merge: true }
+      );
+    }
   });
 
   const finalSnapshot = await certificateRef.get();
@@ -1009,7 +1035,7 @@ export const saveCourseProgress = onCall({ region: "asia-northeast3" }, async (r
     );
   }
 
-  if (certificateEligible && purchaseSnapshot) {
+  if (certificateEligible) {
     const certificate = await issueDuiCertificate(uid, data.courseId);
     issuedCertificates.push({
       certificateId: certificate.certificateId,
@@ -1023,7 +1049,7 @@ export const saveCourseProgress = onCall({ region: "asia-northeast3" }, async (r
     progressId,
     completionRate,
     isCompleted,
-    paymentVerified: Boolean(purchaseSnapshot),
+    paymentVerified: entitlement.allowed,
     certificateEligible,
     issuedCertificates,
   };
@@ -1042,6 +1068,51 @@ export const issueCertificate = onCall({ region: "asia-northeast3" }, async (req
     }
     console.error(error);
     throw new HttpsError("internal", "수료증 발급 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
+  }
+});
+
+export const findAccountByIdentity = onCall({ region: "asia-northeast3" }, async (request) => {
+  const realName = String(request.data?.realName || "").trim();
+  const phoneNumber = normalizePhoneNumberInput(request.data?.phoneNumber);
+
+  if (!realName || realName.length < 2) {
+    throw new HttpsError("invalid-argument", "가입 시 입력한 실명을 정확히 입력해 주세요.");
+  }
+  if (!phoneNumber || phoneNumber.replace(/\D/g, "").length < 9) {
+    throw new HttpsError("invalid-argument", "가입 시 입력한 연락처를 정확히 입력해 주세요.");
+  }
+
+  try {
+    const candidateSnapshots = await Promise.all([
+      db.collection("users").where("phoneNumber", "==", phoneNumber).limit(10).get(),
+      db.collection("users").where("phone", "==", phoneNumber).limit(10).get(),
+    ]);
+    const seen = new Set<string>();
+    const matchedEmails: string[] = [];
+
+    for (const snapshot of candidateSnapshots) {
+      for (const doc of snapshot.docs) {
+        if (seen.has(doc.id)) continue;
+        seen.add(doc.id);
+        const data = doc.data();
+        const storedName = String(data.realName || data.fullName || "").trim();
+        const storedPhone = normalizePhoneNumberInput(data.phoneNumber || data.phone);
+        const email = getProfileEmail(data);
+        if (storedName === realName && storedPhone === phoneNumber && email) {
+          matchedEmails.push(email);
+        }
+      }
+    }
+
+    const uniqueMaskedEmails = Array.from(new Set(matchedEmails.map(maskEmailAddress).filter(Boolean))).slice(0, 3);
+
+    return {
+      found: uniqueMaskedEmails.length > 0,
+      maskedEmails: uniqueMaskedEmails,
+    };
+  } catch (error) {
+    console.error("[find-account-by-identity:failed]", error);
+    throw new HttpsError("internal", "계정 정보를 확인하는 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
   }
 });
 
@@ -1132,6 +1203,7 @@ export const getCourseVideoAccess = onCall({ region: "asia-northeast3" }, async 
 });
 
 export const generateSentencingDraft = onCall({ region: "asia-northeast3" }, async (request) => {
+  const uid = getAuthenticatedUid(request);
   const data = request.data as Partial<DraftInput>;
   assertValidInput(data);
 
@@ -1155,7 +1227,7 @@ export const generateSentencingDraft = onCall({ region: "asia-northeast3" }, asy
   }
 
   const docRef = await db.collection("aiDocuments").add({
-    uid: request.auth?.uid || null,
+    uid,
     purchaseId: null,
     documentType: data.documentType,
     caseType: data.caseType,

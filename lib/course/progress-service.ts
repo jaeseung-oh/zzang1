@@ -352,9 +352,9 @@ export async function saveCourseProgressSnapshot(
   userId: string,
   courseId: string,
   moduleProgressInput: Record<string, ModuleProgressLike>,
-  options?: { lastLessonId?: string; lastLessonTime?: number }
+  options?: { lastLessonId?: string; lastLessonTime?: number; courseModules?: ReturnType<typeof getCourseModules> }
 ) {
-  const courseModules = getCourseModules(courseId);
+  const courseModules = options?.courseModules ?? getCourseModules(courseId);
   const moduleProgress = Object.fromEntries(
     courseModules.map((module) => {
       const item = moduleProgressInput[module.id];

@@ -5,6 +5,7 @@ import IdleSessionGuard from "./components/idle-session-guard";
 import GlobalSiteHeader from "./components/global-site-header";
 import LegalFooter from "./components/legal-footer";
 import GoogleAnalyticsPageTracker from "./components/analytics/google-analytics";
+import NaverAnalyticsPageTracker from "./components/analytics/naver-analytics";
 import ReadabilityRouteClass from "./components/readability-route-class";
 import { AttributionCapture } from "./components/conversion-tools";
 import "./globals.css";
@@ -20,8 +21,8 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL("https://resetedu.kr"),
   title: "리셋 재범방지교육센터 | 온라인 재범방지교육",
-  description: "음주운전, 폭력범죄, 성범죄, 도박중독, 마약중독 재범방지 온라인 교육을 제공하는 리셋 재범방지교육센터입니다.",
-  openGraph: { title: "리셋 재범방지교육센터 | 온라인 재범방지교육과 실천자료 관리", description: "음주운전, 폭력범죄, 성범죄, 도박중독, 마약중독 재범방지 온라인 교육", url: "https://resetedu.kr", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
+  description: "사건유형별 온라인 재범방지교육과 교육 수료증·재발방지계획서 등 수사기관·법원 등에 제출할 양형자료를 안내합니다.",
+  openGraph: { title: "리셋 재범방지교육센터 | 재범방지교육과 양형자료", description: "사건유형별 온라인 재범방지교육부터 교육 수료증·재발방지계획서 등 과정별 양형자료까지 확인하세요.", url: "https://resetedu.kr", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
   other: {
     "naver-site-verification": "bc88a8e10a9a6ca9a188bcdf4a6d351d34c6bfdb",
   },
@@ -35,7 +36,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ko">
       <head>
         <Script src={`https://www.googletagmanager.com/gtag/js?id=${googleAdsId}`} strategy="afterInteractive" />
-        <Script src="https://wcs.naver.net/wcslog.js" strategy="afterInteractive" />
         <Script id="google-tag" strategy="afterInteractive">
           {`
               window.dataLayer = window.dataLayer || [];
@@ -55,23 +55,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               ${gaMeasurementId ? `gtag('config', '${gaMeasurementId}', { ...paymentTagContext, send_page_view: false });` : ""}
             `}
         </Script>
-        <Script id="naver-wcs" strategy="afterInteractive">
-          {`
-              window.wcs_add = window.wcs_add || {};
-              window.wcs_add["wa"] = "s_282e28d6411b";
-              window._nasa = window._nasa || {};
-              if (window.wcs) {
-                window.wcs.inflow("resetedu.kr");
-              }
-              if (window.wcs_do) {
-                window.wcs_do();
-              }
-            `}
-        </Script>
       </head>
       <body>
+        <Suspense fallback={null}><NaverAnalyticsPageTracker /></Suspense>
         {gaMeasurementId ? <Suspense fallback={null}><GoogleAnalyticsPageTracker /></Suspense> : null}
-        <AttributionCapture /><ReadabilityRouteClass /><IdleSessionGuard /><GlobalSiteHeader /><div className="min-h-screen bg-white">{children}</div><LegalFooter />
+        <AttributionCapture /><ReadabilityRouteClass /><IdleSessionGuard /><GlobalSiteHeader /><div className="site-content min-h-screen bg-white">{children}</div><LegalFooter />
       </body>
     </html>
   );

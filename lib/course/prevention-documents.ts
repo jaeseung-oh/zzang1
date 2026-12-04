@@ -17,9 +17,9 @@ function firstNonEmptyIdentityText(...values: unknown[]) {
 
 function getProfileBirthDate(profile: StoredUserProfile | null) {
   return firstNonEmptyIdentityText(
-    profile?.certificateIdentity?.dateOfBirth,
     profile?.dateOfBirth,
     profile?.birthDate,
+    profile?.certificateIdentity?.dateOfBirth,
   );
 }
 
@@ -31,8 +31,8 @@ function getProfileDisplayName(profile: StoredUserProfile | null) {
   );
 }
 
-export type PreventionDocumentCategory = "dui" | "violence" | "gambling" | "sexual-offense" | "drug" | "digital-crime" | "digital-sexual-crime" | "prostitution" | "fraud" | "voice-phishing" | "unlicensed-driving" | "hangover-driving" | "reckless-retaliatory-driving" | "defamation-insult" | "legal-compliance-awareness";
-export type PreventionDocumentKind = "prevention-plan" | "action-plan" | "pledge" | "education-review";
+export type PreventionDocumentCategory = "dui" | "violence" | "gambling" | "sexual-offense" | "drug" | "digital-crime" | "digital-sexual-crime" | "prostitution" | "fraud" | "voice-phishing" | "unlicensed-driving" | "hangover-driving" | "gambling-venue" | "corporate-crime" | "obstruction-public-duty" | "reckless-retaliatory-driving" | "defamation-insult" | "legal-compliance-awareness" | "property-crime" | "school-violence" | "domestic-violence";
+export type PreventionDocumentKind = "prevention-plan" | "action-plan" | "pledge" | "reflection-guide" | "education-review";
 export type PreventionDocumentType = string;
 
 export type PreventionDocumentDefinition = {
@@ -68,9 +68,15 @@ export const preventionDocumentCategoryLabels: Record<PreventionDocumentCategory
   "voice-phishing": "보이스피싱 재범방지교육",
   "unlicensed-driving": "무면허운전 재범방지교육",
   "hangover-driving": "숙취운전 재발방지교육",
+  "obstruction-public-duty": "공무집행방해 재범방지교육",
   "reckless-retaliatory-driving": "난폭·보복운전 재범방지교육",
   "defamation-insult": "악플·모욕·명예훼손 재범방지교육",
   "legal-compliance-awareness": "준법의식 교육",
+  "gambling-venue": "도박장개설죄 재범방지교육",
+  "corporate-crime": "횡령,배임,담합 등 기업범죄 재범방지교육",
+  "property-crime": "재산범죄 재범방지교육",
+  "school-violence": "학교폭력 재발방지교육",
+  "domestic-violence": "가정폭력 재발방지교육",
 };
 
 export const preventionDocumentApplyInfo: Record<PreventionDocumentCategory, { category: string; productId: string }> = {
@@ -86,9 +92,15 @@ export const preventionDocumentApplyInfo: Record<PreventionDocumentCategory, { c
   "voice-phishing": { category: "voice-phishing-prevention", productId: "voice-phishing-basic" },
   "unlicensed-driving": { category: "unlicensed-driving-prevention", productId: "unlicensed-driving-basic" },
   "hangover-driving": { category: "hangover-driving-prevention", productId: "hangover-driving-basic" },
+  "obstruction-public-duty": { category: "obstruction-public-duty-prevention", productId: "obstruction-public-duty-basic" },
   "reckless-retaliatory-driving": { category: "reckless-retaliatory-driving-prevention", productId: "reckless-retaliatory-driving-basic" },
   "defamation-insult": { category: "defamation-insult-prevention", productId: "defamation-insult-basic" },
   "legal-compliance-awareness": { category: "legal-compliance-awareness", productId: "legal-compliance-awareness-basic" },
+  "gambling-venue": { category: "gambling-venue-prevention", productId: "gambling-venue-basic" },
+  "corporate-crime": { category: "corporate-crime-prevention", productId: "corporate-crime-basic" },
+  "property-crime": { category: "property-crime-prevention", productId: "property-crime-basic" },
+  "school-violence": { category: "school-violence-prevention", productId: "school-violence-basic" },
+  "domestic-violence": { category: "domestic-violence-prevention", productId: "domestic-violence-basic" },
 };
 
 export const preventionDocuments: PreventionDocumentDefinition[] = [
@@ -128,6 +140,15 @@ export const preventionDocuments: PreventionDocumentDefinition[] = [
   { id: "hangover-driving-prevention-plan", category: "hangover-driving", kind: "prevention-plan", title: "숙취운전 재발방지계획서", description: "전날 음주와 다음 날 운전 위험을 점검하고 재발방지 계획을 정리하는 작성자료입니다." },
   { id: "hangover-driving-action-plan", category: "hangover-driving", kind: "action-plan", title: "숙취운전 예방 실천계획서", description: "음주 일정, 귀가 방법, 다음 날 운전 금지 기준을 정리하는 실천 자료입니다." },
   { id: "hangover-driving-pledge", category: "hangover-driving", kind: "pledge", title: "숙취운전 재발방지 서약서", description: "숙취 상태에서 운전하지 않겠다는 구체적 서약서입니다." },
+  { id: "gambling-venue-prevention-plan", category: "gambling-venue", kind: "prevention-plan", title: "도박장 개설 재발방지계획서", description: "사건의 원인과 책임, 위험요인 및 재발방지 계획을 정리하는 작성자료입니다." },
+  { id: "corporate-crime-prevention-plan", category: "corporate-crime", kind: "prevention-plan", title: "기업범죄 재발방지계획서", description: "사건의 원인과 책임, 위험요인 및 재발방지 계획을 정리하는 작성자료입니다." },
+  { id: "obstruction-public-duty-prevention-plan", category: "obstruction-public-duty", kind: "prevention-plan", title: "공무집행방해 재발방지계획서", description: "사건의 판단과 행동, 위험요인 및 구체적인 재발방지 계획을 정리하는 작성자료입니다." },
+  { id: "gambling-venue-action-plan", category: "gambling-venue", kind: "action-plan", title: "도박장 개설 재발방지 실천계획서", description: "일상에서 실행할 행동과 점검기준을 정리하는 작성자료입니다." },
+  { id: "corporate-crime-action-plan", category: "corporate-crime", kind: "action-plan", title: "기업범죄 재발방지 실천계획서", description: "일상에서 실행할 행동과 점검기준을 정리하는 작성자료입니다." },
+  { id: "obstruction-public-duty-action-plan", category: "obstruction-public-duty", kind: "action-plan", title: "공무집행방해 재발방지실천계획서", description: "STOP 기술과 30일 단계별 실천계획을 일상에서 점검하는 작성자료입니다." },
+  { id: "gambling-venue-pledge", category: "gambling-venue", kind: "pledge", title: "도박장 개설 재발방지서약서", description: "재발방지를 위해 지속할 행동원칙을 정리하는 서약서입니다." },
+  { id: "corporate-crime-pledge", category: "corporate-crime", kind: "pledge", title: "기업범죄 재발방지서약서", description: "재발방지를 위해 지속할 행동원칙을 정리하는 서약서입니다." },
+  { id: "obstruction-public-duty-pledge", category: "obstruction-public-duty", kind: "pledge", title: "공무집행방해 재발방지서약서", description: "폭행·협박 없이 적법한 절차와 안전한 의사소통을 실천한다는 서약서입니다." },
   { id: "reckless-retaliatory-driving-prevention-plan", category: "reckless-retaliatory-driving", kind: "prevention-plan", title: "난폭·보복운전 재범방지계획서", description: "운전 중 분노, 위협적 운전, 보복 행동의 위험요인을 점검하고 차단 계획을 정리하는 작성자료입니다." },
   { id: "reckless-retaliatory-driving-action-plan", category: "reckless-retaliatory-driving", kind: "action-plan", title: "난폭·보복운전 예방 실천계획서", description: "도로 위 갈등 상황에서 속도, 거리, 감정 반응을 관리하는 실천 자료입니다." },
   { id: "reckless-retaliatory-driving-pledge", category: "reckless-retaliatory-driving", kind: "pledge", title: "난폭·보복운전 재범방지 서약서", description: "위협 운전과 보복 운전을 반복하지 않겠다는 구체적 서약서입니다." },
@@ -137,6 +158,18 @@ export const preventionDocuments: PreventionDocumentDefinition[] = [
   { id: "legal-compliance-awareness-prevention-plan", category: "legal-compliance-awareness", kind: "prevention-plan", title: "준법의식 개선계획서", description: "법규 위반으로 이어진 판단과 생활 습관을 점검하고 개선 계획을 정리하는 작성자료입니다." },
   { id: "legal-compliance-awareness-action-plan", category: "legal-compliance-awareness", kind: "action-plan", title: "준법생활 실천계획서", description: "일상과 업무, 관계 속에서 지킬 준법 기준과 확인 절차를 정리하는 실천 자료입니다." },
   { id: "legal-compliance-awareness-pledge", category: "legal-compliance-awareness", kind: "pledge", title: "준법의식 실천 서약서", description: "법규와 사회적 책임을 준수하고 같은 문제를 반복하지 않겠다는 구체적 서약서입니다." },
+  { id: "property-crime-prevention-plan", category: "property-crime", kind: "prevention-plan", title: "재산범죄 재범방지계획서", description: "재산범죄 위험요인과 합리화를 점검하고 합법적 대안과 재발방지 계획을 정리합니다." },
+  { id: "property-crime-action-plan", category: "property-crime", kind: "action-plan", title: "재산범죄 예방 실천계획서", description: "금전·재산 관련 고위험 상황에서 사용할 확인 절차와 합법적 대안을 정리합니다." },
+  { id: "property-crime-pledge", category: "property-crime", kind: "pledge", title: "재산범죄 재범방지 서약서", description: "타인의 재산권을 존중하고 위법행동을 반복하지 않겠다는 서약서입니다." },
+  { id: "school-violence-prevention-plan", category: "school-violence", kind: "prevention-plan", title: "학교폭력 재발방지계획서", description: "학교폭력 위험행동과 반복 요인을 점검하고 피해 예방 계획을 정리합니다." },
+  { id: "school-violence-action-plan", category: "school-violence", kind: "action-plan", title: "학교폭력 예방 실천계획서", description: "갈등 상황의 STOP 기법과 건강한 의사소통 실천 기준을 정리합니다." },
+  { id: "school-violence-pledge", category: "school-violence", kind: "pledge", title: "학교폭력 재발방지 서약서", description: "신체·언어·사이버 폭력을 반복하지 않겠다는 서약서입니다." },
+  { id: "domestic-violence-prevention-plan", category: "domestic-violence", kind: "prevention-plan", title: "가정폭력 재발방지계획서", description: "가정폭력의 순환과 위험신호를 점검하고 비폭력적 대처 계획을 정리합니다." },
+  { id: "domestic-violence-action-plan", category: "domestic-violence", kind: "action-plan", title: "가정폭력 예방 실천계획서", description: "분노조절과 존중·공감 기반 의사소통의 실천 기준을 정리합니다." },
+  { id: "domestic-violence-pledge", category: "domestic-violence", kind: "pledge", title: "가정폭력 재발방지 서약서", description: "가족에게 신체적·언어적·정서적 폭력을 반복하지 않겠다는 서약서입니다." },
+  { id: "property-crime-reflection-guide", category: "property-crime", kind: "reflection-guide", title: "반성문 자기점검 및 작성 참고자료", description: "재산범죄 관련 행동과 피해를 돌아보고 사실에 맞는 반성문을 직접 작성하도록 돕는 심화이수과정 전용 참고자료입니다.", advancedOnly: true },
+  { id: "school-violence-reflection-guide", category: "school-violence", kind: "reflection-guide", title: "반성문 자기점검 및 작성 참고자료", description: "학교폭력 관련 행동과 피해학생의 입장을 돌아보고 반성문을 직접 작성하도록 돕는 심화이수과정 전용 참고자료입니다.", advancedOnly: true },
+  { id: "domestic-violence-reflection-guide", category: "domestic-violence", kind: "reflection-guide", title: "반성문 자기점검 및 작성 참고자료", description: "가정폭력 관련 행동과 가족에게 미친 영향을 돌아보고 반성문을 직접 작성하도록 돕는 심화이수과정 전용 참고자료입니다.", advancedOnly: true },
   { id: "dui-education-review", category: "dui", kind: "education-review", title: "음주운전 재범방지교육 소감문", description: "교육에서 배운 내용과 본인의 위험 판단, 재범방지 실천계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "violence-education-review", category: "violence", kind: "education-review", title: "폭력범죄 재범방지교육 소감문", description: "분노 신호, 갈등 상황, 폭력 차단 계획을 자기 상황에 맞게 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "gambling-education-review", category: "gambling", kind: "education-review", title: "도박중독 재발방지교육 소감문", description: "도박 충동과 손실 만회 사고, 접근 차단 계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
@@ -149,13 +182,28 @@ export const preventionDocuments: PreventionDocumentDefinition[] = [
   { id: "digital-sexual-crime-education-review", category: "digital-sexual-crime", kind: "education-review", title: "디지털성범죄 재범방지교육 소감문", description: "디지털 경계와 피해자 보호, 온라인 환경관리 계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "unlicensed-driving-education-review", category: "unlicensed-driving", kind: "education-review", title: "무면허운전 재범방지교육 소감문", description: "면허 상태 확인과 차량 접근 차단, 대체 이동수단 계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "hangover-driving-education-review", category: "hangover-driving", kind: "education-review", title: "숙취운전 재발방지교육 소감문", description: "전날 음주와 다음 날 운전 위험, 사전 일정 조정 계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
+  { id: "gambling-venue-reflection-guide", category: "gambling-venue", kind: "reflection-guide", title: "도박장 개설 사건 반성문 작성 참고자료", description: "본인의 실제 사건과 상황에 맞춰 반성문을 작성하는 참고자료입니다.", advancedOnly: true },
+  { id: "corporate-crime-reflection-guide", category: "corporate-crime", kind: "reflection-guide", title: "기업범죄 사건 반성문 작성 참고자료", description: "본인의 실제 사건과 상황에 맞춰 반성문을 작성하는 참고자료입니다.", advancedOnly: true },
+  { id: "obstruction-public-duty-reflection-guide", category: "obstruction-public-duty", kind: "reflection-guide", title: "공무집행방해 반성문 작성 참고 및 예시자료", description: "본인의 실제 사건과 상황에 맞게 수정하고 가능하면 수기로 직접 작성하도록 안내하는 심화이수과정 전용 참고자료입니다.", advancedOnly: true },
+  { id: "gambling-venue-education-review", category: "gambling-venue", kind: "education-review", title: "도박장 개설 재범방지교육 교육소감문", description: "교육으로 달라진 인식과 이후의 실천계획을 정리하는 작성자료입니다.", advancedOnly: true },
+  { id: "corporate-crime-education-review", category: "corporate-crime", kind: "education-review", title: "기업범죄 재범예방교육 교육소감문", description: "교육으로 달라진 인식과 이후의 실천계획을 정리하는 작성자료입니다.", advancedOnly: true },
+  { id: "obstruction-public-duty-education-review", category: "obstruction-public-duty", kind: "education-review", title: "공무집행방해 재범방지교육 소감문", description: "교육에서 배운 내용을 본인의 실제 상황에 맞게 반영하고 가능하면 수기로 직접 작성하도록 안내하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "reckless-retaliatory-driving-education-review", category: "reckless-retaliatory-driving", kind: "education-review", title: "난폭·보복운전 재범방지교육 소감문", description: "도로 위 분노 신호와 감속·거리두기·회피 계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "legal-compliance-awareness-education-review", category: "legal-compliance-awareness", kind: "education-review", title: "준법의식 교육 소감문", description: "준법 기준과 책임 인식, 생활 속 실천계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
   { id: "defamation-insult-education-review", category: "defamation-insult", kind: "education-review", title: "악플·모욕·명예훼손 재범방지교육 소감문", description: "표현 전 확인 기준과 감정적 게시·연락 중단 계획을 정리하는 심화이수과정 전용 작성자료입니다.", advancedOnly: true },
+  { id: "property-crime-education-review", category: "property-crime", kind: "education-review", title: "재산범죄 재범방지교육 소감문", description: "교육에서 배운 재산권 존중, 인지왜곡 점검, STOP 기법과 실천계획을 정리하는 심화이수과정 전용 자료입니다.", advancedOnly: true },
+  { id: "school-violence-education-review", category: "school-violence", kind: "education-review", title: "학교폭력 재범방지교육 소감문", description: "교육에서 배운 피해 이해, 사이버폭력 예방, STOP 기법과 행동변화 계획을 정리하는 심화이수과정 전용 자료입니다.", advancedOnly: true },
+  { id: "domestic-violence-education-review", category: "domestic-violence", kind: "education-review", title: "가정폭력 재범방지교육 소감문", description: "교육에서 배운 폭력의 순환, 피해 이해, 감정조절과 비폭력적 의사소통 계획을 정리하는 심화이수과정 전용 자료입니다.", advancedOnly: true },
 ];
 
 export function getPreventionDocumentCategoryFromCourseId(courseId?: string | null): PreventionDocumentCategory {
   const normalized = String(courseId || "");
+  if (normalized.includes("gambling-venue")) return "gambling-venue";
+  if (normalized.includes("corporate-crime")) return "corporate-crime";
+  if (normalized.includes("obstruction-public-duty")) return "obstruction-public-duty";
+  if (normalized.includes("school-violence")) return "school-violence";
+  if (normalized.includes("domestic-violence")) return "domestic-violence";
+  if (normalized.includes("property-crime")) return "property-crime";
   if (normalized.includes("violence")) return "violence";
   if (normalized.includes("gambling")) return "gambling";
   if (normalized.includes("digital-sexual-crime")) return "digital-sexual-crime";
@@ -175,6 +223,12 @@ export function getPreventionDocumentCategoryFromCourseId(courseId?: string | nu
 
 export function getPreventionDocumentCategoryFromProduct(productId?: string | null, productTitle?: string | null): PreventionDocumentCategory {
   const normalized = String(productId || productTitle || "").replace(/\s/g, "");
+  if (normalized.includes("gambling-venue") || normalized.includes("도박장개설")) return "gambling-venue";
+  if (normalized.includes("corporate-crime") || normalized.includes("기업범죄")) return "corporate-crime";
+  if (normalized.includes("obstruction-public-duty") || normalized.includes("공무집행방해")) return "obstruction-public-duty";
+  if (normalized.includes("school-violence") || normalized.includes("학교폭력")) return "school-violence";
+  if (normalized.includes("domestic-violence") || normalized.includes("가정폭력")) return "domestic-violence";
+  if (normalized.includes("property-crime") || normalized.includes("재산범죄")) return "property-crime";
   if (normalized.includes("violence") || normalized.includes("폭력")) return "violence";
   if (normalized.includes("gambling") || normalized.includes("도박")) return "gambling";
   if (normalized.includes("digital-sexual-crime") || normalized.includes("디지털성범죄")) return "digital-sexual-crime";
@@ -251,12 +305,30 @@ const preventionDocumentProductIds = new Set([
   "unlicensed-driving-advanced",
   "hangover-driving-basic",
   "hangover-driving-advanced",
+  "gambling-venue-basic",
+  "gambling-venue-advanced",
+  "gambling-venue-advanced-counseling",
+  "corporate-crime-basic",
+  "corporate-crime-advanced",
+  "corporate-crime-advanced-counseling",
+  "obstruction-public-duty-basic",
+  "obstruction-public-duty-advanced",
+  "obstruction-public-duty-advanced-counseling",
   "reckless-retaliatory-driving-basic",
   "reckless-retaliatory-driving-advanced",
   "defamation-insult-basic",
   "defamation-insult-advanced",
   "legal-compliance-awareness-basic",
   "legal-compliance-awareness-advanced",
+  "property-crime-basic",
+  "property-crime-advanced",
+  "property-crime-advanced-counseling",
+  "school-violence-basic",
+  "school-violence-advanced",
+  "school-violence-advanced-counseling",
+  "domestic-violence-basic",
+  "domestic-violence-advanced",
+  "domestic-violence-advanced-counseling",
 ]);
 
 export function hasPreventionDocumentsAccess(productId?: string | null, amount?: number | null, productTitle?: string | null) {
@@ -274,9 +346,15 @@ export function hasPreventionDocumentsAccess(productId?: string | null, amount?:
     || normalizedProductId.startsWith("voice-phishing-")
     || normalizedProductId.startsWith("unlicensed-driving-")
     || normalizedProductId.startsWith("hangover-driving-")
+    || normalizedProductId.startsWith("gambling-venue-")
+    || normalizedProductId.startsWith("corporate-crime-")
+    || normalizedProductId.startsWith("obstruction-public-duty-")
     || normalizedProductId.startsWith("reckless-retaliatory-driving-")
     || normalizedProductId.startsWith("defamation-insult-")
     || normalizedProductId.startsWith("legal-compliance-awareness-")
+    || normalizedProductId.startsWith("property-crime-")
+    || normalizedProductId.startsWith("school-violence-")
+    || normalizedProductId.startsWith("domestic-violence-")
     || Number(amount) >= 49000
     || normalizedTitle.includes("작성자료포함")
     || normalizedTitle.includes("재범방지교육")
@@ -335,7 +413,7 @@ export function buildDocumentIdentity(profile: StoredUserProfile | null): Preven
   return {
     name: getProfileDisplayName(profile),
     birthDate: getProfileBirthDate(profile),
-    phoneNumber: profile?.phoneNumber || "",
+    phoneNumber: profile?.phoneNumber || profile?.phone || "",
     address: "",
     writtenDate: formatKoreanDate(new Date()),
   };

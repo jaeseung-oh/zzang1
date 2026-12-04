@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title desc">
+  <title id="title">가족 재범방지교육</title><desc id="desc">가족이 함께 보호하고 돕는 모습을 표현한 아이콘</desc>
+  <rect width="160" height="160" rx="34" fill="#eef4fb"/>
+  <path d="M32 74 80 34l48 40v49a9 9 0 0 1-9 9H41a9 9 0 0 1-9-9Z" fill="#fff" stroke="#173968" stroke-width="7" stroke-linejoin="round"/>
+  <circle cx="62" cy="78" r="13" fill="#7fa6dc"/><circle cx="99" cy="78" r="13" fill="#d3b271"/>
+  <path d="M43 116c2-17 9-25 19-25s17 8 19 25M80 116c2-17 9-25 19-25s17 8 19 25" fill="none" stroke="#173968" stroke-width="7" stroke-linecap="round"/>
+  <path d="M69 101c5 5 9 8 11 9 3-2 7-5 12-10" fill="none" stroke="#b91c1c" stroke-width="6" stroke-linecap="round"/>
+</svg>

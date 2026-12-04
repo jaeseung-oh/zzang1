@@ -5,5 +5,5 @@ export const metadata: Metadata = {
 };
 
 export default function PrivateLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return <div className="admin-area">{children}</div>;
 }

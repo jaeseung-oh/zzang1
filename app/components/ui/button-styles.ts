@@ -2,16 +2,16 @@ export type ButtonVariant = "primary" | "secondary" | "darkPrimary" | "darkSecon
 export type ButtonSize = "sm" | "md" | "lg";
 
 export const buttonBase =
-  "inline-flex cursor-pointer items-center justify-center font-semibold shadow-sm transition-all duration-200 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#3B82F6]/20 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:shadow-none";
+  "inline-flex cursor-pointer items-center justify-center font-semibold shadow-sm transition-all duration-200 ease-out active:scale-[0.99] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#2563EB]/20 focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:shadow-none";
 
 export const buttonVariants: Record<ButtonVariant, string> = {
-  primary: "border border-[#2457C5] bg-[#2457C5] !text-white shadow-[0_6px_18px_rgba(31,74,168,0.18)] hover:border-[#1E46A0] hover:bg-[#1E46A0] hover:!text-white hover:shadow-[0_10px_26px_rgba(15,23,42,0.12)] disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
-  secondary: "border border-[#D8E0E8] bg-white !text-[#1F2937] shadow-none hover:border-[#B9C7D8] hover:bg-[#F7F9FC] hover:!text-[#111827] disabled:border-gray-300 disabled:bg-gray-100 disabled:!text-gray-500",
-  darkPrimary: "border border-[#2457C5] bg-[#2457C5] !text-white shadow-[0_6px_18px_rgba(31,74,168,0.18)] hover:border-[#1E46A0] hover:bg-[#1E46A0] hover:!text-white hover:shadow-[0_10px_26px_rgba(15,23,42,0.12)] disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
-  darkSecondary: "border border-[#D8E0E8] bg-white !text-[#1F2937] shadow-none hover:border-[#B9C7D8] hover:bg-[#F7F9FC] hover:!text-[#111827] disabled:border-gray-300 disabled:bg-gray-100 disabled:!text-gray-500",
-  outline: "border border-[#CBD5E1] bg-white !text-[#1F2937] shadow-none hover:border-[#94A3B8] hover:bg-[#F7F9FC] hover:!text-[#111827] disabled:border-gray-300 disabled:bg-gray-100 disabled:!text-gray-500",
+  primary: "border border-[#2563EB] bg-[#2563EB] !text-white shadow-[0_6px_18px_rgba(37,99,235,0.16)] hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:!text-white hover:shadow-[0_10px_24px_rgba(37,99,235,0.20)] disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
+  secondary: "border border-[#B9C8DA] bg-white !text-[#172C46] shadow-none hover:border-[#2563EB] hover:bg-[#EEF4FF] hover:!text-[#172C46] disabled:border-gray-300 disabled:bg-gray-100 disabled:!text-gray-500",
+  darkPrimary: "border border-[#2563EB] bg-[#2563EB] !text-white shadow-[0_6px_18px_rgba(37,99,235,0.16)] hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:!text-white hover:shadow-[0_10px_24px_rgba(37,99,235,0.20)] disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
+  darkSecondary: "border border-[#B9C8DA] bg-white !text-[#172C46] shadow-none hover:border-[#2563EB] hover:bg-[#EEF4FF] hover:!text-[#172C46] disabled:border-gray-300 disabled:bg-gray-100 disabled:!text-gray-500",
+  outline: "border border-[#B9C8DA] bg-white !text-[#172C46] shadow-none hover:border-[#2563EB] hover:bg-[#EEF4FF] hover:!text-[#172C46] disabled:border-gray-300 disabled:bg-gray-100 disabled:!text-gray-500",
   danger: "border border-red-700 bg-red-600 !text-white shadow-[0_6px_18px_rgba(185,28,28,0.14)] hover:border-red-800 hover:bg-red-700 hover:!text-white disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
-  warning: "border border-[#2457C5] bg-[#2457C5] !text-white shadow-[0_6px_18px_rgba(31,74,168,0.18)] hover:border-[#1E46A0] hover:bg-[#1E46A0] hover:!text-white hover:shadow-[0_10px_26px_rgba(15,23,42,0.12)] disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
+  warning: "border border-[#2563EB] bg-[#2563EB] !text-white shadow-[0_6px_18px_rgba(37,99,235,0.16)] hover:border-[#1D4ED8] hover:bg-[#1D4ED8] hover:!text-white hover:shadow-[0_10px_24px_rgba(37,99,235,0.20)] disabled:border-gray-300 disabled:bg-gray-300 disabled:!text-gray-700",
 };
 
 export const buttonSizes: Record<ButtonSize, string> = {
@@ -25,7 +25,7 @@ export function buttonClass(variant: ButtonVariant = "primary", size: ButtonSize
 }
 
 export const selectableCardClass =
-  "cursor-pointer rounded-[14px] border border-[#E5EAF0] bg-white text-left text-slate-900 transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#BFD0EA] hover:bg-[#F7F9FC] hover:!text-slate-950 hover:shadow-[0_10px_30px_rgba(15,23,42,0.08)] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#3B82F6] focus:ring-offset-2";
+  "cursor-pointer rounded-[14px] border border-[#D9E1EB] bg-white text-left text-[#253247] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#B9C8DA] hover:bg-[#F5F7FA] hover:!text-[#172C46] hover:shadow-[0_10px_30px_rgba(23,44,70,0.08)] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2";
 
 export const selectedCardClass =
-  "cursor-pointer rounded-[14px] border border-[#2457C5] bg-[#2457C5] text-left !text-white shadow-[0_10px_30px_rgba(31,74,168,0.18)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#1E46A0] hover:bg-[#1E46A0] hover:!text-white hover:shadow-[0_12px_34px_rgba(31,74,168,0.22)] active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-[#2457C5] focus:ring-offset-2";
+  "cursor-pointer rounded-[14px] border border-[#2563EB] bg-[#DCE7F5] text-left !text-[#172C46] shadow-[0_10px_30px_rgba(37,99,235,0.12)] transition-all duration-200 ease-out hover:-translate-y-0.5 hover:border-[#1D4ED8] hover:bg-[#DCE7F5] hover:!text-[#172C46] hover:shadow-[0_12px_34px_rgba(37,99,235,0.16)] active:scale-[0.99] focus:outline-none focus:ring-2 focus:ring-[#2563EB] focus:ring-offset-2";

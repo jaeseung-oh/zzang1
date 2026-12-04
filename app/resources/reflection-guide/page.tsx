@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import ResourceDocumentPage from "../_components/resource-document-page";
 
 export const metadata: Metadata = {
-  title: "반성문 작성 가이드와 참고 예시 | 리셋 재범방지교육센터",
-  description: "형사사건 반성문에 포함할 내용, 작성순서, 피해야 할 표현과 재발방지 계획 작성방법을 확인하세요.",
+  title: "반성문 자기점검 및 작성 참고자료 | 리셋 재범방지교육센터",
+  description: "심화이수과정 및 심리상담 종합과정 회원에게 제공되는 반성문 자기점검 및 작성 참고자료입니다.",
 };
 
 export default function ReflectionGuidePage() {
-  return <ResourceDocumentPage kind="guide" />;
+  return <Suspense fallback={<main className="min-h-screen bg-slate-100 px-4 py-16 text-center text-lg font-bold text-slate-700">자료를 준비하는 중입니다...</main>}><ResourceDocumentPage kind="guide" /></Suspense>;
 }

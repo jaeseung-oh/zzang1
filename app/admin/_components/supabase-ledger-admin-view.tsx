@@ -66,11 +66,23 @@ async function fetchAdminJson(path: string, init?: RequestInit) {
   const idToken = await user.getIdToken();
   const baseUrl = paymentConfig.confirmUrl.replace(/\/api\/payments\/confirm$/, "");
   if (!baseUrl) throw new Error("관리자 API URL이 설정되지 않았습니다.");
-  const response = await fetch(baseUrl + path, {
+  const send = () => fetch(baseUrl + path, {
     ...init,
     headers: { Authorization: "Bearer " + idToken, "Cache-Control": "no-store", ...(init?.headers || {}) },
     cache: "no-store",
   });
+  let response: Response;
+  if (init?.method && init.method !== "GET") {
+    response = await send();
+  } else {
+    const firstResponse = await send().catch((error: unknown) => {
+      if (error instanceof TypeError) return null;
+      throw error;
+    });
+    response = firstResponse && ![408, 502, 503, 504].includes(firstResponse.status)
+      ? firstResponse
+      : await send();
+  }
   const payload = await response.json().catch(() => ({}));
   if (!response.ok || payload?.ok === false) throw new Error(payload?.message || "Supabase 원장 API 요청에 실패했습니다.");
   return payload;
@@ -114,6 +126,7 @@ function MiniTable({ title, rows, columns }: { title: string; rows: AnyRecord[];
 
 export function SupabaseLedgerAdminView() {
   const [members, setMembers] = useState<AnyRecord[]>([]);
+  const [showMemberTable, setShowMemberTable] = useState<boolean | null>(null);
   const [detail, setDetail] = useState<AnyRecord | null>(null);
   const [offset, setOffset] = useState(0);
   const [nextOffset, setNextOffset] = useState<number | null>(null);
@@ -131,6 +144,8 @@ export function SupabaseLedgerAdminView() {
   const [paymentOffset, setPaymentOffset] = useState(0);
   const [paymentNextOffset, setPaymentNextOffset] = useState<number | null>(null);
   const [paymentLoading, setPaymentLoading] = useState(false);
+  const [paymentError, setPaymentError] = useState("");
+  const [paymentLoaded, setPaymentLoaded] = useState(false);
   const [paymentSearch, setPaymentSearch] = useState("");
   const [trafficSource, setTrafficSource] = useState("전체");
   const [paymentCourse, setPaymentCourse] = useState("전체");
@@ -143,8 +158,9 @@ export function SupabaseLedgerAdminView() {
   const paymentParams = useMemo(() => ({ search: paymentSearch.trim(), trafficSource, paymentCourse, amountMin: amountMin.trim(), amountMax: amountMax.trim(), dateFrom, dateTo }), [paymentSearch, trafficSource, paymentCourse, amountMin, amountMax, dateFrom, dateTo]);
 
   const loadPaymentAttribution = async (next = 0) => {
+    if (paymentLoading) return;
     setPaymentLoading(true);
-    setError("");
+    setPaymentError("");
     try {
       const query = new URLSearchParams({ limit: "50", offset: String(next) });
       if (paymentParams.search) query.set("search", paymentParams.search);
@@ -159,15 +175,17 @@ export function SupabaseLedgerAdminView() {
       setPaymentSummary(payload.summary || emptyAttributionSummary);
       setPaymentOffset(next);
       setPaymentNextOffset(payload.nextOffset ?? null);
+      setPaymentLoaded(true);
     } catch (loadError) {
       console.error(loadError);
-      setError(loadError instanceof Error ? loadError.message : String(loadError));
+      setPaymentError(loadError instanceof Error ? loadError.message : String(loadError));
     } finally {
       setPaymentLoading(false);
     }
   };
 
   const loadMembers = async (next = 0) => {
+    if (loading) return;
     setLoading(true);
     setError("");
     setDetail(null);
@@ -190,7 +208,14 @@ export function SupabaseLedgerAdminView() {
 
   useEffect(() => {
     void loadMembers(0);
-    void loadPaymentAttribution(0);
+  }, []);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 768px)");
+    const updateLayout = () => setShowMemberTable(desktop.matches);
+    updateLayout();
+    desktop.addEventListener("change", updateLayout);
+    return () => desktop.removeEventListener("change", updateLayout);
   }, []);
 
   const runRecovery = async () => {
@@ -262,13 +287,14 @@ export function SupabaseLedgerAdminView() {
     </div>
 
 
-    <section className="space-y-3 rounded-lg border border-[#d7deea] bg-white p-3 sm:p-4">
+    <details className="rounded-lg border border-[#d7deea] bg-white p-3 sm:p-4">
+      <summary className="cursor-pointer font-bold text-slate-950">광고 결제 원장</summary>
+      <section className="mt-3 space-y-3">
       <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <h2 className="text-lg font-black text-slate-950">광고 결제 원장</h2>
           <p className="mt-1 text-sm font-semibold text-slate-600">실제 결제 승인 완료 건을 광고 유입정보와 연결해 확인합니다.</p>
         </div>
-        <button type="button" onClick={() => void loadPaymentAttribution(0)} disabled={paymentLoading} className="min-h-10 rounded-lg bg-[#173968] px-4 text-sm font-black text-white disabled:bg-slate-300">{paymentLoading ? "조회 중" : "광고 원장 새로고침"}</button>
+        <button type="button" onClick={() => void loadPaymentAttribution(0)} disabled={paymentLoading} className="min-h-10 rounded-lg bg-[#173968] px-4 text-sm font-black text-white disabled:bg-slate-300">{paymentLoading ? "조회 중" : paymentLoaded ? "광고 원장 새로고침" : "광고 원장 조회"}</button>
       </div>
 
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.3fr_140px_180px_120px_120px_140px_140px_96px]">
@@ -282,6 +308,8 @@ export function SupabaseLedgerAdminView() {
         <button type="button" onClick={() => void loadPaymentAttribution(0)} disabled={paymentLoading} className="min-h-10 rounded-lg bg-[#173968] px-4 text-sm font-black text-white disabled:bg-slate-300">검색</button>
       </div>
 
+      {paymentError ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{paymentError}</div> : null}
+      {paymentLoaded ? <>
       <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {[{ label: "Google", stat: paymentSummary.Google }, { label: "Naver", stat: paymentSummary.Naver }, { label: "직접유입", stat: paymentSummary.Direct }, { label: "전체", stat: paymentSummary.total }].map((item) => <div key={item.label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><p className="text-xs font-black text-slate-500">{item.label}</p><p className="mt-1 text-sm font-black text-slate-950">{Number(item.stat?.count || 0).toLocaleString("ko-KR")}건 · {formatKrw(item.stat?.revenue)}</p></div>)}
       </div>
@@ -306,7 +334,9 @@ export function SupabaseLedgerAdminView() {
         <span className="text-xs font-bold text-slate-500">{paymentRows.length ? paymentOffset + 1 : 0} - {paymentOffset + paymentRows.length}</span>
         <button type="button" onClick={() => void loadPaymentAttribution(paymentNextOffset || 0)} disabled={paymentLoading || paymentNextOffset === null} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">다음 50건</button>
       </div>
-    </section>
+      </> : null}
+      </section>
+    </details>
 
     <div className="grid gap-2 rounded-lg border border-[#d7deea] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_190px_190px_110px]">
       <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void loadMembers(0); }} placeholder="회원 ID, 이메일, 이름, 과정명, 주문번호 검색" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />
@@ -315,11 +345,11 @@ export function SupabaseLedgerAdminView() {
       <button type="button" onClick={() => void loadMembers(0)} disabled={loading} className="min-h-10 rounded-lg bg-[#173968] px-4 text-sm font-black text-white disabled:bg-slate-300">검색</button>
     </div>
 
-    <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-950">{status}</div>
+    <div role="status" className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-bold text-blue-950">{loading ? "회원 목록을 불러오는 중입니다." : status}</div>
     {recoveryLog ? <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-bold text-amber-900">{recoveryLog}</div> : null}
     {error ? <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{error}</div> : null}
 
-    <div className="grid gap-3 md:hidden">
+    {showMemberTable === false && (members.length > 0 || (!loading && !error)) ? <div className="grid gap-3">
       {members.length ? members.map((member) => <article key={member.firebase_uid} onClick={() => void loadDetail(member.firebase_uid)} className={`cursor-pointer rounded-lg border border-[#d7deea] bg-white p-4 shadow-sm ${member.ledger_warning ? "ring-2 ring-amber-200" : ""}`}>
         <div className="flex items-start justify-between gap-3">
           <MobileField label="회원 ID"><span className="font-mono text-xs" title={member.firebase_uid}>{shortUid(member.firebase_uid)}</span></MobileField>
@@ -340,9 +370,9 @@ export function SupabaseLedgerAdminView() {
           <MobileField label="생성한 문서명"><span title={(member.ledger_document_names || []).join(", ")}>{member.ledger_document_summary || "-"}</span></MobileField>
         </div>
       </article>) : <div className="rounded-lg border border-[#d7deea] bg-white px-4 py-10 text-center text-sm font-semibold text-slate-500">조회된 회원이 없습니다.</div>}
-    </div>
+    </div> : null}
 
-    <div className="hidden overflow-x-auto rounded-lg border border-[#d7deea] bg-white md:block">
+    {showMemberTable === true && (members.length > 0 || (!loading && !error)) ? <div className="overflow-x-auto rounded-lg border border-[#d7deea] bg-white">
       <table className="min-w-[1320px] table-fixed border-separate border-spacing-0 text-left text-sm">
         <thead><tr>{["회원 ID", "가입 이메일", "가입자명", "생년월일", "연락처", "결제 여부", "수강권 생성 여부", "결제한 과정명", "문서 생성 여부", "생성한 문서명", "가입일"].map((label) => <th key={label} className="border-b border-slate-200 px-3 py-3 text-xs font-black text-slate-500">{label}</th>)}</tr></thead>
         <tbody>{members.length ? members.map((member) => <tr key={member.firebase_uid} onClick={() => void loadDetail(member.firebase_uid)} className={`cursor-pointer hover:bg-slate-50 ${member.ledger_warning ? "bg-amber-50/70" : ""}`}>
@@ -359,12 +389,12 @@ export function SupabaseLedgerAdminView() {
           <td className="border-b border-slate-100 px-3 py-3 font-semibold text-slate-700">{formatDate(member.joined_at || member.created_at)}</td>
         </tr>) : <tr><td colSpan={11} className="px-4 py-10 text-center text-sm font-semibold text-slate-500">조회된 회원이 없습니다.</td></tr>}</tbody>
       </table>
-    </div>
+    </div> : null}
 
     <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-      <button type="button" onClick={() => void loadMembers(Math.max(0, offset - 50))} disabled={loading || offset === 0} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">이전 50명</button>
-      <span className="text-xs font-bold text-slate-500">{offset + 1} - {offset + members.length}</span>
-      <button type="button" onClick={() => void loadMembers(nextOffset || 0)} disabled={loading || nextOffset === null} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">다음 50명</button>
+      <button type="button" onClick={() => void loadMembers(Math.max(0, offset - 50))} disabled={loading || offset === 0} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">이전 페이지</button>
+      <span className="text-xs font-bold text-slate-500">{Math.floor(offset / 50) + 1}페이지 · {members.length}명</span>
+      <button type="button" onClick={() => void loadMembers(nextOffset || 0)} disabled={loading || nextOffset === null} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">다음 페이지</button>
     </div>
 
     {detailLoading ? <div className="rounded-lg border border-[#d7deea] bg-white p-5 text-sm font-bold text-slate-600">상세 원장을 불러오는 중입니다.</div> : null}

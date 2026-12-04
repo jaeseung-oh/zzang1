@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import AuthPage from "../components/auth-page";
+import { Suspense } from "react";
+import SignupContent from "./signup-content";
 
 export const metadata: Metadata = {
   title: "회원가입 | 리셋 재범방지교육센터",
@@ -7,5 +8,5 @@ export const metadata: Metadata = {
 };
 
 export default function SignupPage() {
-  return <AuthPage mode="signup" />;
+  return <Suspense fallback={null}><SignupContent /></Suspense>;
 }

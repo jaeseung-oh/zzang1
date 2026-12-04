@@ -6,7 +6,7 @@ export const duiPreventionCourseProduct = {
   price: APPLICATION_PRICES.BASIC,
   currency: "KRW",
   durationDays: 90,
-  totalLessons: 3,
+  totalLessons: 4,
   description: "음주운전의 위험성과 법적 책임, 재범 예방을 위한 온라인 재범방지교육 과정",
   certificateAvailable: true,
 } as const;
@@ -30,7 +30,7 @@ export function buildRefundRows(product: PaidCourseProduct = duiPreventionCourse
         completedLessons === 0
           ? "전액 환불 가능"
           : unusedLessons === 0
-            ? "환불 불가"
+            ? "제공 완료 부분(관계 법령에 따라 최종 판단)"
             : `미수강 ${unusedLessons}강 기준 환불`,
     };
   });

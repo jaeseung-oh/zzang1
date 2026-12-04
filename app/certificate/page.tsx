@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
-import { Suspense, useEffect, useRef, useState } from "react";
-import { DUI_CBT_ADVANCED_COURSE_ID, allCourseCatalog, defaultCourse, getCourseApplyHref, getCourseCertificateTitle, getCourseDefinition, getCourseModules } from "@/lib/course/catalog";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
+import { DUI_CBT_ADVANCED_COURSE_ID, allCourseCatalog, defaultCourse, getCourseApplyHref, getCourseCertificateTitle, getCourseDefinition, getCourseModules, getRenewedCourseCurriculum } from "@/lib/course/catalog";
 import { isAdminEmail } from "@/lib/admin/config";
 import { getFirebaseServices } from "@/lib/firebase/client";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
@@ -12,17 +12,21 @@ import SealStamp, { centerLogoPath, sealStampPath } from "@/app/components/SealS
 import { getVerifiedActiveUserEnrollments, hasCourseAccess, resolveCourseId, type EnrollmentRecord } from "@/lib/course/enrollment-service";
 import { trackEvent } from "@/lib/analytics/ga";
 import { buttonClass } from "@/app/components/ui/button-styles";
-import { downloadPdfFromJpeg, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
+import { downloadPdfFromJpegPages, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
+import DetailPages from "./detail-pages";
+import { printDetailPageImages, renderDetailPageImages } from "./detail-output";
+import { completionDetailContent } from "@/lib/course/completion-detail-content";
 import { getBasicCompletionCertificateBody } from "@/lib/course/certificate-body";
 import { getUserBirthDate } from "@/lib/user-identity";
 import { normalizeCourseDisplayText } from "@/lib/course/display-names";
 
 const issuerFallback = "리셋에듀센터";
 const cbtCompletionCourseTitle = "인지행동기반 재발방지교육";
-
+const adminPreviewCertificatePrefix = "admin_preview_";
 type TimestampLike = { seconds: number } | string | Date | null;
 
 type UserProfileRecord = {
+  createdAt?: TimestampLike;
   fullName?: string;
   realName?: string;
   dateOfBirth?: string;
@@ -55,6 +59,10 @@ type CertificateRecord = {
   uid?: string;
   userName: string;
   birthDate: string;
+  familyEducation?: boolean;
+  educationTargetName?: string | null;
+  familyRelation?: string | null;
+  relationshipDisplay?: string | null;
   email?: string;
   courseId: string;
   courseTitle: string;
@@ -144,6 +152,12 @@ function formatBirthDate(value?: string) {
   const matched = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
   if (!matched) return value || "생년월일 정보 없음";
   return `${matched[1]}년 ${matched[2]}월 ${matched[3]}일`;
+}
+
+function formatFamilyBirthDate(value?: string) {
+  const matched = value?.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!matched) return value || "생년월일 정보 없음";
+  return `${matched[1]}. ${matched[2]}. ${matched[3]}.`;
 }
 
 function getOfficialCompletionDate(certificate: CertificateRecord | null) {
@@ -272,6 +286,14 @@ function getCertificateDocumentLinks(enrollments: EnrollmentRecord[]) {
   return Array.from(documents.values());
 }
 
+function hasLegalComplianceAddonAccess(enrollment: EnrollmentRecord) {
+  const productId = String(enrollment.productId || "");
+  const courseId = resolveCourseId(enrollment.courseId || enrollment.canonicalCourseId || productId);
+  const course = getCourseDefinition(courseId);
+  if (courseId.includes("legal-compliance-awareness")) return false;
+  return course?.level === "advanced" || courseId === DUI_CBT_ADVANCED_COURSE_ID || productId.endsWith("-advanced") || productId.endsWith("-counseling") || productId.endsWith("-premium") || productId === "drug-addiction-premium" || productId === "dui-cbt-counseling";
+}
+
 function hasCertificateDocumentAccess(enrollments: EnrollmentRecord[], courseId: string) {
   const requested = resolveCourseId(courseId);
   return enrollments.some((enrollment) => {
@@ -279,6 +301,7 @@ function hasCertificateDocumentAccess(enrollments: EnrollmentRecord[], courseId:
     const enrollmentCourseId = resolveCourseId(enrollment.courseId);
     const canonicalCourseId = resolveCourseId(enrollment.canonicalCourseId || enrollment.courseId);
     if (documentCourseId === requested || enrollmentCourseId === requested || canonicalCourseId === requested) return true;
+    if (requested === "legal-compliance-awareness-basic" && hasLegalComplianceAddonAccess(enrollment)) return true;
     const course = getCourseDefinition(documentCourseId);
     if (requested === DUI_CBT_ADVANCED_COURSE_ID && course?.level === "advanced") return true;
     if (requested === defaultCourse.id && documentCourseId === DUI_CBT_ADVANCED_COURSE_ID) return true;
@@ -288,6 +311,15 @@ function hasCertificateDocumentAccess(enrollments: EnrollmentRecord[], courseId:
 
 function getDetailDocumentContext(courseId: string) {
   const normalized = courseId || defaultCourse.id;
+  const renewedItems = getRenewedCourseCurriculum(normalized);
+  if (renewedItems) {
+    const title = getCourseCertificateTitle(normalized).replace(/\s+(기본 수료과정|심화이수과정)$/, "");
+    return {
+      courseTitle: title + " 심화이수과정",
+      body: `위 사람은 본 기관에서 실시한 「${title} 심화이수과정」을 성실히 이수하였기에 교육 내역을 아래와 같이 확인합니다.`,
+      items: [...renewedItems],
+    };
+  }
 
   if (normalized.includes("legal-compliance-awareness")) {
     return {
@@ -558,12 +590,16 @@ function CertificatePageContent() {
   const [loading, setLoading] = useState(true);
   const [issuing, setIssuing] = useState(false);
   const [pdfSaving, setPdfSaving] = useState(false);
+  const [detailPrinting, setDetailPrinting] = useState(false);
+  const [detailReady, setDetailReady] = useState(false);
+  const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const autoPrintStartedRef = useRef(false);
-  const certificatePaperRef = useRef<HTMLElement | null>(null);
+  const certificatePaperRef = useRef<HTMLDivElement | null>(null);
 
   const requestedCertificateId = searchParams.get("certificateId");
+  const requestedAdminUserId = searchParams.get("adminUserId") || "";
   const requestedAdminPreview = searchParams.get("adminPreview");
   const shouldAutoPrint = searchParams.get("print") === "1";
   const shouldAutoPdf = searchParams.get("pdf") === "1";
@@ -576,14 +612,14 @@ function CertificatePageContent() {
   const requestedCourseTitle = requestedCourseId === DUI_CBT_ADVANCED_COURSE_ID ? "인지행동기반 재발방지교육" : getCourseCertificateTitle(requestedCourseId);
   const requestedTotalLessons = getCourseModules(requestedCourseId).length;
   const expectedCertificateId = uid ? getCertificateRecordId(uid, requestedCourseId, requestedDocumentType) : "";
-  const profileName = profile?.certificateIdentity?.realName || profile?.realName || profile?.fullName || "";
-  const displayedBirthDate = getUserBirthDate(certificate) || getUserBirthDate(profile);
+  const profileName = profile?.realName || profile?.fullName || profile?.certificateIdentity?.realName || "";
+  const displayedBirthDate = getUserBirthDate(profile) || getUserBirthDate(certificate);
 
   const buildAdminPreviewCertificate = (userId: string, email: string, documentType: string = "completion", courseId = requestedCourseId): CertificateRecord => {
     const completedLessons = documentType === "attendance" ? 1 : getCourseModules(courseId).length;
     const courseTitle = documentType === "cbt-detail" ? getDetailDocumentContext(courseId).courseTitle : documentType === "cbt-completion" || courseId === DUI_CBT_ADVANCED_COURSE_ID ? cbtCompletionCourseTitle : getCourseCertificateTitle(courseId);
     return {
-      certificateId: `admin_preview_${courseId}_${documentType}`,
+      certificateId: `${adminPreviewCertificatePrefix}${courseId}_${documentType}`,
       certificateNo: "PREVIEW-" + documentType.toUpperCase(),
       issueNumber: "PREVIEW-" + documentType.toUpperCase(),
       userId,
@@ -636,6 +672,7 @@ function CertificatePageContent() {
     try {
       setLoading(true);
       setCertificate(null);
+      setDetailReady(false);
       setLockedOutputDate(null);
       setError("");
       setNotice("");
@@ -643,6 +680,21 @@ function CertificatePageContent() {
       const user = await requireAuthenticatedUser();
       const token = await user.getIdTokenResult();
       const allowAdmin = token.claims.admin === true || isAdminEmail(user.email);
+      setUid(user.uid);
+      if (allowAdmin && !requestedCertificateId) {
+        const documentLinks = getCertificateDocumentLinks(buildAdminCertificatePreviewEnrollments());
+        setCertificateDocuments(documentLinks);
+        if (!hasExplicitDocumentRequest && documentLinks.length > 0) {
+          router.replace(documentLinks[0].href);
+          return;
+        }
+        const previewDocumentType = requestedDocumentType || (requestedAdminPreview === "attendance" ? "attendance" : "completion");
+        setProfile(null);
+        setCertificate(buildAdminPreviewCertificate(user.uid, user.email || "", previewDocumentType, requestedCourseId));
+        setNotice("관리자 미리보기입니다.");
+        return;
+      }
+
       const { db } = getFirebaseServices();
       const userProfile = await getDoc(doc(db, "users", user.uid))
         .then((userSnapshot) => userSnapshot.exists() ? (userSnapshot.data() as UserProfileRecord) : null)
@@ -651,9 +703,7 @@ function CertificatePageContent() {
           if (isFirestoreQuotaLikeError(error)) return null;
           throw error;
         });
-      setUid(user.uid);
       setProfile(userProfile);
-
       if (!allowAdmin) {
         if (!hasExplicitDocumentRequest) {
           const activeEnrollments = await getVerifiedActiveUserEnrollments(user);
@@ -673,36 +723,16 @@ function CertificatePageContent() {
             return;
           }
         }
-      } else {
-        const documentLinks = getCertificateDocumentLinks(buildAdminCertificatePreviewEnrollments());
-        setCertificateDocuments(documentLinks);
-        if (!hasExplicitDocumentRequest && documentLinks.length > 0) {
-          router.replace(documentLinks[0].href);
-          return;
-        }
       }
 
-      if (allowAdmin && (requestedAdminPreview === "attendance" || requestedAdminPreview === "completion")) {
-        const previewDocumentType = requestedDocumentType || requestedAdminPreview;
-        setCertificate(buildAdminPreviewCertificate(user.uid, user.email || userProfile?.email || "", previewDocumentType, requestedCourseId));
-        setNotice("관리자 미리보기입니다.");
-        return;
-      }
-
-      if (requestedCertificateId && requestedCertificateId !== getCertificateRecordId(user.uid, requestedCourseId, requestedDocumentType)) {
+      if (requestedCertificateId && (allowAdmin || requestedCertificateId !== getCertificateRecordId(user.uid, requestedCourseId, requestedDocumentType))) {
         const existing = await loadCertificate(user.uid, allowAdmin);
         if (existing) {
           setCertificate(existing);
           setNotice("요청한 교육 이수 서류가 발급되었습니다.");
         } else {
-          setNotice("관리자 미리보기입니다.");
+          setError("요청한 교육 이수 서류를 찾을 수 없습니다.");
         }
-        return;
-      }
-
-      if (allowAdmin) {
-        setCertificate(buildAdminPreviewCertificate(user.uid, user.email || userProfile?.email || "", requestedDocumentType || "completion", requestedCourseId));
-        setNotice("관리자 미리보기입니다.");
         return;
       }
 
@@ -711,12 +741,13 @@ function CertificatePageContent() {
       console.error(loadError);
       const message = loadError instanceof Error ? loadError.message : "";
       if (message === "AUTH_LOGIN_REQUIRED") {
-        router.replace("/login?next=/certificate");
+        router.replace("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
         setError("로그인 후 수료증을 발급받을 수 있습니다.");
         return;
       }
       setError(message || "서류 발급 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
     } finally {
+      setLoadedRequestKey(searchParamsKey);
       setLoading(false);
     }
   };
@@ -786,10 +817,10 @@ function CertificatePageContent() {
   const documentTitle = isDetailDocument ? "교육이수 상세내역서" : isCbtCertificate ? "인지행동기반 재발방지교육 이수증" : isCompletionCertificate ? "수료증" : "수강확인증";
   const documentHeading = isDetailDocument ? "교육이수 상세내역서" : isCbtCertificate ? "이 수 증" : isCompletionCertificate ? "수 료 증" : "수 강 확 인 증";
   const documentEnglishTitle = isDetailDocument ? "" : isCompletionCertificate ? "CERTIFICATE OF COMPLETION" : "CERTIFICATE OF ATTENDANCE";
-  const detailContext = getDetailDocumentContext(effectiveCourseId);
-  const documentBody = isDetailDocument
-    ? detailContext.body
-    : isCbtCertificate
+  const detailContext = useMemo(() => getDetailDocumentContext(effectiveCourseId), [effectiveCourseId]);
+  const detailTotalLessons = getCourseModules(effectiveCourseId).length;
+  const detailCompletionCondition = `전체 교육과정 수강 완료 (${detailTotalLessons}강 모두 수료)`;
+  const documentBody = isCbtCertificate
       ? "위 사람은 본 기관에서 실시한 「" + cbtCompletionCourseTitle + "」을 성실히 이수하였습니다. 본 과정에서는 위법행동과 관련된 사고방식 및 행동양식을 점검하고, 위험상황 대처방법과 재범방지 실천계획을 학습하였습니다."
       : isCompletionCertificate
         ? getBasicCompletionCertificateBody(effectiveCourseId) || `위 사람은 본 기관에서 실시한 「${effectiveCourseTitle}」을 성실히 이수하였습니다. 본 과정은 해당 행동의 위험성과 피해 영향을 이해하고, 재범 위험요인을 점검하여 구체적인 재범방지 실천계획을 수립하는 교육으로 구성되었습니다. 이에 교육과정을 정상적으로 이수하였음을 확인하며 본 수료증을 발급합니다.`
@@ -801,13 +832,43 @@ function CertificatePageContent() {
     [isCompletionCertificate ? "수료조건" : "수강상태", isCompletionCertificate ? "전체 교육과정 수강 완료" : "교육과정 수강 중"],
     [isCompletionCertificate ? "수료일자" : "발급일자", formatKoreanDate(isCompletionCertificate ? displayedCompletionDate : issuedAt)],
   ];
-  const detailEducationItems = detailContext.items;
+  const detailCourseId = resolveCourseId(effectiveCourseId);
+  const detailCategory = getCourseDefinition(detailCourseId)?.categoryId || detailCourseId;
+  const detailContentKey = detailCourseId === DUI_CBT_ADVANCED_COURSE_ID || detailCourseId === defaultCourse.id || detailCategory === "dui"
+    ? "dui-prevention"
+    : detailCategory === "drug-rehab-prevention"
+      ? "drug-addiction-relapse-prevention"
+      : detailCategory === "digital-crime"
+        ? "digital-crime-prevention"
+        : detailCategory;
+  const isAdminSample = certificate?.certificateId.startsWith(adminPreviewCertificatePrefix) === true;
+  const expandedDetail = isDetailDocument ? completionDetailContent[detailContentKey] : undefined;
+  const detailSections = useMemo(() => expandedDetail || [{ heading: "", paragraphs: detailContext.items }], [expandedDetail, detailContext]);
   const detailCompletedAt = formatKoreanDate(displayedCompletionDate);
+  const formattedBirthDate = certificate?.familyEducation ? formatFamilyBirthDate(displayedBirthDate) : formatBirthDate(displayedBirthDate);
+  const detailRelationship = certificate?.familyEducation ? certificate.relationshipDisplay : null;
+  const detailMemberName = certificate?.userName || profileName;
+  const detailPerson = useMemo<[string, string][]>(() => {
+    const rows: [string, string][] = [["성명", detailMemberName], ["생년월일", formattedBirthDate]];
+    if (detailRelationship) rows.push(["관계", detailRelationship]);
+    return rows;
+  }, [detailMemberName, formattedBirthDate, detailRelationship]);
+  const detailRows = useMemo<[string, string][]>(() => [
+    ["교육과정명", displayedCourseTitle],
+    ["수료조건", detailCompletionCondition],
+    ["수료일자", detailCompletedAt],
+  ], [displayedCourseTitle, detailCompletionCondition, detailCompletedAt]);
+  const detailContact = [
+    certificate?.issuerBusinessNumber && `사업자등록번호 ${certificate.issuerBusinessNumber}`,
+    certificate?.issuerContact && `연락처 ${certificate.issuerContact}`,
+    certificate?.issuerEmail && `이메일 ${certificate.issuerEmail}`,
+  ].filter(Boolean).join(" · ");
+  const documentReady = Boolean(certificate && !loading && loadedRequestKey === searchParamsKey && (!isDetailDocument || detailReady));
   const selectedCertificateDocumentType = effectiveDocumentType || (effectiveCourseId === DUI_CBT_ADVANCED_COURSE_ID ? "cbt-completion" : "completion");
   const selectedCertificateDocumentKey = effectiveCourseId + ":" + selectedCertificateDocumentType;
 
   const recordDocumentOutput = async (action: "print" | "pdf") => {
-    if (!certificate) return null;
+    if (!certificate || isAdminSample) return null;
     try {
       const apiBaseUrl = process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.replace(/\/$/, "");
       if (!apiBaseUrl) return null;
@@ -828,6 +889,7 @@ function CertificatePageContent() {
           documentTitle,
           certificateId: certificate.certificateId || expectedCertificateId,
           certificateNo,
+          targetUid: requestedAdminUserId || certificate.uid || certificate.userId || undefined,
           sourcePath: typeof window !== "undefined" ? window.location.pathname + window.location.search : "",
         }),
       });
@@ -857,27 +919,66 @@ function CertificatePageContent() {
   }, [searchParamsKey]);
 
   const openPrintDialog = async (method: "print" | "pdf" = "print") => {
-    if (!certificate) return;
+    if (!documentReady) return;
     trackEvent("certificate_download", { method, document_type: isCompletionCertificate ? "completion" : "attendance" });
+    const safeNo = certificateNo.replace(/[^0-9A-Za-z가-힣_-]/g, "_");
+    const title = documentTitle + "_" + safeNo;
+    if (isDetailDocument && certificatePaperRef.current) {
+      if (detailPrinting || pdfSaving) return;
+      setDetailPrinting(true);
+      setError("");
+      try {
+        const lockedDate = await recordDocumentOutput(method);
+        if (lockedDate) await waitForLockedDateRender(lockedDate);
+        const pages = await renderDetailPageImages(certificatePaperRef.current);
+        await printDetailPageImages(pages, title);
+      } catch (printError) {
+        setError(printError instanceof Error ? printError.message : "교육이수 상세내역서 인쇄 중 오류가 발생했습니다.");
+      } finally {
+        setDetailPrinting(false);
+      }
+      return;
+    }
     const lockedDate = await recordDocumentOutput(method);
     if (lockedDate) await waitForLockedDateRender(lockedDate);
     const previousTitle = document.title;
-    const safeNo = certificateNo.replace(/[^0-9A-Za-z가-힣_-]/g, "_");
-    document.title = documentTitle + "_" + safeNo;
+    document.title = title;
     window.setTimeout(() => window.print(), 0);
     window.setTimeout(() => {
       document.title = previousTitle;
     }, 1200);
   };
 
-  const renderCertificatePdfImage = async () => {
-    const paper = certificatePaperRef.current;
-    if (!paper) throw new Error("저장할 수료증 정보가 없습니다.");
-
+  const capturePdfSnapshot = async (snapshot: HTMLElement) => {
     const { default: html2canvas } = await import("html2canvas");
+    await inlineImages(snapshot);
+    const width = snapshot.getBoundingClientRect().width;
+    const height = snapshot.getBoundingClientRect().height;
+    const canvas = await html2canvas(snapshot, {
+      backgroundColor: "#ffffff",
+      scale: 1.65,
+      logging: false,
+      imageTimeout: 4000,
+      ignoreElements: (element) => element.parentElement === document.body && element !== snapshot && element.tagName !== "STYLE",
+      scrollX: 0,
+      scrollY: 0,
+      width,
+      height,
+      windowWidth: width,
+      windowHeight: height,
+    });
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((image) => image ? resolve(image) : reject(new Error("PDF 이미지를 생성하지 못했습니다.")), "image/jpeg", 0.94);
+    });
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height };
+  };
+
+  const renderCertificatePdfImage = async (paper: HTMLElement) => {
     const snapshot = paper.cloneNode(true) as HTMLElement;
+    snapshot.classList.add("certificate-pdf-snapshot");
     snapshot.style.position = "fixed";
-    snapshot.style.left = "-10000px";
+    snapshot.style.left = "0";
+    snapshot.style.zIndex = "-2147483647";
     snapshot.style.top = "0";
     snapshot.style.pointerEvents = "none";
     snapshot.style.width = "210mm";
@@ -900,7 +1001,6 @@ function CertificatePageContent() {
     try {
       await document.fonts.ready;
       normalizeCanvasColors(snapshot);
-
       [snapshot, ...Array.from(snapshot.querySelectorAll<HTMLElement>("*"))].forEach((element) => {
         element.style.boxShadow = "none";
         element.style.textShadow = "none";
@@ -1098,36 +1198,30 @@ function CertificatePageContent() {
         seal.style.display = "block";
       });
 
-      await inlineImages(snapshot);
-      const canvas = await html2canvas(snapshot, {
-        backgroundColor: "#ffffff",
-        scale: 2,
-        useCORS: false,
-        allowTaint: false,
-        logging: false,
-        width: snapshot.offsetWidth,
-        height: snapshot.offsetHeight,
-        windowWidth: snapshot.offsetWidth,
-        windowHeight: snapshot.offsetHeight,
-      });
-      const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((value) => value ? resolve(value) : reject(new Error("PDF 이미지를 생성하지 못했습니다.")), "image/jpeg", 0.95));
-      return { bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height };
+      return await capturePdfSnapshot(snapshot);
     } finally {
       snapshot.remove();
     }
   };
 
   const savePdfFile = async () => {
-    if (!certificate || pdfSaving) return;
+    if (!certificate || !documentReady || pdfSaving || detailPrinting) return;
     setPdfSaving(true);
     setError("");
     try {
       trackEvent("certificate_download", { method: "pdf", document_type: isCompletionCertificate ? "completion" : "attendance" });
-      const image = await renderCertificatePdfImage();
+      const container = certificatePaperRef.current;
+      if (!container) throw new Error("저장할 수료증 정보가 없습니다.");
       const safeName = sanitizeFilePart(certificate.userName || profileName || "회원");
       const safeDocument = sanitizeFilePart(documentTitle);
       const safeNo = sanitizeFilePart(certificateNo);
-      await downloadPdfFromJpeg(image.bytes, image.width, image.height, safeName + "_" + safeDocument + "_" + safeNo + "_" + formatCompactDate(issuedAt) + ".pdf");
+      const filename = safeName + "_" + safeDocument + "_" + safeNo + "_" + formatCompactDate(issuedAt) + ".pdf";
+      const paper = container.querySelector<HTMLElement>(".certificate-paper");
+      if (!paper) throw new Error("저장할 수료증 정보가 없습니다.");
+      const images = isDetailDocument
+        ? await renderDetailPageImages(container)
+        : [await renderCertificatePdfImage(paper)];
+      await downloadPdfFromJpegPages(images, filename);
       const lockedDate = await recordDocumentOutput("pdf");
       if (lockedDate) await waitForLockedDateRender(lockedDate);
     } catch (downloadError) {
@@ -1139,25 +1233,136 @@ function CertificatePageContent() {
   };
 
   useEffect(() => {
-    if ((!shouldAutoPrint && !shouldAutoPdf) || loading || !certificate || autoPrintStartedRef.current) {
+    if ((!shouldAutoPrint && !shouldAutoPdf) || loading || !documentReady || autoPrintStartedRef.current) {
       return;
     }
 
-    autoPrintStartedRef.current = true;
     const timer = window.setTimeout(() => {
+      if (autoPrintStartedRef.current) return;
+      autoPrintStartedRef.current = true;
       if (shouldAutoPdf) {
         void savePdfFile();
         return;
       }
       void openPrintDialog("print");
-    }, 450);
+    }, 0);
     return () => window.clearTimeout(timer);
-  }, [certificate, certificateNo, documentTitle, isCompletionCertificate, loading, pdfSaving, shouldAutoPdf, shouldAutoPrint]);
+  }, [certificate, certificateNo, documentTitle, isCompletionCertificate, documentReady, loading, shouldAutoPdf, shouldAutoPrint]);
 
   return (
     <main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-[#0f172a] print:bg-white print:p-0">
       <style jsx global>{`
         @page { size: A4 portrait; margin: 0; }
+        .certificate-multipage { display: grid; gap: 20px; overflow-x: auto; }
+        .certificate-flow-measure { position: fixed; left: -12000px; top: 0; pointer-events: none; }
+        .certificate-flow-paper, .certificate-paper.certificate-flow-paper {
+          box-sizing: border-box;
+          position: relative;
+          width: 210mm !important;
+          min-width: 210mm !important;
+          max-width: 210mm !important;
+          height: 297mm !important;
+          min-height: 297mm !important;
+          padding: 5mm !important;
+          margin: 0 auto;
+          background: #fff;
+          color: #202630;
+          font-size: 11pt;
+          text-align: left;
+          -webkit-text-size-adjust: 100%;
+          text-size-adjust: 100%;
+        }
+        .certificate-flow-paper > .certificate-flow-frame {
+          position: relative;
+          box-sizing: border-box;
+          height: 100% !important;
+          min-height: 0 !important;
+          padding: 4.74mm 7.74mm 0 !important;
+          border: .75pt solid #b9a671 !important;
+          overflow: hidden;
+        }
+        .certificate-flow-watermark {
+          position: absolute;
+          width: 88mm;
+          height: 88mm;
+          top: 50%;
+          left: 50%;
+          transform: translate(-50%, -50%);
+          object-fit: contain;
+          opacity: .038;
+          pointer-events: none;
+        }
+        .certificate-flow-content { position: relative; display: flex; flex-direction: column; height: 100%; }
+        .certificate-flow-number-row {
+          display: grid;
+          grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+          align-items: start;
+          gap: 4mm;
+          min-height: 8mm;
+          color: #324154;
+          font-size: 9.5pt;
+          font-weight: 600;
+          line-height: 1.42;
+          overflow-wrap: anywhere;
+        }
+        .certificate-flow-number-row p { margin: 0; }
+        .certificate-flow-course { text-align: right; word-break: keep-all; }
+        .certificate-flow-title {
+          margin: 2mm 0 5mm;
+          color: #182536;
+          text-align: center;
+          font-size: 25pt;
+          font-weight: 800;
+          line-height: 1.25;
+          letter-spacing: 1.2pt;
+        }
+        .certificate-flow-section + .certificate-flow-section { margin-top: 5mm; }
+        .certificate-flow-section-title {
+          margin: 0 0 2.5mm;
+          color: #60481f;
+          font-size: 13pt;
+          font-weight: 700;
+          line-height: 1.4;
+        }
+        .certificate-flow-section-number {
+          display: inline-block;
+          width: 6mm;
+          height: 6mm;
+          margin-inline-end: 2.5mm;
+          vertical-align: middle;
+        }
+        .certificate-flow-table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 11pt; line-height: 1.42; }
+        .certificate-flow-table tr { height: 9mm; }
+        .certificate-flow-table th, .certificate-flow-table td { padding: 2mm 3mm; border: .5pt solid #cfbe94; text-align: left; vertical-align: middle; word-break: keep-all; overflow-wrap: anywhere; }
+        .certificate-flow-table th { width: 22%; background: #f9f6ed; color: #60481f; font-weight: 700; }
+        .certificate-flow-table td { background: #fff; font-weight: 500; }
+        .certificate-flow-detail { display: flex; flex: 1; min-height: 0; flex-direction: column; }
+        .certificate-flow-body { flex-shrink: 0; min-height: 0; padding: 3mm; border: .5pt solid #cfbe94; }
+        .certificate-flow-measure-body { flex: 1; }
+        .certificate-flow-block {
+          position: relative;
+          margin: 0;
+          padding: 0 0 2mm;
+          font-size: 11pt;
+          font-weight: 400;
+          line-height: 1.72;
+          word-break: keep-all;
+          overflow-wrap: anywhere;
+        }
+        .certificate-flow-heading { padding-top: 2mm; padding-bottom: 1.7mm; color: #60481f; font-size: 12pt; font-weight: 700; line-height: 1.45; }
+        .certificate-flow-bullet, .certificate-flow-bullet-continuation { padding-left: 4mm; }
+        .certificate-flow-bullet::before { position: absolute; left: 0; content: "·"; color: #705725; }
+        .certificate-flow-sign { flex-shrink: 0; padding-top: 5mm; }
+        .certificate-flow-measure-sign { position: absolute; top: 0; width: 100%; }
+        .certificate-flow-confirmation { border: .75pt solid #cfbe94; background: #f9f6ed; padding: 3mm; font-size: 11pt; font-weight: 500; line-height: 1.6; }
+        .certificate-flow-confirmation p { display: flex; align-items: baseline; gap: 3mm; margin: 0; }
+        .certificate-flow-confirmation strong { color: #60481f; font-weight: 700; }
+        .certificate-flow-signature { margin-top: 8mm; text-align: center; }
+        .certificate-flow-date { margin: 0; font-size: 13pt; font-weight: 600; line-height: 1.4; }
+        .certificate-flow-issuer { display: flex; align-items: center; justify-content: center; gap: 3mm; margin-top: 4mm; font-size: 19pt; letter-spacing: .6pt; }
+        .certificate-flow-issuer img { width: 23mm !important; height: 23mm !important; object-fit: contain; }
+        .certificate-flow-contact { margin: 2mm 0 0; font-size: 9pt; line-height: 1.4; overflow-wrap: anywhere; }
+        .certificate-flow-number { display: grid; place-items: center; flex: 0 0 10mm; margin: 0; color: #5b6572; font-size: 9pt; line-height: 1; }
         @media screen and (min-width: 641px) {
           .certificate-completion-document .certificate-body { margin-top: 9mm !important; line-height: 1.74 !important; }
           .certificate-completion-document .certificate-table { margin-top: 9mm !important; }
@@ -1193,6 +1398,53 @@ function CertificatePageContent() {
           .certificate-issuer { font-size: 22px !important; }
           .certificate-seal, .seal-stamp { width: 76px !important; height: 76px !important; }
         }
+        /* PDF capture must always use the desktop A4 layout, even on a mobile viewport. */
+        .certificate-pdf-snapshot {
+          box-sizing: border-box !important;
+          width: 210mm !important;
+          min-width: 210mm !important;
+          max-width: 210mm !important;
+          height: 297mm !important;
+          min-height: 297mm !important;
+          max-height: 297mm !important;
+          margin: 0 !important;
+          padding: 21mm 18mm 19mm !important;
+          overflow: hidden !important;
+        }
+        .certificate-pdf-snapshot.certificate-detail-document { padding: 14mm !important; }
+        .certificate-pdf-snapshot .certificate-inner {
+          box-sizing: border-box !important;
+          height: 256mm !important;
+          min-height: 256mm !important;
+          max-height: 256mm !important;
+          padding: 11.5mm 8.5mm 8.5mm !important;
+          overflow: hidden !important;
+        }
+        .certificate-pdf-snapshot.certificate-detail-document .certificate-inner {
+          height: 268mm !important;
+          min-height: 268mm !important;
+          max-height: 268mm !important;
+          padding: 8mm 7.5mm !important;
+        }
+        .certificate-pdf-snapshot .certificate-title { margin-top: 8.8mm !important; font-size: 47px !important; line-height: 1.14 !important; }
+        .certificate-pdf-snapshot.certificate-detail-document .certificate-title { margin-top: 4.6mm !important; font-size: 32px !important; line-height: 1.12 !important; }
+        .certificate-pdf-snapshot .certificate-person { margin-top: 10.2mm !important; padding: 0 !important; font-size: 17.5px !important; line-height: 1.6 !important; }
+        .certificate-pdf-snapshot .certificate-identity-value { font-size: 19px !important; }
+        .certificate-pdf-snapshot .certificate-identity-row { grid-template-columns: 30mm minmax(0, 1fr) !important; }
+        .certificate-pdf-snapshot .certificate-body { margin-top: 9.8mm !important; max-width: 146mm !important; font-size: 17.2px !important; line-height: 1.72 !important; }
+        .certificate-pdf-snapshot .certificate-table { margin-top: 9.4mm !important; font-size: 15.5px !important; }
+        .certificate-pdf-snapshot .certificate-table-row { grid-template-columns: 39.7mm minmax(0, 1fr) !important; }
+        .certificate-pdf-snapshot .certificate-table-cell { padding: 2.55mm 3.6mm !important; font-size: 15.5px !important; line-height: 1.42 !important; }
+        .certificate-pdf-snapshot .certificate-sign { margin-top: 18mm !important; padding-top: 0 !important; }
+        .certificate-pdf-snapshot .certificate-issuer-row { margin-top: 12mm !important; }
+        .certificate-pdf-snapshot .certificate-issuer { margin-top: 0 !important; font-size: 25px !important; }
+        .certificate-pdf-snapshot .certificate-seal,
+        .certificate-pdf-snapshot .seal-stamp { width: 27.5mm !important; height: 27.5mm !important; }
+        .certificate-pdf-snapshot.certificate-detail-document .certificate-sign { margin-top: 5mm !important; }
+        .certificate-pdf-snapshot.certificate-detail-document .certificate-issuer-row { margin-top: 2.4mm !important; }
+        .certificate-pdf-snapshot.certificate-detail-document .certificate-issuer { font-size: 24px !important; }
+        .certificate-pdf-snapshot.certificate-detail-document .certificate-seal,
+        .certificate-pdf-snapshot.certificate-detail-document .seal-stamp { width: 25mm !important; height: 25mm !important; }
         @media print {
           html, body { width: 210mm !important; height: 297mm !important; margin: 0 !important; background: #fff !important; overflow: hidden !important; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
@@ -1251,6 +1503,20 @@ function CertificatePageContent() {
           .certificate-detail-document .certificate-issuer { margin-top: 0 !important; font-size: 24px !important; }
           .certificate-seal, .seal-stamp { width: 27.5mm !important; height: 27.5mm !important; display: block !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           .certificate-detail-document .certificate-seal, .certificate-detail-document .seal-stamp { width: 25mm !important; height: 25mm !important; }
+          html:has(.certificate-multipage), body:has(.certificate-multipage),
+          body:has(.certificate-multipage) > div, body:has(.certificate-multipage) > div > div,
+          main:has(.certificate-multipage), .certificate-wrap:has(.certificate-multipage) {
+            position: static !important;
+            height: auto !important;
+            max-height: none !important;
+            overflow: visible !important;
+          }
+          .certificate-multipage { display: block !important; }
+          .certificate-multipage .certificate-flow-paper { margin: 0 !important; height: 296.5mm !important; min-height: 296.5mm !important; padding-top: 4.75mm !important; padding-bottom: 4.75mm !important; }
+          .certificate-multipage .certificate-paper + .certificate-paper {
+            break-before: page !important;
+            page-break-before: always !important;
+          }
         }
       `}</style>
 
@@ -1261,34 +1527,29 @@ function CertificatePageContent() {
             <h1 className="mt-2 break-keep text-2xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-3xl sm:tracking-[-0.04em]">수강증/수료증 확인 및 인쇄</h1>
           </div>
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <button type="button" onClick={() => openPrintDialog()} disabled={!certificate} className={buttonClass("warning", "md", "rounded-full px-5 font-black disabled:opacity-100")}>
-              {documentTitle} 인쇄하기
+            <button type="button" onClick={() => openPrintDialog()} disabled={!documentReady || detailPrinting || pdfSaving} className={buttonClass("warning", "md", "rounded-full px-5 font-black disabled:opacity-100")}>
+              {detailPrinting ? "인쇄 준비 중" : documentTitle + " 인쇄하기"}
             </button>
-            <button type="button" onClick={() => void savePdfFile()} disabled={!certificate || pdfSaving} className={buttonClass("primary", "md", "rounded-full px-5 font-black disabled:opacity-100")}>
+            <button type="button" onClick={() => void savePdfFile()} disabled={!documentReady || pdfSaving || detailPrinting} className={buttonClass("primary", "md", "rounded-full px-5 font-black disabled:opacity-100")}>
               {pdfSaving ? "PDF 생성 중" : "PDF로 저장하기"}
             </button>
-            <Link href="/dashboard" className={buttonClass("secondary", "md", "rounded-full px-5 font-semibold")}>
-              마이페이지로 돌아가기
+            <Link href={requestedAdminUserId ? "/admin/users" : "/dashboard"} className={buttonClass("secondary", "md", "rounded-full px-5 font-semibold")}>
+              {requestedAdminUserId ? "회원관리로 돌아가기" : "마이페이지로 돌아가기"}
             </Link>
           </div>
         </div>
 
         <section className="no-print mb-5 rounded-2xl border-2 border-[#d9c08a] bg-[#fffaf0] px-5 py-4 text-sm leading-7 text-slate-800 shadow-sm">
           <p className="text-base font-black text-slate-950">제출용 서류 출력 안내</p>
-          <p className="mt-2 font-semibold">
-            수료증, 이수증, 교육상세내역서 등 제출용 서류는 <strong className="font-black text-[#10213f]">‘PDF 저장’보다 ‘바로 인쇄하기’ 버튼을 이용하여 출력</strong>해 주세요.
-          </p>
-          <p className="mt-2">
-            PDF로 저장한 후 출력할 경우 용지 크기나 여백 설정에 따라 문서 비율과 배치가 달라질 수 있습니다. 보다 깔끔하고 균형 잡힌 형태로 제출할 수 있도록 <strong className="font-black text-[#10213f]">‘바로 인쇄하기’를 권장드립니다.</strong>
-          </p>
+          <p className="mt-2">서류를 PDF로 바로 저장하거나 A4 용지에 인쇄할 수 있습니다.</p>
         </section>
 
         {certificateDocuments.length ? (
           <section className="no-print mb-5 rounded-[1.5rem] border-4 border-[#10213f] bg-white p-5 shadow-[0_18px_48px_rgba(15,23,42,0.14)]">
             <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="text-sm font-black text-[#274690]">내 수료증 목록</p>
-                <h2 className="mt-1 text-2xl font-black tracking-[-0.03em] text-slate-950">결제한 수강권의 수료증을 한눈에 확인하세요</h2>
+                <p className="text-sm font-black text-[#274690]">{isAdminSample ? "관리자 미리보기" : "내 수료증 목록"}</p>
+                <h2 className="mt-1 text-2xl font-black tracking-[-0.03em] text-slate-950">{isAdminSample ? "과정별 교육 이수 서류 샘플" : "결제한 수강권의 수료증을 한눈에 확인하세요"}</h2>
               </div>
               <span className="inline-flex w-fit items-center rounded-full bg-[#ffdd00] px-4 py-2 text-sm font-black text-[#111827]">총 {certificateDocuments.length}개</span>
             </div>
@@ -1337,66 +1598,31 @@ function CertificatePageContent() {
         {notice && !loading ? <p className="no-print mb-4 rounded-full border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-800">{notice}</p> : null}
 
         {certificate ? (
-          <>
-            <section ref={certificatePaperRef} className={`certificate-print-root certificate-paper ${isDetailDocument ? "certificate-detail-document px-[14mm] py-[14mm]" : "certificate-completion-document px-[18mm] py-[20mm]"} mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white shadow-[0_24px_72px_rgba(15,23,42,0.16)] ring-1 ring-[#d9c08a] print:ring-0`}>
-              <div className={`certificate-inner relative flex h-full ${isDetailDocument ? "min-h-[269mm] px-7 py-8" : "min-h-[257mm] px-8 py-10"} flex-col overflow-hidden border-[3px] border-[#d9c08a] text-center`}>
-                <img src={centerLogoPath} alt="" aria-hidden="true" className="certificate-watermark pointer-events-none absolute left-1/2 top-1/2 z-0 h-[430px] w-[430px] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.055]" />
-                <div className="relative z-10 flex h-full min-h-0 flex-col">
-                <p className="certificate-no self-start text-left text-sm font-semibold text-slate-600">발급번호: {certificateNo}</p>
-                {documentEnglishTitle ? <p className="mt-4 text-sm font-semibold tracking-[0.26em] text-[#8a6a2d]">{documentEnglishTitle}</p> : null}
-                <h2 className="certificate-title mt-8 text-5xl font-bold tracking-[0.22em] text-[#111827]">{documentHeading}</h2>
+          <div ref={certificatePaperRef} className={isDetailDocument ? "certificate-multipage" : undefined}>
+            {isDetailDocument ? <DetailPages
+              sections={detailSections}
+              bullets={!expandedDetail || detailContentKey === "hangover-driving-prevention"}
+              number={certificateNo}
+              course={displayedCourseTitle}
+              person={detailPerson}
+              rows={detailRows}
+              issuer={issuerName}
+              issueDate={formatKoreanDate(displayedIssueDate)}
+              contact={detailContact}
+              onReady={setDetailReady}
+            /> : (
+              <section className={`certificate-print-root certificate-paper certificate-completion-document px-[18mm] py-[20mm] mx-auto min-h-[297mm] w-full max-w-[210mm] bg-white shadow-[0_24px_72px_rgba(15,23,42,0.16)] ring-1 ring-[#d9c08a] print:ring-0`}>
+                <div className={`certificate-inner relative flex h-full min-h-[257mm] px-8 py-10 flex-col overflow-hidden border-[3px] border-[#d9c08a] text-center`}>
+                  <img src={centerLogoPath} alt="" aria-hidden="true" className="certificate-watermark pointer-events-none absolute left-1/2 top-1/2 z-0 h-[430px] w-[430px] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.055]" />
+                  <div className="relative z-10 flex h-full min-h-0 flex-col">
+                  <p className="certificate-no self-start text-left text-sm font-semibold text-slate-600">발급번호: {certificateNo}</p>
+                  {documentEnglishTitle ? <p className="mt-4 text-sm font-semibold tracking-[0.26em] text-[#8a6a2d]">{documentEnglishTitle}</p> : null}
+                  <h2 className="certificate-title mt-8 text-5xl font-bold tracking-[0.22em] text-[#111827]">{documentHeading}</h2>
 
-                {isDetailDocument ? (
-                  <div className="certificate-detail mt-7 flex flex-1 flex-col text-left text-[13.2px] leading-[1.32] text-slate-900">
-                    <p className="certificate-detail-intro rounded-lg border border-[#eadfcb] bg-[#fffaf0] px-4 py-3 font-semibold leading-6 text-slate-800">{detailContext.body}</p>
-
-                    <section className="certificate-detail-section mt-4">
-                      <h3 className="certificate-detail-title mb-2 flex items-center gap-2 text-base font-black text-[#5f4514]"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#5f4514] text-xs text-white">1</span>교육 이수자 정보</h3>
-                      <div className="space-y-2 px-1 text-[15.8px] leading-[1.66] text-slate-950">
-                        <p><span className="font-bold text-[#5f4514]">성명:</span> <span className="font-semibold">{certificate.userName || profileName}</span></p>
-                        <p><span className="font-bold text-[#5f4514]">생년월일:</span> <span className="font-semibold">{formatBirthDate(displayedBirthDate)}</span></p>
-                      </div>
-                    </section>
-
-                    <section className="certificate-detail-section mt-4">
-                      <h3 className="certificate-detail-title mb-2 flex items-center gap-2 text-base font-black text-[#5f4514]"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#5f4514] text-xs text-white">2</span>교육과정 정보</h3>
-                      <div className="overflow-hidden rounded-lg border border-[#d9c08a] bg-white">
-                        {[
-                          ["교육과정명", String(normalizeCourseDisplayText(detailContext.courseTitle))],
-                          ["수료조건", "전체 교육과정 수강 완료"],
-                          ["수료일자", detailCompletedAt],
-                        ].map(([label, value]) => (
-                          <div key={label} className="certificate-detail-grid grid grid-cols-[120px_minmax(0,1fr)] border-b border-[#eadfcb] last:border-b-0">
-                            <div className="certificate-detail-cell bg-[#fbf4e4] px-3 py-3 font-bold text-[#5f4514]">{label}</div>
-                            <div className="certificate-detail-cell px-3 py-3 font-semibold text-slate-950">{value}</div>
-                          </div>
-                        ))}
-                      </div>
-                    </section>
-
-                    <section className="certificate-detail-section mt-4">
-                      <h3 className="certificate-detail-title mb-2 flex items-center gap-2 text-base font-black text-[#5f4514]"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#5f4514] text-xs text-white">3</span>주요 교육내용</h3>
-                      <ul className="certificate-detail-list grid gap-2.5 rounded-lg border border-[#d9c08a] bg-white px-4 py-4 font-semibold leading-[1.8] text-slate-900">
-                        {detailEducationItems.map((item) => <li key={item} className="flex gap-2"><span className="font-black text-[#8a6a2d]">·</span><span>{item}</span></li>)}
-                      </ul>
-                    </section>
-
-                    <section className="certificate-detail-section mt-4">
-                      <h3 className="certificate-detail-title mb-2 flex items-center gap-2 text-base font-black text-[#5f4514]"><span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#5f4514] text-xs text-white">4</span>교육 이수 확인</h3>
-                      <div className="certificate-detail-confirm rounded-lg border-2 border-[#d9c08a] bg-[#fffaf0] px-4 py-4 font-semibold leading-[1.8] text-slate-900">
-                        <div className="grid gap-2.5">
-                          <p className="flex gap-2"><span className="font-black text-[#8a6a2d]">확인</span><span>온라인 동영상 강의 100% 수료</span></p>
-                          <p className="flex gap-2"><span className="font-black text-[#8a6a2d]">확인</span><span>전체 교육과정 이수 완료</span></p>
-                        </div>
-
-                      </div>
-                    </section>
-                  </div>
-                ) : (
-                  <>
                     <div className="certificate-person mx-auto mt-10 w-full max-w-[620px] space-y-1.5 text-left text-[17px] leading-[1.6] text-slate-950">
                       <p><span className="font-bold text-[#5f4514]">성명:</span> <span className="font-semibold">{certificate.userName || profileName}</span></p>
-                      <p><span className="font-bold text-[#5f4514]">생년월일:</span> <span className="font-semibold">{formatBirthDate(displayedBirthDate)}</span></p>
+                      <p><span className="font-bold text-[#5f4514]">생년월일:</span> <span className="font-semibold">{certificate.familyEducation ? formatFamilyBirthDate(displayedBirthDate) : formatBirthDate(displayedBirthDate)}</span></p>
+                      {certificate.familyEducation && certificate.relationshipDisplay ? <p><span className="font-bold text-[#5f4514]">관계:</span> <span className="font-semibold">{certificate.relationshipDisplay}</span></p> : null}
                     </div>
 
                     <p className="certificate-body mx-auto mt-9 max-w-[680px] whitespace-normal break-keep text-justify text-[17.2px] leading-[1.72] tracking-normal text-slate-800 [line-break:strict] [overflow-wrap:normal] [text-align-last:left] [word-break:keep-all] [word-spacing:0]">
@@ -1411,8 +1637,6 @@ function CertificatePageContent() {
                         </div>
                       ))}
                     </div>
-                  </>
-                )}
 
                 <div className="certificate-sign mt-auto shrink-0 pt-8">
                   <p className="certificate-issued-date text-[19px] font-semibold text-slate-900">{formatKoreanDate(displayedIssueDate)}</p>
@@ -1428,8 +1652,8 @@ function CertificatePageContent() {
                 </div>
               </div>
             </section>
-
-          </>
+            )}
+          </div>
         ) : null}
       </div>
     </main>

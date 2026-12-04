@@ -25,6 +25,12 @@ import {
   type StoredUserProfile,
 } from "@/lib/firebase/user-profile";
 import { trackEvent } from "@/lib/analytics/ga";
+import { policyVersions } from "@/lib/legal/policy-versions";
+import {
+  formatApplicationKrw,
+  getApplicationCategory,
+  getApplicationProduct,
+} from "@/lib/course/application-products";
 
 type AuthMode = "signup" | "login";
 const modeCopy = {
@@ -58,54 +64,67 @@ const modeCopy = {
   },
 } as const;
 
-const trustIndicators = [
-  { value: "교육 선택", label: "사건 유형별 과정" },
-  { value: "49,000원~", label: "기본 수료·심화이수과정" },
-  { value: "즉시 수강", label: "결제 후 강의실" },
-];
-
-const trustHighlights = [
-  "사건 유형에 맞는 교육을 선택합니다.",
-  "기본 수료과정 또는 심화이수과정을 결제합니다.",
-  "수강 후 수료증과 제공자료를 확인합니다.",
-];
-
 const mainPath = "/";
 
-function ShieldIcon() {
+function AuthPromotionIntro() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-      <path d="M12 3l7 3v5c0 4.6-2.8 8.7-7 10-4.2-1.3-7-5.4-7-10V6l7-3z" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M9 12l2 2 4-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    <div>
+      <Link href="/" className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#173968]">RESET EDU CENTER</Link>
+      <h1 className="mt-4 break-keep tracking-[-0.035em] text-[#102A43]">
+        <span className="block text-[27px] font-extrabold leading-[1.3] lg:text-[37px] lg:leading-[1.24]">수료증은 한 장.</span>
+        <span className="mt-1 block text-[27px] font-extrabold leading-[1.3] text-[#173968] lg:text-[37px] lg:leading-[1.24]">재범방지 노력은 그 이상.</span>
+      </h1>
+      <p className="mt-5 break-keep text-[15px] font-bold leading-6 text-[#334155] lg:text-[18px] lg:leading-[1.5]">
+        <strong className="font-extrabold text-[#173968]">양형자료</strong>, 단순한 교육이수 기록에서 끝내지 마세요.
+      </p>
+      <p className="mt-3 max-w-[500px] break-keep text-sm font-medium leading-[1.65] text-[#475569] lg:text-[15px] lg:leading-[1.7]">
+        리셋재범방지교육센터는 사건유형별 재범방지교육부터 <strong className="font-bold text-[#173968]">재발방지계획서</strong>, <strong className="font-bold text-[#173968]">실천계획서</strong>, <strong className="font-bold text-[#173968]">서약서</strong>까지 제공합니다. 실제 교육이수 사실과 재범방지를 위한 구체적인 계획을 <strong className="font-bold text-[#173968]">양형자료</strong>로 준비할 수 있습니다.
+      </p>
+    </div>
   );
 }
 
-function StreamingIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-      <rect x="3" y="5" width="18" height="12" rx="2.5" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M10 9.5l4 2.5-4 2.5V9.5z" fill="currentColor" />
-      <path d="M8 21h8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-    </svg>
-  );
-}
+const promotionPoints = [
+  {
+    number: "01",
+    title: "수료증만 제공하지 않습니다.",
+    body: <><strong className="font-bold text-[#173968]">교육 수료증에 더해 재발방지계획서·실천계획서·재범방지 서약서</strong>까지. 작성 예시문과 참고자료를 제공하여 본인의 상황에 맞는 양형자료를 준비할 수 있습니다.</>,
+  },
+  {
+    number: "02",
+    title: "교육이수의 깊이가 다릅니다.",
+    body: <>심화이수과정에서는 <strong className="font-bold text-[#173968]">인지행동기반 재범방지교육 이수증·준법의식교육 수료증</strong>과 <strong className="font-bold text-[#173968]">교육이수 상세내역서</strong>까지 추가로 제공합니다.</>,
+  },
+  {
+    number: "03",
+    title: "필요한 경우, 전문가의 의견까지 담습니다.",
+    body: <>심리상담 종합과정에서는 실제 개별 상담을 진행하고, 상담내용을 토대로 <strong className="font-bold text-[#173968]">맞춤형 심리상담의견서와 기관탄원서</strong>를 작성합니다.</>,
+  },
+] as const;
 
-function CertificateIcon() {
+function AuthPromotionDetails({ documentHref }: { documentHref: string }) {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden="true">
-      <path d="M7 4h10a2 2 0 012 2v7a2 2 0 01-2 2H7a2 2 0 01-2-2V6a2 2 0 012-2z" stroke="currentColor" strokeWidth="1.7" />
-      <path d="M9 8h6M9 11h6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-      <path d="M10 15l-1 5 3-2 3 2-1-5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
-  );
-}
+    <div>
+      <ol className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
+        {promotionPoints.map((point) => (
+          <li key={point.number} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 py-4 lg:grid-cols-[36px_minmax(0,1fr)] lg:gap-4 lg:py-[18px]">
+            <span className="pt-0.5 text-xs font-extrabold text-[#176B68] lg:text-[13px]">{point.number}</span>
+            <div>
+              <h2 className="break-keep text-[15px] font-extrabold leading-6 text-[#102A43] lg:text-[17px]">{point.title}</h2>
+              <p className="mt-1.5 break-keep text-[13px] leading-[1.6] text-[#475569] lg:text-sm lg:leading-[1.65]">{point.body}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
 
-function CheckIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden="true">
-      <path d="M5 12.5l4.2 4L19 7.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+      <aside className="mt-5 rounded-lg border-l-[3px] border-[#173968] bg-[#EEF4FB] px-4 py-3.5">
+        <p className="break-keep text-sm font-extrabold leading-6 text-[#173968] lg:text-[15px]">어떤 양형자료를 받는지, 결제 전에 직접 확인하세요.</p>
+        <p className="mt-1 break-keep text-[13px] leading-[1.6] text-[#475569]">리셋재범방지교육센터는 실제 제공서류의 예시를 홈페이지에 공개하고 있습니다.</p>
+        <Link href={documentHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-[13px] font-bold text-[#A87937] underline decoration-[#A87937]/40 underline-offset-4">실제 제공자료 보기 →</Link>
+      </aside>
+
+      <p className="mt-4 break-keep text-xs font-semibold leading-[1.5] text-[#64748B] lg:text-[13px]">온라인 즉시 수강 · 과정별 양형자료 제공 · 기본 49,000원부터</p>
+    </div>
   );
 }
 
@@ -222,12 +241,62 @@ function getAppOrigin() {
   return process.env.NEXT_PUBLIC_APP_ORIGIN || "https://resetedu.kr";
 }
 
+function getAuthApiBaseUrl() {
+  return (
+    process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.replace(/\/$/, "") ||
+    process.env.NEXT_PUBLIC_PAYMENT_CONFIRM_URL?.replace(/\/api\/payments\/confirm$/, "") ||
+    ""
+  );
+}
+
 function resolveNextPath(value: string | null) {
   if (!value) {
     return null;
   }
 
-  return value.startsWith("/") ? value : null;
+  // Only allow an application-local absolute path. Network-path references
+  // such as //example.com can become an external redirect in browser APIs.
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : null;
+}
+
+function getSelectedProductIntent(nextPath: string | null) {
+  const safePath = resolveNextPath(nextPath);
+  if (!safePath) return null;
+
+  const url = new URL(safePath, "https://resetedu.kr");
+  if (url.pathname.replace(/\/+$/, "") !== "/checkout/order") return null;
+
+  const categoryId = url.searchParams.get("categoryId") || url.searchParams.get("category");
+  const productId = url.searchParams.get("productId");
+  if (!categoryId || !productId) return null;
+
+  const category = getApplicationCategory(categoryId);
+  const product = getApplicationProduct(categoryId, productId);
+  if (!category || category.status !== "available" || !product) return null;
+  if (!category.products.some((candidate) => candidate.id === product.id)) return null;
+
+  return { category, product, nextPath: safePath };
+}
+
+function resolveAuthNextPath(value: string | null) {
+  const safePath = resolveNextPath(value);
+  if (!safePath) return null;
+
+  const url = new URL(safePath, "https://resetedu.kr");
+  if (url.pathname.replace(/\/+$/, "") === "/checkout/order") {
+    return getSelectedProductIntent(safePath)?.nextPath || null;
+  }
+  return safePath;
+}
+
+function getSelectedProductSummary(product: { planId?: string; id: string }) {
+  if (product.planId === "counseling" || product.id.includes("counseling")) {
+    return "심화이수과정 전체 포함 + 개별 상담 및 상담 관련 제공자료";
+  }
+  if (product.planId === "advanced" || product.planId === "premium" || product.id.includes("advanced") || product.id.includes("premium")) {
+    return "기본 수료과정 전체 포함 + 추가 교육이수 자료";
+  }
+  return "온라인 교육 + 수료증 및 기본 제공자료";
 }
 
 function getAuthErrorCode(error: unknown) {
@@ -247,6 +316,7 @@ function getAuthErrorMessage(error: unknown, fallback = "요청 처리 중 문�
     case "auth/weak-password":
       return "비밀번호는 8자 이상으로 입력해 주세요.";
     case "auth/wrong-password":
+    case "auth/invalid-credential":
       return "비밀번호가 올바르지 않습니다.";
     case "auth/user-not-found":
       return "가입된 계정을 찾을 수 없습니다.";
@@ -273,14 +343,14 @@ function isAuthError(error: unknown, expectedCode: string) {
 }
 
 
-async function recordSupabaseLedgerMemberEvent(user: User, eventType: "member_joined" | "member_login" | "profile_updated" | "admin_modified", profile?: { name?: string | null; birthDate?: string | null; phone?: string | null; provider?: string | null }) {
-  const baseUrl = process.env.NEXT_PUBLIC_PAYMENT_CONFIRM_URL?.replace(/\/api\/payments\/confirm$/, "") || process.env.NEXT_PUBLIC_AUTH_API_BASE_URL || "";
+async function recordSupabaseLedgerMemberEvent(user: User, eventType: "member_joined" | "member_login" | "profile_updated" | "admin_modified", profile?: { name?: string | null; birthDate?: string | null; phone?: string | null; provider?: string | null; agreements?: Record<string, string> }) {
+  const baseUrl = getAuthApiBaseUrl();
   if (!baseUrl) throw new Error("회원정보 저장 API URL이 설정되지 않았습니다.");
   const idToken = await user.getIdToken();
   const response = await fetch(baseUrl + "/api/ledger/member-event", {
     method: "POST",
     headers: { Authorization: "Bearer " + idToken, "Content-Type": "application/json" },
-    body: JSON.stringify({ eventType, loginId: user.email || null, birthDate: profile?.birthDate || null, name: profile?.name || user.displayName || null, phone: profile?.phone || null, provider: profile?.provider || user.providerData[0]?.providerId || null }),
+    body: JSON.stringify({ eventType, loginId: user.email || null, birthDate: profile?.birthDate || null, name: profile?.name || user.displayName || null, phone: profile?.phone || null, provider: profile?.provider || user.providerData[0]?.providerId || null, agreements: profile?.agreements || null }),
     cache: "no-store",
   });
   if (!response.ok) {
@@ -292,14 +362,14 @@ async function recordSupabaseLedgerMemberEvent(user: User, eventType: "member_jo
 
 async function getPostLoginPath(user: User, nextPath: string | null) {
   void user;
-  void nextPath;
-  return mainPath;
+  return resolveAuthNextPath(nextPath) || mainPath;
 }
 
 export default function AuthPage({ mode, nextPath: nextPathProp = null, notice = null }: { mode: AuthMode; nextPath?: string | null; notice?: string | null }) {
   const router = useRouter();
   const copy = modeCopy[mode];
-  const nextPath = resolveNextPath(nextPathProp);
+  const nextPath = resolveAuthNextPath(nextPathProp);
+  const selectedProductIntent = useMemo(() => getSelectedProductIntent(nextPath), [nextPath]);
   const loginHref = nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login";
   const signupHref = nextPath ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup";
   const [authUser, setAuthUser] = useState<User | null>(null);
@@ -320,23 +390,16 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isRefreshingVerification, startVerificationTransition] = useTransition();
   const [isResettingPassword, startResetTransition] = useTransition();
+  const [isFindingAccount, startFindAccountTransition] = useTransition();
+  const [isFindAccountOpen, setIsFindAccountOpen] = useState(false);
+  const [findAccountName, setFindAccountName] = useState("");
+  const [findAccountPhone, setFindAccountPhone] = useState("");
+  const [findAccountMaskedEmails, setFindAccountMaskedEmails] = useState<string[]>([]);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newPasswordConfirm, setNewPasswordConfirm] = useState("");
   const [isUpdatingPassword, setIsUpdatingPassword] = useState(false);
   const isSignupConsentComplete = termsAccepted && privacyAccepted;
-
-  const helperStats = useMemo(() => {
-    if (!authUser) {
-      return trustIndicators;
-    }
-
-    return [
-      { value: "ACTIVE", label: "계정 상태" },
-      { value: certificateIdentityForMemo(profile).isLocked ? "LOCKED" : "EDITABLE", label: "발급 기준 정보" },
-      { value: profile?.providerLabel || "EMAIL", label: "가입 방식" },
-    ];
-  }, [authUser, profile]);
 
   const handleDateOfBirthChange = (value: string) => {
     setDateOfBirth(formatDateOfBirthInput(value));
@@ -370,7 +433,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           const certificateIdentity = getCertificateIdentity(storedProfile);
           setMessage(
             certificateIdentity.isLocked
-              ? "수료증 발급 기준 정보가 잠겨 있습니다. 결제 이후에는 잠긴 정보가 발급에 사용됩니다."
+              ? "저장된 회원정보를 수정하면 생년월일과 연락처는 발급 문서에 최신 정보로 반영됩니다."
               : "수강을 시작할 준비가 되었습니다. 강의실과 발급 기능을 바로 이용할 수 있습니다."
           );
         } catch (loadError) {
@@ -468,17 +531,18 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           termsAccepted: true,
           privacyAccepted: true,
           sensitiveInfoAccepted: false,
+          termsVersion: policyVersions.terms,
+          privacyVersion: policyVersions.privacy,
         };
-        const [firebaseProfileSave, serverProfileSave] = await Promise.allSettled([
-          upsertUserProfile(profileInput),
-          recordSupabaseLedgerMemberEvent(credential.user, "member_joined", { name: realName, birthDate: normalizedDateOfBirth, phone: normalizedPhoneNumber, provider: "password" }),
-        ]);
-        if (firebaseProfileSave.status === "rejected" && serverProfileSave.status === "rejected") {
-          console.error("[profile:signup-all-saves-failed]", firebaseProfileSave.reason, serverProfileSave.reason);
+        try {
+          await upsertUserProfile(profileInput);
+        } catch (error) {
+          console.error("[profile:signup-client-save-failed]", error);
           throw new Error("회원정보 저장에 실패했습니다. 생년월일과 연락처가 저장되지 않아 가입을 완료할 수 없습니다.");
         }
-        if (firebaseProfileSave.status === "rejected") console.error("[profile:signup-client-save-failed]", firebaseProfileSave.reason);
-        if (serverProfileSave.status === "rejected") console.error("[profile:signup-server-save-failed]", serverProfileSave.reason);
+        await recordSupabaseLedgerMemberEvent(credential.user, "member_joined", { name: realName, birthDate: normalizedDateOfBirth, phone: normalizedPhoneNumber, provider: "password", agreements: { terms: policyVersions.terms, privacy: policyVersions.privacy } }).catch((error) => {
+          console.error("[profile:signup-server-save-failed]", error);
+        });
         const fallbackProfile = buildLocalStoredProfile(credential.user, { name: realName, birthDate: normalizedDateOfBirth, phone: normalizedPhoneNumber, provider: "password", providerLabel: "이메일 회원가입" });
         const storedProfile = await getUserProfile(credential.user.uid).catch((profileLoadError) => {
           console.error("[profile:load-after-save:failed]", profileLoadError);
@@ -494,8 +558,8 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
         setPasswordConfirm("");
         setTermsAccepted(false);
         setPrivacyAccepted(false);
-        setMessage("회원가입이 완료되었습니다. 메인 화면으로 이동합니다.");
-        router.replace(mainPath);
+        setMessage(nextPath ? "회원가입이 완료되었습니다. 선택한 상품으로 돌아갑니다." : "회원가입이 완료되었습니다. 메인 화면으로 이동합니다.");
+        router.replace(nextPath || mainPath);
       } catch (submitError) {
         console.error(submitError);
         setError(getAuthErrorMessage(submitError));
@@ -567,11 +631,10 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           upsertUserProfile(profileInput),
           recordSupabaseLedgerMemberEvent(authUser, "profile_updated", { name: realName, birthDate: normalizedDateOfBirth, phone: normalizedPhoneNumber, provider: authUser.providerData[0]?.providerId ?? "password" }),
         ]);
-        if (firebaseProfileSave.status === "rejected" && serverProfileSave.status === "rejected") {
-          console.error("[profile:update-all-saves-failed]", firebaseProfileSave.reason, serverProfileSave.reason);
+        if (firebaseProfileSave.status === "rejected") {
+          console.error("[profile:update-client-save-failed]", firebaseProfileSave.reason);
           throw new Error("회원정보 저장에 실패했습니다. 생년월일과 연락처가 저장되지 않았습니다.");
         }
-        if (firebaseProfileSave.status === "rejected") console.error("[profile:update-client-save-failed]", firebaseProfileSave.reason);
         if (serverProfileSave.status === "rejected") console.error("[profile:update-server-save-failed]", serverProfileSave.reason);
 
         const fallbackProfile = buildLocalStoredProfile(authUser, { name: realName, birthDate: normalizedDateOfBirth, phone: normalizedPhoneNumber, provider: authUser.providerData[0]?.providerId ?? "password", providerLabel: "이메일 회원" });
@@ -588,8 +651,8 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
         const certificateIdentity = getCertificateIdentity(effectiveProfile);
         setMessage(
           certificateIdentity.isLocked
-            ? "프로필 정보가 저장되었습니다. 수료증에는 기존 잠금 정보가 계속 사용됩니다."
-            : "회원 정보가 저장되었습니다. 결제 전에는 발급 기준 정보도 함께 수정됩니다."
+            ? "회원 정보가 저장되었습니다. 생년월일과 연락처는 발급 문서에 최신 정보로 반영됩니다."
+            : "회원 정보가 저장되었습니다. 발급 문서에 최신 회원정보가 반영됩니다."
         );
       } catch (saveError) {
         console.error(saveError);
@@ -647,6 +710,52 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
     });
   };
 
+  const handleAccountFind = () => {
+    setError("");
+    setFindAccountMaskedEmails([]);
+    startFindAccountTransition(async () => {
+      try {
+        const normalizedName = findAccountName.trim();
+        const normalizedPhone = normalizePhoneNumberInput(findAccountPhone);
+
+        if (!normalizedName) {
+          throw new Error("가입 시 입력한 실명을 입력해 주세요.");
+        }
+        if (!isValidPhoneNumberInput(normalizedPhone)) {
+          throw new Error("가입 시 입력한 연락처를 01000000000 또는 010-0000-0000 형식으로 입력해 주세요.");
+        }
+
+        setFindAccountPhone(normalizedPhone);
+        const apiBaseUrl = getAuthApiBaseUrl();
+        if (!apiBaseUrl) {
+          throw new Error("계정 찾기 API URL이 설정되지 않았습니다.");
+        }
+
+        const response = await fetch(`${apiBaseUrl}/api/account/find-id`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ realName: normalizedName, phoneNumber: normalizedPhone }),
+          cache: "no-store",
+        });
+        const payload = (await response.json().catch(() => ({}))) as { ok?: boolean; found?: boolean; maskedEmails?: string[]; message?: string };
+        if (!response.ok || payload.ok === false) {
+          throw new Error(payload.message || "계정 정보를 확인하지 못했습니다.");
+        }
+        const maskedEmails = payload.maskedEmails || [];
+
+        if (!payload.found || maskedEmails.length === 0) {
+          setMessage("입력한 정보와 일치하는 계정을 찾지 못했습니다. 가입 정보가 다르면 고객센터로 문의해 주세요.");
+          return;
+        }
+
+        setFindAccountMaskedEmails(maskedEmails);
+        setMessage("가입된 아이디를 확인했습니다. 이메일을 입력한 뒤 비밀번호 찾기를 이용해 주세요.");
+      } catch (findError) {
+        console.error(findError);
+        setError(getAuthErrorMessage(findError, "계정 정보를 확인하는 중 문제가 발생했습니다. 잠시 후 다시 시도해 주세요."));
+      }
+    });
+  };
 
   const handlePasswordChange = () => {
     if (isUpdatingPassword) {
@@ -706,83 +815,20 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
 
   return (
     <main className="min-h-screen bg-[#eef2f7] text-[#10213f]">
-      <div className="grid min-h-screen lg:grid-cols-2">
-        <section className="relative overflow-hidden bg-[linear-gradient(160deg,#08152d_0%,#10213f_42%,#173968_100%)] px-5 py-8 text-white sm:px-8 sm:py-10 lg:flex lg:min-h-screen lg:flex-col lg:justify-between lg:px-12 lg:py-12 xl:px-16">
-          <div className="absolute inset-0 bg-[radial-gradient(circle_at_top_right,rgba(216,178,107,0.22),transparent_24%),radial-gradient(circle_at_20%_18%,rgba(96,165,250,0.18),transparent_22%),linear-gradient(180deg,rgba(5,11,24,0.18),rgba(5,11,24,0.4))]" />
-          <div className="absolute -left-12 bottom-8 h-40 w-40 rounded-full border border-white/10 bg-white/5 blur-sm" />
-          <div className="absolute right-8 top-12 h-48 w-48 rounded-full border border-[#d8b26b]/20 bg-[#d8b26b]/8 blur-2xl" />
-
-          <div className="relative z-10 flex items-center justify-between">
-            <Link href="/" className="font-['Space_Grotesk'] text-sm font-bold uppercase tracking-[0.28em] text-white/92">
-              RESET EDU CENTER
-            </Link>
-            <div className="hidden items-center gap-3 rounded-full border border-white/15 bg-white/6 px-4 py-2 text-xs text-white/72 lg:flex">
-              <ShieldIcon />
-              <span>교육 선택 후 결제</span>
+      <div className="mx-auto grid min-h-screen max-w-[1440px] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
+        <section className="hidden bg-[#F7F9FC] px-9 py-10 lg:block xl:px-11 xl:py-11">
+          <div className="mx-auto flex min-h-full max-w-[540px] flex-col justify-center">
+            <AuthPromotionIntro />
+            <div className="mt-7">
+              <AuthPromotionDetails documentHref="/#desktop-document-gallery" />
             </div>
-          </div>
-
-          <div className="relative z-10 mt-12 lg:mt-0">
-            <p className="text-xs font-semibold uppercase tracking-[0.34em] text-[#d8b26b]">온라인 재범방지교육</p>
-            <h1 className="mt-5 max-w-[560px] break-keep text-3xl font-semibold leading-[1.12] tracking-[-0.03em] text-white sm:text-5xl sm:tracking-[-0.04em] xl:text-[3.75rem]">
-              필요한 교육을 선택하고 바로 수강하세요
-            </h1>
-            <p className="mt-6 max-w-[560px] text-[15px] leading-8 text-slate-200 sm:text-base">
-              회원가입 또는 로그인 후 사건 유형에 맞는 교육을 선택하고 기본 수료·심화이수과정을 결제하면 강의실과 제공자료를 이용할 수 있습니다.
-            </p>
-
-            <div className="mt-8 hidden gap-3 sm:grid sm:grid-cols-3">
-              {helperStats.map((item) => (
-                <div key={item.label} className="rounded-[1.4rem] border border-white/12 bg-white/8 px-4 py-4 backdrop-blur-sm">
-                  <p className="text-2xl font-semibold tracking-[-0.04em] text-white">{item.value}</p>
-                  <p className="mt-1 text-xs uppercase tracking-[0.18em] text-slate-300">{item.label}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-8 hidden gap-4 sm:grid sm:grid-cols-3">
-              <div className="rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05))] p-5 backdrop-blur-sm">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d8b26b]/18 text-[#f7d9a0]">
-                  <StreamingIcon />
-                </div>
-                <p className="mt-4 text-sm font-semibold text-white">사건 유형별 교육 선택</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">음주운전, 폭력, 성범죄, 마약, 도박 등 필요한 과정을 고릅니다.</p>
-              </div>
-              <div className="rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05))] p-5 backdrop-blur-sm">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d8b26b]/18 text-[#f7d9a0]">
-                  <CertificateIcon />
-                </div>
-                <p className="mt-4 text-sm font-semibold text-white">기본 수료·심화이수과정 결제</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">기본 수료 49,000원, 심화이수과정 99,000원 과정 중 필요한 구성을 선택합니다.</p>
-              </div>
-              <div className="rounded-[1.6rem] border border-white/12 bg-[linear-gradient(180deg,rgba(255,255,255,0.12),rgba(255,255,255,0.05))] p-5 backdrop-blur-sm">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#d8b26b]/18 text-[#f7d9a0]">
-                  <ShieldIcon />
-                </div>
-                <p className="mt-4 text-sm font-semibold text-white">수강 후 자료 확인</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">교육 이수 후 수료증과 재범방지 실천자료를 확인하고 출력합니다.</p>
-              </div>
-            </div>
-
-            <ul className="mt-8 hidden space-y-3 rounded-[1.7rem] border border-white/12 bg-white/6 p-6 backdrop-blur-sm sm:block">
-              {trustHighlights.map((item) => (
-                <li key={item} className="flex items-start gap-3 text-sm leading-7 text-slate-100">
-                  <span className="mt-1 flex h-6 w-6 flex-none items-center justify-center rounded-full bg-[#d8b26b] text-[#10213f]">
-                    <CheckIcon />
-                  </span>
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="relative z-10 mt-10 rounded-[1.6rem] border border-white/12 bg-white/7 p-5 text-sm text-slate-200 backdrop-blur-sm lg:mt-12">
-            <p className="font-semibold text-white">결제 전 확인</p>
-            <p className="mt-2 leading-7 text-slate-300">입력한 실명과 생년월일은 출력문서에 그대로 사용됩니다. 정확히 입력한 뒤 필요한 교육과정을 선택해 주세요.</p>
           </div>
         </section>
 
-        <section className="flex items-start justify-center px-4 py-5 sm:px-6 lg:min-h-screen lg:items-center lg:px-6 lg:py-6 xl:px-8">
+        <section className="flex min-w-0 flex-col items-center px-[18px] py-6 sm:px-6 lg:min-h-screen lg:justify-center lg:px-6 lg:py-6 xl:px-8">
+          <div className="w-full max-w-[680px] lg:hidden">
+            <AuthPromotionIntro />
+          </div>
           <div className="w-full max-w-[680px] rounded-[1.5rem] border border-[#dbe3ef] bg-white px-4 py-5 shadow-[0_28px_80px_rgba(15,23,42,0.1)] sm:rounded-[2rem] sm:px-7 sm:py-7 lg:max-h-[calc(100vh-36px)] lg:overflow-y-auto xl:max-w-[760px]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -797,6 +843,24 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
             </div>
             {notice ? (
               <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-7 text-amber-950">{notice}</div>
+            ) : null}
+
+            {!authUser && selectedProductIntent ? (
+              <aside className="mt-4 rounded-xl border border-[#DCE5EF] bg-[#F5F8FC] px-4 py-4 sm:px-[18px]" aria-label="선택하신 교육과정">
+                <p className="text-xs font-semibold text-slate-500">선택하신 교육과정</p>
+                <div className="mt-2 flex items-end justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="break-keep text-base font-bold text-slate-950">{selectedProductIntent.category.title}</p>
+                    <p className="mt-1 break-keep text-[15px] font-bold text-[#173968]">{selectedProductIntent.product.title}</p>
+                  </div>
+                  <p className="shrink-0 text-[22px] font-extrabold leading-none text-[#173968]">{formatApplicationKrw(selectedProductIntent.product.price)}</p>
+                </div>
+                <p className="mt-3 break-keep text-[13px] leading-5 text-slate-600">{getSelectedProductSummary(selectedProductIntent.product)}</p>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE5EF] pt-3 text-xs">
+                  <p className="font-semibold text-slate-600">{mode === "signup" ? "가입" : "로그인"} 후 선택한 과정의 결제 단계로 이동합니다.</p>
+                  <Link href="/courses" className="font-semibold text-[#173968] underline underline-offset-4">다른 교육과정 선택하기</Link>
+                </div>
+              </aside>
             ) : null}
 
 
@@ -890,24 +954,77 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                 ) : null}
 
                 {mode === "login" ? (
-                  <div className="flex flex-col items-start justify-between gap-3 text-sm sm:flex-row sm:items-center">
-                    <label className="flex items-center gap-2 text-slate-600">
-                      <input
-                        type="checkbox"
-                        checked={rememberMe}
-                        onChange={(event) => setRememberMe(event.target.checked)}
-                        className="h-4 w-4 rounded border-slate-300 accent-[#1f4b8f]"
-                      />
-                      <span>자동 로그인</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={handlePasswordReset}
-                      disabled={isResettingPassword}
-                      className="font-semibold text-indigo-700 transition hover:text-slate-950 disabled:cursor-not-allowed disabled:text-gray-800 disabled:opacity-100"
-                    >
-                      {isResettingPassword ? "발송 중..." : "비밀번호 찾기"}
-                    </button>
+                  <div className="space-y-4">
+                    <div className="flex flex-col items-start justify-between gap-3 text-sm sm:flex-row sm:items-center">
+                      <label className="flex items-center gap-2 text-slate-600">
+                        <input
+                          type="checkbox"
+                          checked={rememberMe}
+                          onChange={(event) => setRememberMe(event.target.checked)}
+                          className="h-4 w-4 rounded border-slate-300 accent-[#1f4b8f]"
+                        />
+                        <span>자동 로그인</span>
+                      </label>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsFindAccountOpen((value) => !value);
+                            setError("");
+                          }}
+                          className="font-semibold text-indigo-700 transition hover:text-slate-950"
+                        >
+                          아이디 찾기
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handlePasswordReset}
+                          disabled={isResettingPassword}
+                          className="font-semibold text-indigo-700 transition hover:text-slate-950 disabled:cursor-not-allowed disabled:text-gray-800 disabled:opacity-100"
+                        >
+                          {isResettingPassword ? "발송 중..." : "비밀번호 찾기"}
+                        </button>
+                      </div>
+                    </div>
+
+                    {isFindAccountOpen ? (
+                      <div className="rounded-[1.5rem] border border-slate-200 bg-[#f8fafc] p-5">
+                        <p className="text-sm font-semibold text-slate-900">아이디 찾기</p>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                          <input
+                            value={findAccountName}
+                            onChange={(event) => setFindAccountName(event.target.value)}
+                            placeholder="가입 시 입력한 실명"
+                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                          />
+                          <input
+                            type="tel"
+                            value={findAccountPhone}
+                            onChange={(event) => setFindAccountPhone(event.target.value)}
+                            placeholder="가입 시 입력한 연락처"
+                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleAccountFind}
+                          disabled={isFindingAccount}
+                          className={buttonClass("secondary", "sm", "mt-3 w-full rounded-2xl px-4 disabled:opacity-100")}
+                        >
+                          {isFindingAccount ? "확인 중..." : "아이디 확인"}
+                        </button>
+                        {findAccountMaskedEmails.length > 0 ? (
+                          <div className="mt-4 rounded-2xl border border-indigo-100 bg-white px-4 py-3 text-sm text-slate-700">
+                            <p className="font-semibold text-slate-900">가입된 아이디</p>
+                            <ul className="mt-2 space-y-1">
+                              {findAccountMaskedEmails.map((maskedEmail) => (
+                                <li key={maskedEmail}>{maskedEmail}</li>
+                              ))}
+                            </ul>
+                          </div>
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
 
@@ -964,7 +1081,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                 {certificateIdentity.isLocked ? (
                   <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5 text-sm text-slate-600">
                     <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8b6a33]">수료증 기준 정보 잠금</p>
-                    <p className="mt-3 leading-7">결제 이후에는 아래 정보가 수료증 발급 기준으로 고정됩니다.</p>
+                    <p className="mt-3 leading-7">아래 정보가 저장되어 있어도 생년월일과 연락처를 수정 저장하면 발급 문서에는 최신 회원정보가 우선 적용됩니다.</p>
                     <div className="mt-4 grid gap-3 sm:grid-cols-2">
                       <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3">발급 기준 실명: {certificateIdentity.realName}</div>
                       <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3">발급 기준 생년월일: {certificateIdentity.dateOfBirth}</div>
@@ -1089,6 +1206,9 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
             )}
 
             {error ? <div className="keep-korean mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-7 text-red-800 sm:text-[15px]">{error}</div> : null}
+          </div>
+          <div className="mt-7 w-full max-w-[680px] lg:hidden">
+            <AuthPromotionDetails documentHref="/#mobile-documents" />
           </div>
         </section>
       </div>

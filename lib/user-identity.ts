@@ -57,10 +57,10 @@ function getCustomDataBirthDate(user?: UserIdentityLike | null): string {
 
 export function getUserBirthDate(user?: UserIdentityLike | null): string {
   const value = firstNonEmptyIdentityText(
-    user?.certificateIdentity?.dateOfBirth,
-    user?.certificateIdentity?.birthDate,
     user?.dateOfBirth,
     user?.birthDate,
+    user?.certificateIdentity?.dateOfBirth,
+    user?.certificateIdentity?.birthDate,
     user?.birthday,
     user?.birth,
     user?.buyerBirthDate,

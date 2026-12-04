@@ -38,7 +38,31 @@ function bytesToBase64(bytes: Uint8Array) {
   return btoa(binary);
 }
 
-function buildPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight: number) {
+type PdfPageOptions = { footerLeft?: string; pageNumbers?: boolean };
+
+function createPdfFooterImage(left: string, right: string) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 1200;
+  canvas.height = 72;
+  const context = canvas.getContext("2d");
+  if (!context) return "";
+  context.strokeStyle = "#d9e1e8";
+  context.lineWidth = 2;
+  context.beginPath();
+  context.moveTo(0, 2);
+  context.lineTo(canvas.width, 2);
+  context.stroke();
+  context.fillStyle = "#666666";
+  context.font = '32px "Noto Sans KR", Pretendard, "Malgun Gothic", sans-serif';
+  context.textBaseline = "bottom";
+  context.textAlign = "left";
+  context.fillText(left, 0, 68);
+  context.textAlign = "right";
+  context.fillText(right, canvas.width, 68);
+  return canvas.toDataURL("image/png");
+}
+
+function buildPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight: number, options: PdfPageOptions = {}) {
   if (!isJpegBytes(jpegBytes)) {
     throw new Error("PDF로 변환할 이미지가 JPEG 형식이 아닙니다. 다시 시도해 주세요.");
   }
@@ -56,13 +80,19 @@ function buildPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight
   const drawHeight = pageWidth / imageRatio;
   if (drawHeight <= pageHeight) {
     pdf.addImage(imageData, "JPEG", 0, (pageHeight - drawHeight) / 2, drawWidth, drawHeight, undefined, "FAST");
-    return pdf;
+  } else {
+    const pageCount = Math.ceil(drawHeight / pageHeight);
+    for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
+      if (pageIndex > 0) pdf.addPage("a4", "portrait");
+      pdf.addImage(imageData, "JPEG", 0, -pageIndex * pageHeight, drawWidth, drawHeight, undefined, "FAST");
+    }
   }
-
-  const pageCount = Math.ceil(drawHeight / pageHeight);
-  for (let pageIndex = 0; pageIndex < pageCount; pageIndex += 1) {
-    if (pageIndex > 0) pdf.addPage("a4", "portrait");
-    pdf.addImage(imageData, "JPEG", 0, -pageIndex * pageHeight, drawWidth, drawHeight, undefined, "FAST");
+  if (options.footerLeft || options.pageNumbers) {
+    for (let pageIndex = 0; pageIndex < pdf.getNumberOfPages(); pageIndex += 1) {
+      pdf.setPage(pageIndex + 1);
+      const footerImage = createPdfFooterImage(options.footerLeft || "", options.pageNumbers ? `${pageIndex + 1} / ${pdf.getNumberOfPages()}` : "");
+      if (footerImage) pdf.addImage(footerImage, "PNG", 20, 282.5, 170, 8, undefined, "FAST");
+    }
   }
   return pdf;
 }
@@ -72,14 +102,36 @@ export function createPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, ima
   return new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
 }
 
-export async function downloadPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight: number, filename: string) {
-  const pdf = buildPdfFromJpeg(jpegBytes, imageWidth, imageHeight);
+export async function downloadPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight: number, filename: string, options: PdfPageOptions = {}) {
+  const pdf = buildPdfFromJpeg(jpegBytes, imageWidth, imageHeight, options);
   const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
   if (isMobileBrowser()) {
     await downloadBlob(blob, filename);
     return;
   }
   pdf.save(filename);
+}
+
+export async function downloadPdfFromJpegPages(
+  pages: { bytes: Uint8Array; width: number; height: number }[],
+  filename: string,
+) {
+  const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
+  for (const [index, page] of pages.entries()) {
+    if (index > 0) pdf.addPage("a4", "portrait");
+    const image = `data:image/jpeg;base64,${bytesToBase64(page.bytes)}`;
+    const height = Math.min(297, 210 * page.height / page.width);
+    pdf.addImage(image, "JPEG", 0, (297 - height) / 2, 210, height, undefined, "FAST");
+  }
+  const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
 async function blobToDataUrl(blob: Blob) {

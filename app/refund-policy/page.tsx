@@ -1,98 +1,25 @@
 import type { Metadata } from "next";
+import { LegalDocument, LegalSection } from "../components/legal-document";
 
 export const metadata: Metadata = {
   title: "환불규정 | 리셋 재범방지교육센터",
-  description: "음주운전 재범방지교육 환불규정 안내",
+  description: "리셋 재범방지교육센터 결제 및 환불규정 안내",
   alternates: { canonical: "/refund-policy/" },
 };
 
-const refundTable = [
-  ["수강 전", "0강 수강 / 3강 미수강", "결제금액의 3/3"],
-  ["1강 수강 후", "2강 미수강", "결제금액의 2/3"],
-  ["2강 수강 후", "1강 미수강", "결제금액의 1/3"],
-  ["3강 수강 즉시", "미수강 강의 없음", "환불 불가"],
-  ["수료증 등 서류 발급·출력 후", "교육 이수 관련 서류 발급 또는 출력", "환불 불가"],
-];
-
 export default function RefundPolicyPage() {
-  return (
-    <main className="min-h-screen bg-[#f4f7fb] px-4 py-10 text-[#0f172a] sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <section className="rounded-[2rem] border border-[#d7dee8] bg-white p-8 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <p className="text-xs font-semibold uppercase tracking-[0.26em] text-[#9c7b3b]">Payment & Refund Policy</p>
-          <h1 className="mt-4 text-3xl font-bold tracking-[-0.03em]">환불규정</h1>
-          <p className="mt-5 text-base leading-8 text-slate-700">
-            본 교육과정의 수강료 반환은 결제일, 수강 여부, 수강기간, 수료 여부 및 수료증 등 서류 출력 여부를 기준으로 아래와 같이 적용합니다.
-          </p>
-        </section>
-
-        <section className="rounded-[2rem] border border-[#d7dee8] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <h2 className="text-xl font-bold text-slate-950">1. 수강 시작 전</h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-700">
-            <li>결제 후 강의를 수강하지 않은 경우: 이미 납부한 수강료 전액 환불</li>
-          </ul>
-        </section>
-
-        <section className="rounded-[2rem] border border-[#d7dee8] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <h2 className="text-xl font-bold text-slate-950">2. 수강 시작 후</h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-700">
-            <li>일부 강의를 수강한 경우: 미수강 강의 수에 해당하는 금액 환불</li>
-            <li>환불금액 산정 기준: 실제 결제금액 × 미수강 강의 수 / 전체 강의 수</li>
-          </ul>
-        </section>
-
-        <section className="rounded-[2rem] border border-[#d7dee8] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <h2 className="text-xl font-bold text-slate-950">3. 수강 즉시 서류 출력</h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-700">
-            <li>총 3강을 모두 수강 완료한 경우: 환불 불가</li>
-            <li>수료증이 발급 또는 출력된 경우: 환불 불가</li>
-            <li>수료확인서, 이수확인서 등 교육 이수 관련 서류가 발급 또는 출력된 경우: 환불 불가</li>
-          </ul>
-        </section>
-
-        <section className="rounded-[2rem] border border-[#d7dee8] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <h2 className="text-xl font-bold text-slate-950">4. 수강기간 경과 후</h2>
-          <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-7 text-slate-700">
-            <li>본 교육과정의 수강기간은 결제일로부터 90일입니다.</li>
-            <li>수강기간이 경과한 경우: 환불 불가</li>
-          </ul>
-        </section>
-
-        <section className="overflow-hidden rounded-[2rem] border border-[#d7dee8] bg-white shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <div className="border-b border-[#e5ebf3] bg-[#fff7e5] px-6 py-5">
-            <h2 className="text-xl font-bold text-[#15120b]">5. 환불 산정표</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-[#f8fafc] text-xs uppercase tracking-[0.14em] text-slate-500">
-                <tr>
-                  <th className="px-5 py-3">구분</th>
-                  <th className="px-5 py-3">환불 기준</th>
-                  <th className="px-5 py-3 text-right">환불금액</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#e5ebf3]">
-                {refundTable.map(([type, basis, amount]) => (
-                  <tr key={type}>
-                    <td className="px-5 py-4 font-semibold text-slate-950">{type}</td>
-                    <td className="px-5 py-4 text-slate-700">{basis}</td>
-                    <td className="px-5 py-4 text-right font-bold text-slate-950">{amount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section className="rounded-[2rem] border border-[#d7dee8] bg-white p-6 shadow-[0_18px_50px_rgba(15,23,42,0.08)]">
-          <div className="space-y-2 text-sm leading-7 text-slate-700">
-            <p>※ 음주운전 재범방지교육 기본 수료과정은 총 3강으로 구성되어 있으며, 상품별 실제 결제금액을 기준으로 환불금액을 산정합니다.</p>
-            <p>※ 강의별 고정 금액이 아니라, 실제 결제금액에서 미수강 강의 수가 전체 강의 수에서 차지하는 비율을 기준으로 계산합니다.</p>
-            <p>※ 수료증, 수료확인서, 이수확인서 등 교육 이수 관련 서류가 발급 또는 출력된 이후에는 환불이 불가합니다.</p>
-            <p>※ 환불은 결제수단 및 결제대행사 처리 기준에 따라 영업일 기준 일정 기간이 소요될 수 있습니다.</p>
-          </div>
-        </section>
-      </div>
-    </main>
-  );
+  return <LegalDocument eyebrow="Payment & Refund Policy" title="결제 및 환불규정">
+    <LegalSection title="1. 기본원칙"><p>리셋 재범방지교육센터의 청약철회 및 환불은 「전자상거래 등에서의 소비자보호에 관한 법률」 등 관계 법령과 본 규정에 따라 처리합니다.</p><p>본 규정이 관계 법령에 따른 소비자의 권리보다 불리하게 규정된 경우에는 관계 법령이 우선하여 적용됩니다.</p></LegalSection>
+    <LegalSection title="2. 수강 시작 전"><p>결제 후 온라인 강의, 상담, 맞춤형 자료 제작 등 유료서비스의 제공이 개시되지 않은 경우 관계 법령에 따른 청약철회 기간 내에 전액 환불을 요청할 수 있습니다.</p></LegalSection>
+    <LegalSection title="3. 일부 강의 수강"><p>일부 강의를 수강한 경우에는 이미 수강하여 제공된 강의에 해당하는 금액을 공제하고 미수강 부분을 기준으로 환불합니다.</p><p>교육과정별 실제 강의 수와 제공자료는 각 상품페이지에 표시된 구성을 기준으로 합니다.</p></LegalSection>
+    <LegalSection title="4. 수강 개시 후 환불 및 환불금액 산정"><p>온라인 교육과정의 수강을 시작한 이후 환불을 요청하는 경우, 환불 신청 시점까지 실제 제공된 교육서비스에 해당하는 금액을 공제한 후 미제공 부분에 대하여 환불합니다.</p><p>환불금액은 원칙적으로 다음과 같이 산정합니다.</p><p className="rounded-xl bg-slate-50 p-4 font-black text-slate-950">환불금액 = 실제 결제금액 - 이미 제공된 교육서비스에 해당하는 금액</p><p>이미 제공된 교육서비스에 해당하는 금액은 원칙적으로 전체 교육과정 중 이용자가 수강 완료한 강의의 비율을 기준으로 산정합니다. 예를 들어 총 8강 중 2강을 완료한 경우 특별한 사정이 없는 한 전체 교육서비스의 2/8에 해당하는 부분이 제공된 것으로 반영합니다.</p><p>다만 상담, 맞춤형 자료 작성 등 별도의 서비스가 결합된 상품의 경우에는 각 서비스의 실제 제공 여부를 함께 반영하여 환불금액을 산정합니다.</p><p>관계 법령에서 별도의 기준을 정하고 있는 경우에는 해당 법령이 우선하여 적용됩니다.</p></LegalSection>
+    <LegalSection title="5. 교육 및 발급자료 이용 후 환불"><p>즉시 제공되는 수료증·이수증 또는 해당 교육과정에 포함된 발급자료를 발급·다운로드·출력한 경우에는 해당 자료가 제공된 것으로 봅니다.</p><p>이 경우 이미 제공이 완료된 교육서비스 부분에 대해서는 환불하지 않는 것을 원칙으로 합니다.</p><p>발급자료에는 수료증, 이수증, 교육이수 상세내역서, 재발방지계획서, 실천계획서, 서약서, 교육소감문 및 해당 교육과정에서 제공하기로 한 기타 자료가 포함될 수 있습니다.</p><p>다만 상담 또는 개별 맞춤형 서비스가 별도로 결합된 상품에서 해당 서비스 중 아직 제공되지 않은 부분이 있는 경우에는 미제공 서비스 부분의 환불 여부 및 금액을 관계 법령과 실제 서비스 제공 여부에 따라 별도로 산정합니다.</p><p>관계 법령에 따라 소비자에게 인정되는 청약철회 또는 환불권까지 본 조항만으로 일률적으로 배제하지 않습니다.</p></LegalSection>
+    <LegalSection title="6. 상담 및 맞춤형 자료가 포함된 종합과정"><p>심리상담 종합과정과 같이 온라인 교육, 심리상담 및 개별 작성자료가 함께 포함된 상품은 각 서비스의 실제 제공 여부를 기준으로 환불범위를 산정합니다.</p><p>온라인 교육을 이미 수강한 경우에는 제공된 교육서비스 부분이 반영되며, 심리상담이 실제 진행된 경우에는 해당 상담서비스가 제공된 것으로 봅니다.</p><p>상담내용을 바탕으로 상담의견서 또는 기관 탄원서의 작성이 개시되거나 작성·발급이 완료된 경우에는 해당 서비스의 진행·제공 정도를 환불범위 산정에 반영할 수 있습니다.</p><p>교육과정 전체를 수료하고 교육과정에 포함된 발급자료까지 제공받은 경우에는 해당 교육서비스 부분이 완료된 것으로 봅니다.</p><p>다만 종합과정 중 아직 제공되지 않은 서비스가 존재하는 경우에는 관계 법령 및 실제 서비스 제공 여부에 따라 해당 미제공 부분의 환불 여부를 별도로 산정합니다.</p></LegalSection>
+    <LegalSection title="7. 수용자교육 자료 미수령 및 반송"><p>수용자교육 신청 후 교재·워크북 등 교육자료를 수용기관으로 발송하였으나, 수용기관의 반입 제한·수령 거절 또는 수용자 미수령 등 센터의 귀책사유가 아닌 사유로 교육자료가 전달되지 않거나 반송된 경우에는 환불을 요청할 수 있습니다.</p><p>이 경우 실제 결제금액에서 교재비 30,000원, 결제수수료(실제 결제금액의 3%) 및 실제 발생한 등기 발송·반송 비용을 공제한 금액을 환불합니다.</p><p className="rounded-xl bg-slate-50 p-4 font-black text-slate-950">환불금액 = 실제 결제금액 - 교재비 30,000원 - 결제수수료 3% - 실제 등기 발송·반송 비용</p><p>교육자료 발송 전 환불을 요청한 경우 또는 센터의 귀책사유로 자료가 전달되지 않은 경우에는 실제 제공된 서비스와 발생 비용을 확인하여 관계 법령에 따라 환불금액을 산정합니다.</p><p>본 조항은 관계 법령에 따라 이용자에게 인정되는 청약철회 또는 환불권을 제한하지 않습니다.</p></LegalSection>
+    <LegalSection title="8. 센터의 귀책사유"><p>센터의 귀책사유로 정상적인 서비스 제공이 불가능하거나 표시·광고 또는 계약내용과 현저하게 다른 서비스가 제공된 경우 관계 법령에 따라 환불 또는 이에 상응하는 조치를 받을 수 있습니다.</p></LegalSection>
+    <LegalSection title="9. 환불 문의 및 처리"><p>사이트 내 회원용 환불 신청 또는 자동 결제취소 기능은 제공하지 않습니다. 환불 문의는 고객센터로 연락해 주세요.</p><p>센터가 본인확인, 결제내역 및 실제 서비스 제공내역을 확인한 뒤 관계 법령과 본 규정에 따라 직접 처리합니다.</p><p>고객센터: 010-7727-8619<br/>E-mail: resetedu@naver.com</p></LegalSection>
+    <LegalSection title="10. 환급"><p>청약철회 또는 환불이 확정된 경우 관계 법령에서 정한 기간 내에 환급절차를 진행합니다.</p><p>카드사 또는 결제대행사의 처리과정에 따라 실제 결제취소가 이용자의 결제수단에 반영되는 시점에는 차이가 있을 수 있습니다.</p></LegalSection>
+    <LegalSection title="11. 부정이용"><p>명의도용, 대리수강, 계정공유, 발급자료 위조·변조 등 회원의 위법 또는 부정행위가 확인되는 경우 서비스 이용이 제한될 수 있습니다.</p><p>다만 이러한 이용제한은 관계 법령상 인정되는 소비자의 환불권까지 당연히 소멸시키는 것으로 해석하지 않습니다.</p></LegalSection>
+    <LegalSection title="12. 기타"><p>본 규정에서 정하지 않은 사항은 「전자상거래 등에서의 소비자보호에 관한 법률」 등 관계 법령 및 소비자분쟁해결기준이 적용되는 범위에서 그 기준에 따릅니다.</p><p className="pt-3 font-bold text-slate-950">시행일: 2026년 11월 1일</p></LegalSection>
+  </LegalDocument>;
 }

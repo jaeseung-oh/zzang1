@@ -1,0 +1,307 @@
+const domain = "resetedu.kr";
+const accountId = "s_282e28d6411b";
+const successPath = "/payment/success/";
+const completionPaths = new Set([successPath, "/prison-education/payment/success/"]);
+const landingStorageKey = "resetedu:naver:landing";
+export const naverConsentKey = "resetedu:naver:consent:v1";
+
+function hasNaverConsent() {
+  try {
+    return localStorage.getItem(naverConsentKey) === "granted";
+  } catch {
+    return false;
+  }
+}
+
+type VerifiedPurchase = { paymentId: string; orderId: string; amount: number };
+type TrackingWindow = Window & {
+  wcs?: {
+    inflow?: (domain: string) => void;
+    trans?: (conversion: { type: "purchase"; value: string; id: string }) => boolean;
+  };
+  wcs_add?: { wa?: string };
+  wcs_do?: () => boolean;
+};
+type Page = { pathname: string; safePath: string; landingQuery: string };
+
+const publicPaths = new Set([
+  "/", "/courses/", "/courses/apply/", "/course-application/",
+  "/login/", "/signup/", "/checkout/", "/checkout/order/",
+  "/payment/", successPath,
+]);
+
+let currentPage: Page | undefined;
+let landingPage: Page | undefined;
+let lastLanding: string | undefined;
+let pageviewSent = false;
+let frame: HTMLIFrameElement | undefined;
+let sdk: TrackingWindow | undefined;
+let sdkRetryCount = 0;
+let sdkRetryTimer: number | undefined;
+const pendingPurchases = new Map<string, VerifiedPurchase>();
+const sentPurchases = new Set<string>();
+const sendingPurchases = new Set<string>();
+
+function getPage(url: URL): Page | undefined {
+  if (url.hostname !== domain && url.hostname !== `www.${domain}`) return;
+
+  const pathname = url.pathname.replace(/\/?$/, "/");
+  // Even public course slugs can reveal the nature of a visitor's interest.
+  const napm = url.searchParams.get("NaPm");
+  // Preserve the original encoded value for the SDK, after checking its format.
+  const landingQuery = napm && /^(?=.{1,512}$)(?:(?:ct|ci|tr|hk|trx|et|ba|aa)=[a-zA-Z0-9_.-]+\|)*(?:ct|ci|tr|hk|trx|et|ba|aa)=[a-zA-Z0-9_.-]+$/.test(napm)
+    && /(?:^|\|)tr=(?:sa|sa2)(?:\||$)/.test(napm)
+    && /(?:^|\|)ci=[a-zA-Z0-9_-]+(?:\||$)/.test(napm)
+    ? url.search.match(/(?:^\?|&)NaPm=([a-zA-Z0-9_%=|.-]+)(?=&|$)/)?.[1] ?? ""
+    : "";
+  const safePath = completionPaths.has(pathname) ? successPath
+    : publicPaths.has(pathname) ? pathname
+    : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) ? "/courses/detail/"
+    : landingQuery ? "/" : "";
+  return safePath ? { pathname, safePath, landingQuery } : undefined;
+}
+
+function setFramePage(target: TrackingWindow, page: Page) {
+  const query = page.landingQuery ? `?NaPm=${page.landingQuery}` : "";
+  target.history.replaceState(null, "", page.safePath + query);
+}
+
+function initializeNaverTracking(target: TrackingWindow, page: Page) {
+  if (typeof target.wcs?.inflow !== "function" || typeof target.wcs_do !== "function") return false;
+  setFramePage(target, page);
+  target.wcs_add ||= {};
+  target.wcs_add.wa = accountId;
+  target.wcs.inflow(domain);
+  return true;
+}
+
+function flushNaverTracking() {
+  const target = sdk;
+  const page = currentPage;
+  if (!target || !page) return;
+
+  try {
+    if (landingPage && landingPage !== page) {
+      if (!initializeNaverTracking(target, landingPage)) return;
+      if (hasSafeAttributionCookies(target) && target.wcs_do?.() === true) clearLanding();
+      landingPage = undefined;
+    }
+    if (!pageviewSent) {
+      if (!initializeNaverTracking(target, page)) return;
+      if (hasSafeAttributionCookies(target)) pageviewSent = target.wcs_do?.() === true;
+      if (landingPage === page && pageviewSent) {
+        landingPage = undefined;
+        clearLanding();
+      }
+    }
+    if (completionPaths.has(page.pathname)) {
+      for (const purchase of pendingPurchases.values()) {
+        void sendNaverPurchase(target, page, purchase);
+      }
+    }
+  } catch {
+    // Analytics failures must never interrupt navigation or payment.
+  }
+}
+
+function loadNaverSdk() {
+  if (frame || sdkRetryTimer !== undefined || !currentPage) return;
+  const element = document.createElement("iframe");
+  element.hidden = true;
+  element.title = "네이버 광고 측정";
+  element.referrerPolicy = "no-referrer";
+  element.src = "/naver-tracking/";
+  frame = element;
+
+  const onFailure = () => {
+    if (frame !== element) return;
+    element.remove();
+    frame = undefined;
+    sdk = undefined;
+    if (sdkRetryCount < 3) {
+      sdkRetryCount += 1;
+      sdkRetryTimer = window.setTimeout(() => {
+        sdkRetryTimer = undefined;
+        loadNaverSdk();
+      }, 1_000 * sdkRetryCount);
+    }
+  };
+  element.addEventListener("load", () => {
+    try {
+      const target: TrackingWindow | null = element.contentWindow;
+      if (!target || target.location.pathname !== "/naver-tracking/" || target.document.referrer) {
+        onFailure();
+        return;
+      }
+      const script = target.document.createElement("script");
+      script.src = "https://wcs.naver.net/wcslog.js";
+      script.referrerPolicy = "no-referrer";
+      script.onload = () => {
+        if (frame !== element || !hasNaverConsent()) return;
+        if (typeof target.wcs?.inflow !== "function" || typeof target.wcs_do !== "function") {
+          onFailure();
+          return;
+        }
+        sdk = target;
+        sdkRetryCount = 0;
+        flushNaverTracking();
+      };
+      script.onerror = onFailure;
+      target.document.head.appendChild(script);
+    } catch {
+      onFailure();
+    }
+  }, { once: true });
+  document.body.appendChild(element);
+}
+
+export function trackNaverPage() {
+  if (!hasNaverConsent()) {
+    frame?.remove();
+    frame = undefined;
+    sdk = undefined;
+    pageviewSent = false;
+    landingPage = undefined;
+    lastLanding = undefined;
+    pendingPurchases.clear();
+    clearLanding();
+    return;
+  }
+  const url = new URL(window.location.href);
+  const next = getPage(url);
+  if (next?.landingQuery && next.landingQuery !== lastLanding) {
+    lastLanding = next.landingQuery;
+    landingPage = next;
+    pageviewSent = false;
+    try {
+      sessionStorage.setItem(landingStorageKey, `${next.safePath}?NaPm=${next.landingQuery}`);
+    } catch {
+      // The in-memory landing remains available during client-side navigation.
+    }
+  } else if (next && !lastLanding) {
+    try {
+      const stored = sessionStorage.getItem(landingStorageKey);
+      const landing = stored && getPage(new URL(stored, window.location.origin));
+      if (landing && landing.landingQuery) {
+        landingPage = landing;
+        lastLanding = landing.landingQuery;
+      }
+    } catch {
+      // Ignore unavailable storage or a malformed entry.
+    }
+  }
+  if (next?.pathname !== currentPage?.pathname) pageviewSent = false;
+  const activePaymentId = next && completionPaths.has(next.pathname)
+    ? url.searchParams.get("paymentId")
+    : null;
+  for (const paymentId of pendingPurchases.keys()) {
+    if (paymentId !== activePaymentId) pendingPurchases.delete(paymentId);
+  }
+  if (!next || next.pathname !== currentPage?.pathname || next.landingQuery !== currentPage.landingQuery) currentPage = next;
+  if (landingPage && currentPage && landingPage.pathname === currentPage.pathname
+    && landingPage.landingQuery === currentPage.landingQuery) landingPage = currentPage;
+  loadNaverSdk();
+  flushNaverTracking();
+}
+
+function clearLanding() {
+  try {
+    sessionStorage.removeItem(landingStorageKey);
+  } catch {
+    // Session storage is optional for attribution.
+  }
+}
+
+export function queueNaverPurchase(purchase: VerifiedPurchase) {
+  if (!hasNaverConsent()) return;
+  const { paymentId, orderId, amount } = purchase;
+  const url = new URL(window.location.href);
+  const page = getPage(url);
+  if (!page || !completionPaths.has(page.pathname) || url.searchParams.get("paymentId") !== paymentId
+    || !/^[a-f0-9]{64}$/.test(orderId) || !Number.isSafeInteger(amount) || amount <= 0) return;
+  try {
+    const expiresAt = Number(localStorage.getItem(`resetedu:naver:checkout:${paymentId}`));
+    if (!Number.isFinite(expiresAt) || expiresAt <= Date.now()) return;
+  } catch {
+    return;
+  }
+  pendingPurchases.set(paymentId, purchase);
+  trackNaverPage();
+}
+
+export function rememberNaverCheckout(paymentId: string) {
+  if (!hasNaverConsent()) return;
+  try {
+    // Bound retries to a checkout observed by this browser, including delayed deposits.
+    localStorage.setItem(`resetedu:naver:checkout:${paymentId}`, String(Date.now() + 20 * 86_400_000));
+  } catch {
+    // Without persistent storage, skip tracking to avoid duplicates on reload.
+  }
+}
+
+function hasSafeAttributionCookies(target: TrackingWindow) {
+  // The SDK can embed landing URLs and referrers from cookies written by older installations.
+  // Read only. A fresh qualifying ad click can populate safe attribution via inflow().
+  return target.document.cookie.split(/;\s*/).every((cookie) => {
+    const match = /^(?:NA_SA|NA_DA)=(.*)$/.exec(cookie);
+    if (!match) return true;
+
+    try {
+      return target.atob(match[1]).split("|").every((field) => {
+        if (field.startsWith("r=")) return field === "r=";
+        if (!field.startsWith("u=")) return true;
+        const url = new URL(decodeURIComponent(field.slice(2)));
+        const page = getPage(url);
+        return Boolean(page && url.protocol === "https:" && !url.username && !url.password
+          && url.pathname === page.safePath && !url.hash
+          && (!url.search || url.search === `?NaPm=${page.landingQuery}`));
+      });
+    } catch {
+      return false;
+    }
+  });
+}
+
+async function sendNaverPurchase(target: TrackingWindow, page: Page, { paymentId, orderId, amount }: VerifiedPurchase) {
+  if (!navigator.onLine || sendingPurchases.has(paymentId)) return;
+
+  const key = `resetedu:naver:purchase:${paymentId}`;
+  const send = () => {
+    if (!hasNaverConsent()) return;
+    const url = new URL(window.location.href);
+    if (currentPage !== page || target !== sdk
+      || getPage(url)?.pathname !== page.pathname || url.searchParams.get("paymentId") !== paymentId
+      || target.wcs_add?.wa !== accountId
+      || typeof target.wcs?.trans !== "function") return;
+
+    const sent = sentPurchases.has(key) || localStorage.getItem(key) === "1"
+      || localStorage.getItem(`resetedu:ga:naver_purchase_conversion:${paymentId}`) === "1";
+    // The SDK returns whether transport accepted the request for dispatch.
+    // This is not a receipt or a reporting/attribution acknowledgment.
+    if (!sent) {
+      if (!hasSafeAttributionCookies(target)) return;
+      if (target.wcs.trans({ type: "purchase", value: String(amount), id: orderId }) !== true) {
+        // The SDK writes its duplicate marker before attempting transport.
+        const marker = target.btoa(`purchase|${orderId}`);
+        if (target.document.cookie.split(/;\s*/).includes(`NA_TRIDTP=${marker}`)) {
+          target.document.cookie = `NA_TRIDTP=; Max-Age=0; Path=/payment; Domain=${domain}`;
+        }
+        return;
+      }
+    }
+    pendingPurchases.delete(paymentId);
+    sentPurchases.add(key);
+    if (!sent) localStorage.setItem(key, "1");
+    localStorage.removeItem(`resetedu:naver:checkout:${paymentId}`);
+  };
+
+  sendingPurchases.add(paymentId);
+  try {
+    if (navigator.locks) await navigator.locks.request(key, send);
+    else send();
+  } catch {
+    // Leave unsent events eligible for the next attempt.
+  } finally {
+    sendingPurchases.delete(paymentId);
+  }
+}

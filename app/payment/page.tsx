@@ -7,5 +7,5 @@ export const metadata: Metadata = {
 };
 
 export default function Page() {
-  redirect("/courses/apply/?category=dui");
+  redirect("/courses/apply/");
 }

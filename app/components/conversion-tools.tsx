@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import { applicationCourseCategories } from "@/lib/course/application-products";
 import { captureCurrentAttribution, getStoredAttributionParams } from "@/lib/marketing/attribution";
 import { trackEvent } from "@/lib/analytics/ga";
@@ -122,13 +123,31 @@ function MultiChoiceButton({ selected, title, onClick }: { selected: boolean; ti
   );
 }
 
-export function CourseRecommendation({ triggerLabel = "나에게 맞는 강의 찾기", compact = false }: { triggerLabel?: string; compact?: boolean }) {
+export function CourseRecommendation({ triggerLabel = "나에게 맞는 강의 찾기", compact = false, className }: { triggerLabel?: string; compact?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<AssessmentStep>(0);
   const [answers, setAnswers] = useState<AssessmentInput>(defaultAssessment);
   const categoryRiskConfig = useMemo(() => getAssessmentCategoryRiskConfig(answers.categoryId), [answers.categoryId]);
+  const isPrisonEducation = answers.categoryId === "prison-education";
   const result = useMemo(() => calculateAssessment(answers), [answers]);
-  const canContinueRisks = answers.commonRiskIds.length > 0 && (categoryRiskConfig.options.length === 0 || answers.categoryRiskIds.length > 0);
+  const canContinueRisks = isPrisonEducation
+    ? answers.categoryRiskIds.length > 0
+    : answers.commonRiskIds.length > 0 && (categoryRiskConfig.options.length === 0 || answers.categoryRiskIds.length > 0);
+
+  const prisonProcedureOptions = procedureStageOptions.filter((item) => ["trial_in_progress", "before_sentencing", "after_judgment", "unknown"].includes(item.id)).map((item) => {
+    if (item.id === "trial_in_progress") return { ...item, label: "구치소 수용 중이며 재판 진행 중", description: "구속 상태에서 공판이 진행되고 있는 경우" };
+    if (item.id === "before_sentencing") return { ...item, label: "구치소 수용 중이며 선고를 앞두고 있음", description: "재판이 상당 부분 진행되어 선고 전 교육자료를 준비하는 경우" };
+    if (item.id === "after_judgment") return { ...item, label: "형 확정 후 교도소 등에서 수용 중", description: "형 확정 이후 재범예방과 교육 이수를 목적으로 하는 경우" };
+    return { ...item, label: "정확한 수용·재판 단계를 잘 모르겠음", description: "가족·보호자가 현재 단계를 정확히 확인하기 어려운 경우" };
+  });
+
+  const prisonEffortOptions = effortOptions.filter((item) => ["education_started", "reflection_written", "prevention_plan", "support_requested", "not_started"].includes(item.id)).map((item) => {
+    if (item.id === "education_started") return { ...item, label: "수용자가 재범방지교육 또는 관련 학습을 이미 시작함" };
+    if (item.id === "reflection_written") return { ...item, label: "수용자가 반성문이나 자기점검 자료를 직접 작성함" };
+    if (item.id === "prevention_plan") return { ...item, label: "출소 후 생활·재발방지 계획을 작성하거나 준비함" };
+    if (item.id === "support_requested") return { ...item, label: "가족·보호자가 교육자료 전달과 준비를 돕고 있음" };
+    return { ...item, label: "아직 교육이나 관련 자료 준비를 시작하지 않음" };
+  });
 
   const openModal = () => {
     setAnswers(defaultAssessment);
@@ -162,23 +181,22 @@ export function CourseRecommendation({ triggerLabel = "나에게 맞는 강의 �
 
   return (
     <>
-      <button type="button" onClick={openModal} className={buttonClass("primary", compact ? "md" : "lg", compact ? "w-full rounded-lg px-4 font-black sm:w-auto" : "w-full rounded-lg px-7 font-black sm:w-auto")}>{triggerLabel}</button>
-      {open ? (
-        <div className="fixed inset-0 z-50 bg-slate-950/55 px-3 py-4 backdrop-blur-sm sm:px-4 sm:py-5" role="dialog" aria-modal="true" aria-label={modalTitle}>
-          <div className="mx-auto flex max-h-[calc(100vh-2rem)] max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-[0_26px_70px_rgba(15,23,42,0.28)]">
-            <div className="flex items-start justify-between gap-4 border-b border-slate-200 p-5">
+      <button type="button" onClick={openModal} className={className || buttonClass("primary", compact ? "md" : "lg", compact ? "w-full rounded-lg px-4 font-black sm:w-auto" : "w-full rounded-lg px-7 font-black sm:w-auto")}>{triggerLabel}</button>
+      {open && typeof document !== "undefined" ? createPortal((
+        <div className="recommendation-modal-overlay fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/55 p-0 backdrop-blur-sm sm:px-4 sm:py-5" role="dialog" aria-modal="true" aria-label={modalTitle}>
+          <div className="recommendation-modal-panel mx-auto flex h-[100dvh] max-h-[100dvh] w-full max-w-3xl flex-col overflow-hidden bg-white shadow-[0_26px_70px_rgba(15,23,42,0.28)] sm:h-auto sm:max-h-[calc(100dvh-2.5rem)] sm:rounded-2xl">
+            <div className="recommendation-modal-header flex items-start justify-between gap-3 border-b border-slate-200 p-4 sm:gap-4 sm:p-5">
               <div>
                 <p className="text-xs font-black uppercase tracking-[0.16em] text-[#176b68]">Structured Assessment</p>
-                <h2 className="mt-1 break-keep text-2xl font-black text-slate-950">{modalTitle}</h2>
+                <h2 className="mt-1 break-keep text-xl font-black text-slate-950 sm:text-2xl">{modalTitle}</h2>
                 {step > 0 && step < 6 ? <p className="mt-1 text-sm font-bold text-slate-500">교육과정 선택을 위한 참고용 진단입니다.</p> : null}
               </div>
               <button type="button" onClick={() => setOpen(false)} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xl font-black text-slate-700" aria-label="닫기">×</button>
             </div>
             {step > 0 ? <ProgressIndicator step={step} /> : null}
-            <div className="overflow-y-auto p-5 sm:p-6">
+            <div className="recommendation-modal-content min-h-0 flex-1 overflow-y-auto p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6">
               {step === 0 ? <div>
-                <h3 className="break-keep text-2xl font-black leading-tight text-slate-950">나에게 맞는 강의 찾기</h3>
-                <p className="mt-4 break-keep text-base font-semibold leading-7 text-slate-700">사건 진행단계, 과거 동종·유사 전력, 사건의 위험요인 및 현재까지의 재범방지 노력을 종합하여 적합한 교육과정을 안내합니다.</p>
+                <p className="break-keep text-base font-semibold leading-7 text-slate-700">사건 진행단계, 과거 동종·유사 전력, 사건의 위험요인 및 현재까지의 재범방지 노력을 종합하여 적합한 교육과정을 안내합니다.</p>
                 <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 break-keep text-xs font-semibold leading-5 text-slate-600">본 진단은 교육과정 선택을 위한 참고자료이며, 형사사건의 결과나 형량을 예측하는 법률상담이 아닙니다.</p>
                 <button type="button" onClick={() => setStep(1)} className={buttonClass("primary", "lg", "mt-6 w-full rounded-xl font-black sm:w-auto")}>진단 시작하기</button>
               </div> : null}
@@ -189,27 +207,27 @@ export function CourseRecommendation({ triggerLabel = "나에게 맞는 강의 �
               </div> : null}
 
               {step === 2 ? <div>
-                <h3 className="break-keep text-xl font-black text-slate-950">현재 사건은 어느 단계에 있나요?</h3>
-                <div className="mt-4 grid gap-2">{procedureStageOptions.map((item) => <ChoiceButton key={item.id} selected={answers.procedureStageId === item.id} title={item.label} description={item.description} onClick={() => updateProcedure(item.id as ProcedureStageId)} />)}</div>
+                <h3 className="break-keep text-xl font-black text-slate-950">{isPrisonEducation ? "현재 수용자는 어떤 단계에 있나요?" : "현재 사건은 어느 단계에 있나요?"}</h3>
+                <div className="mt-4 grid gap-2">{(isPrisonEducation ? prisonProcedureOptions : procedureStageOptions).map((item) => <ChoiceButton key={item.id} selected={answers.procedureStageId === item.id} title={item.label} description={item.description} onClick={() => updateProcedure(item.id as ProcedureStageId)} />)}</div>
               </div> : null}
 
               {step === 3 ? <div>
-                <h3 className="break-keep text-xl font-black text-slate-950">과거 동종 또는 유사한 사건으로 처분·처벌받은 경험이 있나요?</h3>
+                <h3 className="break-keep text-xl font-black text-slate-950">{isPrisonEducation ? "수용자에게 과거 동종·유사 사건 전력이 있나요?" : "과거 동종 또는 유사한 사건으로 처분·처벌받은 경험이 있나요?"}</h3>
                 <div className="mt-4 grid gap-2">{priorHistoryOptions.map((item) => <ChoiceButton key={item.id} selected={answers.priorHistoryId === item.id} title={item.label} description={item.description} onClick={() => updateHistory(item.id as PriorHistoryId)} />)}</div>
               </div> : null}
 
               {step === 4 ? <div>
-                <h3 className="break-keep text-xl font-black text-slate-950">이번 사건에서 다음에 해당하는 사항이 있나요?</h3>
+                <h3 className="break-keep text-xl font-black text-slate-950">{isPrisonEducation ? "수용자교육 진행을 위해 확인된 사항이 있나요?" : "이번 사건에서 다음에 해당하는 사항이 있나요?"}</h3>
                 <p className="mt-2 text-sm font-semibold text-slate-600">복수 선택이 가능합니다.</p>
-                <div className="mt-4 grid gap-2">{commonRiskOptions.map((item) => <MultiChoiceButton key={item.id} selected={answers.commonRiskIds.includes(item.id)} title={item.label} onClick={() => setAnswers((current) => ({ ...current, commonRiskIds: toggleExclusiveSelection(current.commonRiskIds, item) }))} />)}</div>
-                {categoryRiskConfig.options.length ? <div className="mt-6 border-t border-slate-200 pt-5"><h4 className="break-keep text-lg font-black text-slate-950">{categoryRiskConfig.question}</h4><div className="mt-3 grid gap-2">{categoryRiskConfig.options.map((item) => <MultiChoiceButton key={item.id} selected={answers.categoryRiskIds.includes(item.id)} title={item.label} onClick={() => setAnswers((current) => ({ ...current, categoryRiskIds: toggleExclusiveSelection(current.categoryRiskIds, item) }))} />)}</div></div> : null}
+                {!isPrisonEducation ? <div className="mt-4 grid gap-2">{commonRiskOptions.map((item) => <MultiChoiceButton key={item.id} selected={answers.commonRiskIds.includes(item.id)} title={item.label} onClick={() => setAnswers((current) => ({ ...current, commonRiskIds: toggleExclusiveSelection(current.commonRiskIds, item) }))} />)}</div> : null}
+                {categoryRiskConfig.options.length ? <div className={isPrisonEducation ? "mt-4" : "mt-6 border-t border-slate-200 pt-5"}><h4 className="break-keep text-lg font-black text-slate-950">{categoryRiskConfig.question}</h4><div className="mt-3 grid gap-2">{categoryRiskConfig.options.map((item) => <MultiChoiceButton key={item.id} selected={answers.categoryRiskIds.includes(item.id)} title={item.label} onClick={() => setAnswers((current) => ({ ...current, categoryRiskIds: toggleExclusiveSelection(current.categoryRiskIds, item) }))} />)}</div></div> : null}
                 <button type="button" onClick={() => setStep(5)} disabled={!canContinueRisks} className={buttonClass("primary", "md", "mt-6 w-full rounded-xl font-black disabled:opacity-60")}>다음</button>
               </div> : null}
 
               {step === 5 ? <div>
-                <h3 className="break-keep text-xl font-black text-slate-950">사건 이후 현재까지 어떤 노력을 하고 계신가요?</h3>
+                <h3 className="break-keep text-xl font-black text-slate-950">{isPrisonEducation ? "수용자와 가족·보호자가 현재까지 어떤 준비를 했나요?" : "사건 이후 현재까지 어떤 노력을 하고 계신가요?"}</h3>
                 <p className="mt-2 text-sm font-semibold text-slate-600">복수 선택이 가능합니다. 선택한 내용은 결과 안내에만 사용됩니다.</p>
-                <div className="mt-4 grid gap-2">{effortOptions.map((item) => <MultiChoiceButton key={item.id} selected={answers.effortIds.includes(item.id)} title={item.label} onClick={() => setAnswers((current) => ({ ...current, effortIds: toggleExclusiveSelection(current.effortIds, item) }))} />)}</div>
+                <div className="mt-4 grid gap-2">{(isPrisonEducation ? prisonEffortOptions : effortOptions).map((item) => <MultiChoiceButton key={item.id} selected={answers.effortIds.includes(item.id)} title={item.label} onClick={() => setAnswers((current) => ({ ...current, effortIds: toggleExclusiveSelection(current.effortIds, item) }))} />)}</div>
                 <button type="button" onClick={completeAssessment} disabled={answers.effortIds.length === 0} className={buttonClass("primary", "md", "mt-6 w-full rounded-xl font-black disabled:opacity-60")}>결과 확인하기</button>
               </div> : null}
 
@@ -239,10 +257,10 @@ export function CourseRecommendation({ triggerLabel = "나에게 맞는 강의 �
                 <p className="mt-6 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 break-keep text-xs font-semibold leading-5 text-slate-500">본 진단 결과는 입력하신 내용을 바탕으로 적합한 교육 수준을 안내하기 위한 참고자료입니다. 구체적인 형사처분, 재판 결과 또는 양형을 예측하거나 보장하지 않으며, 사건에 대한 법률적 판단이 필요한 경우 변호사 등 법률전문가의 상담을 이용하시기 바랍니다.</p>
               </div> : null}
             </div>
-            {step > 1 && step < 6 ? <div className="flex items-center justify-between border-t border-slate-200 p-4"><button type="button" onClick={() => setStep((step - 1) as AssessmentStep)} className="text-sm font-black text-[#173968]">이전 단계</button><button type="button" onClick={() => setOpen(false)} className="text-sm font-bold text-slate-500">닫기</button></div> : null}
+            {step > 1 && step < 6 ? <div className="flex items-center justify-between border-t border-slate-200 px-4 py-3 pb-[calc(.75rem+env(safe-area-inset-bottom))] sm:p-4"><button type="button" onClick={() => setStep((step - 1) as AssessmentStep)} className="min-h-11 px-2 text-sm font-black text-[#173968]">이전 단계</button><button type="button" onClick={() => setOpen(false)} className="min-h-11 px-2 text-sm font-bold text-slate-500">닫기</button></div> : null}
           </div>
         </div>
-      ) : null}
+      ), document.body) : null}
     </>
   );
 }

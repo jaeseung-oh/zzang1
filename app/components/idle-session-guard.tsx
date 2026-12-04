@@ -146,7 +146,7 @@ export default function IdleSessionGuard() {
     }
   }, [pathname, router]);
 
-  if (!displayUser) {
+  if (!displayUser || pathname.startsWith("/print/")) {
     return null;
   }
 

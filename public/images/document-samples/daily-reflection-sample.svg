@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="794" height="1123" viewBox="0 0 794 1123">
+  <rect width="794" height="1123" fill="#fff"/>
+  <g font-family="Arial, sans-serif" fill="#172033">
+    <text x="397" y="78" text-anchor="middle" font-size="29" font-weight="700">재범방지 실천·성찰 일일기록지</text>
+    <text x="397" y="107" text-anchor="middle" font-size="13" fill="#586579">작성자 본인의 자기성찰 및 재범예방 실천 기록</text>
+    <g stroke="#344054" stroke-width="1" fill="none">
+      <rect x="56" y="168" width="682" height="79"/>
+      <path d="M56 207h682M154 168v79M397 168v79M495 168v79"/>
+    </g>
+    <g font-size="12">
+      <g fill="#edf7fc"><rect x="57" y="169" width="96" height="37"/><rect x="398" y="169" width="96" height="37"/><rect x="57" y="208" width="96" height="38"/><rect x="398" y="208" width="96" height="38"/></g>
+      <text x="70" y="192" font-weight="700">작성자 성명</text><text x="171" y="192">김리셋(1990.01.01.)</text>
+      <text x="411" y="192" font-weight="700">교육유형</text><text x="512" y="192">음주운전 재범방지교육</text>
+      <text x="70" y="231" font-weight="700">점검 대상일</text><text x="171" y="231">2026. 10. 15.</text>
+      <text x="411" y="231" font-weight="700">위험상황</text><text x="512" y="231">있음</text>
+    </g>
+    <g font-size="12">
+      <g stroke="#344054" stroke-width="1">
+        <rect x="56" y="316" width="682" height="116" fill="#fff"/><rect x="56" y="316" width="682" height="32" fill="#edf7fc"/>
+        <rect x="56" y="448" width="682" height="116" fill="#fff"/><rect x="56" y="448" width="682" height="32" fill="#edf7fc"/>
+        <rect x="56" y="580" width="682" height="116" fill="#fff"/><rect x="56" y="580" width="682" height="32" fill="#edf7fc"/>
+        <rect x="56" y="712" width="682" height="116" fill="#fff"/><rect x="56" y="712" width="682" height="32" fill="#edf7fc"/>
+        <rect x="56" y="844" width="682" height="116" fill="#fff"/><rect x="56" y="844" width="682" height="32" fill="#edf7fc"/>
+      </g>
+      <text x="70" y="337" font-weight="700">01. 오늘의 생활과 위험요인 점검</text><text x="70" y="375">퇴근 후 모임에서 술을 권유받아 순간적으로 차량 이용을 고민했습니다.</text><text x="70" y="397">음주 후 판단이 흐려질 수 있다는 점을 떠올리고 운전하지 않기로 했습니다.</text>
+      <text x="70" y="469" font-weight="700">02. 오늘 실천한 재범예방 행동</text><text x="70" y="507">모임 전에 차량을 집에 두고 대중교통으로 이동했습니다.</text><text x="70" y="529">귀가할 때도 택시를 이용하고 가족에게 도착 사실을 알렸습니다.</text>
+      <text x="70" y="601" font-weight="700">03. 자신의 행동에 대한 성찰</text><text x="70" y="639">예전에는 짧은 거리라는 이유로 위험을 가볍게 생각했습니다.</text><text x="70" y="661">오늘은 음주와 운전을 처음부터 분리하는 것이 제 책임임을 확인했습니다.</text>
+      <text x="70" y="733" font-weight="700">04. 오늘의 실천 결과와 개선할 점</text><text x="70" y="771">차를 가져가지 않으니 음주 후 이동수단을 고민하지 않아도 됐습니다.</text><text x="70" y="793">다음에는 모임 장소와 귀가 교통편을 전날 미리 확인하겠습니다.</text>
+      <text x="70" y="865" font-weight="700">05. 다음 실천계획</text><text x="70" y="903">음주 약속이 생기면 차량 열쇠를 가족에게 맡기고 대중교통을 예약하겠습니다.</text><text x="70" y="925">권유를 받을 때 사용할 거절 문장도 미리 정해두겠습니다.</text>
+    </g>
+    <text x="738" y="1079" text-anchor="end" font-size="10" fill="#697586">가상 작성 예시</text>
+  </g>
+</svg>

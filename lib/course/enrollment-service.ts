@@ -42,6 +42,8 @@ export type EnrollmentRecord = {
   includedWithProductId?: string | null;
   includedWithEnrollmentId?: string | null;
   includedWithOrderId?: string | null;
+  includedByProductId?: string | null;
+  parentPaymentAmount?: number | null;
   createdAt?: unknown;
   updatedAt?: unknown;
 };
@@ -103,9 +105,34 @@ export const APPLICATION_TO_COURSE_ID: Record<string, string> = {
   "defamation-insult-prevention": "defamation-insult-basic",
   "defamation-insult-basic": "defamation-insult-basic",
   "defamation-insult-advanced": "defamation-insult-advanced",
+  "voice-phishing-prevention": "voice-phishing-basic",
+  "voice-phishing": "voice-phishing-basic",
+  "voice-phishing-basic": "voice-phishing-basic",
+  "voice-phishing-advanced": "voice-phishing-advanced",
+  "digital-sexual-crime-prevention": "digital-sexual-crime-basic",
+  "digital-sexual-crime": "digital-sexual-crime-basic",
+  "digital-sexual-crime-basic": "digital-sexual-crime-basic",
+  "digital-sexual-crime-advanced": "digital-sexual-crime-advanced",
   "legal-compliance-awareness": "legal-compliance-awareness-basic",
   "legal-compliance-awareness-basic": "legal-compliance-awareness-basic",
   "legal-compliance-awareness-advanced": "legal-compliance-awareness-advanced",
+  "gambling-venue-prevention": "gambling-venue-basic",
+  "gambling-venue-basic": "gambling-venue-basic",
+  "gambling-venue-advanced": "gambling-venue-advanced",
+  "gambling-venue-advanced-counseling": "gambling-venue-advanced",
+  "corporate-crime-prevention": "corporate-crime-basic",
+  "corporate-crime-basic": "corporate-crime-basic",
+  "corporate-crime-advanced": "corporate-crime-advanced",
+  "corporate-crime-advanced-counseling": "corporate-crime-advanced",
+  "property-crime-prevention": "property-crime-basic",
+  "property-crime-basic": "property-crime-basic",
+  "property-crime-advanced": "property-crime-advanced",
+  "school-violence-prevention": "school-violence-basic",
+  "school-violence-basic": "school-violence-basic",
+  "school-violence-advanced": "school-violence-advanced",
+  "domestic-violence-prevention": "domestic-violence-basic",
+  "domestic-violence-basic": "domestic-violence-basic",
+  "domestic-violence-advanced": "domestic-violence-advanced",
 };
 
 export function resolveCourseId(courseIdOrCategory?: string | null) {
@@ -216,7 +243,7 @@ function getEnrollmentCacheKey(userId: string, courseId: string, lookup?: string
 }
 
 function getSessionEnrollmentCacheKey(cacheKey: string) {
-  return "resetedu:enrollments:v3:" + cacheKey;
+  return "resetedu:enrollments:v4:" + cacheKey;
 }
 
 function getCachedEnrollments(cacheKey: string) {
@@ -276,8 +303,8 @@ export function invalidateEnrollmentLookupCache(userId?: string) {
   try {
     for (let index = window.sessionStorage.length - 1; index >= 0; index -= 1) {
       const key = window.sessionStorage.key(index);
-      if (!key || !key.startsWith("resetedu:enrollments:v3:")) continue;
-      if (!prefix || key.startsWith("resetedu:enrollments:v3:" + prefix)) window.sessionStorage.removeItem(key);
+      if (!key || !key.startsWith("resetedu:enrollments:v4:")) continue;
+      if (!prefix || key.startsWith("resetedu:enrollments:v4:" + prefix)) window.sessionStorage.removeItem(key);
     }
   } catch {
     // Ignore cache eviction failures.

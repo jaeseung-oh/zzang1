@@ -32,11 +32,16 @@ export type StoredUserProfile = {
   termsAccepted?: boolean;
   privacyAccepted?: boolean;
   sensitiveInfoAccepted?: boolean;
+  termsAgreedAt?: unknown;
+  termsVersion?: string;
+  privacyAgreedAt?: unknown;
+  privacyVersion?: string;
   certificateIdentity?: CertificateIdentity;
   createdAt?: unknown;
   joinedAt?: unknown;
   crmJoinedAt?: unknown;
   updatedAt?: unknown;
+  documentEligibilityPolicy?: string;
 };
 
 export type UpsertUserProfileInput = {
@@ -53,6 +58,8 @@ export type UpsertUserProfileInput = {
   termsAccepted?: boolean;
   privacyAccepted?: boolean;
   sensitiveInfoAccepted?: boolean;
+  termsVersion?: string;
+  privacyVersion?: string;
 };
 
 export type EnsureCertificateIdentityLockInput = {
@@ -233,6 +240,15 @@ export async function upsertUserProfile(input: UpsertUserProfileInput) {
     updatedAt: serverTimestamp(),
   };
 
+  if (input.termsAccepted && input.termsVersion) {
+    payload.termsAgreedAt = serverTimestamp();
+    payload.termsVersion = input.termsVersion;
+  }
+  if (input.privacyAccepted && input.privacyVersion) {
+    payload.privacyAgreedAt = serverTimestamp();
+    payload.privacyVersion = input.privacyVersion;
+  }
+
   if (input.isEmailVerified === true) {
     payload.isEmailVerified = true;
     payload.emailVerifiedAt = serverTimestamp();
@@ -241,6 +257,7 @@ export async function upsertUserProfile(input: UpsertUserProfileInput) {
   }
 
   if (!existingSnapshot.exists()) {
+    payload.documentEligibilityPolicy = "progress-60-v1";
     payload.createdAt = serverTimestamp();
     payload.joinedAt = serverTimestamp();
     payload.crmJoinedAt = serverTimestamp();

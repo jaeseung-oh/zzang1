@@ -58,11 +58,16 @@ service cloud.firestore {
         "legalNoticeAcceptedAt",
         "lastLoginAt",
         "termsAccepted",
+        "termsAgreedAt",
+        "termsVersion",
         "privacyAccepted",
+        "privacyAgreedAt",
+        "privacyVersion",
         "sensitiveInfoAccepted",
         "dateOfBirth",
         "birthDate",
         "certificateIdentity",
+        "documentEligibilityPolicy",
         "createdAt",
         "joinedAt",
         "crmJoinedAt",
@@ -227,9 +232,17 @@ service cloud.firestore {
       allow create, delete: if false;
     }
 
+    // Sensitive CBT self-monitoring records are available only through the
+    // authenticated Worker, which verifies counseling-product entitlement and
+    // ownership. They must never be queried directly from browser SDKs.
+    match /dailyPracticeCheckins/{recordId} {
+      allow read, create, update, delete: if false;
+    }
+
     match /adminLogs/{logId} {
-      allow read, create: if isAdmin();
-      allow update, delete: if false;
+      allow read: if isAdmin();
+      // Audit events are written by the trusted Worker/Admin SDK only.
+      allow create, update, delete: if false;
     }
 
     match /paymentLogs/{logId} {

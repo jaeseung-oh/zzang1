@@ -3,6 +3,18 @@ main = "worker.js"
 compatibility_date = "2026-03-22"
 workers_dev = true
 
+[[queues.producers]]
+binding = "PORTONE_WEBHOOK_QUEUE"
+queue = "resetedu-portone-webhooks"
+
+[[queues.consumers]]
+queue = "resetedu-portone-webhooks"
+dead_letter_queue = "resetedu-portone-webhooks-dlq"
+max_batch_size = 1
+max_batch_timeout = 1
+max_retries = 10
+max_concurrency = 2
+
 [vars]
 APP_BASE_URL = "https://resetedu.kr"
 APP_EXTRA_ORIGINS = "https://www.resetedu.kr,https://zzang1.pages.dev"
@@ -12,6 +24,9 @@ KAKAO_REDIRECT_URI = "https://reset-edu-kakao-auth.cfv47.workers.dev/api/auth/ka
 
 SUPABASE_URL = "https://ghufoabtkjbizszdzies.supabase.co"
 SUPABASE_PROFILE_TABLE = "member_profiles"
+# 운영 배포 승인 시 실제 기능 시행 UTC 시각으로 설정합니다.
+# 이 시각 이전 구매자는 일일기록 신규 작성 대상에서 제외됩니다.
+DAILY_REFLECTION_ELIGIBILITY_START_AT = "2026-10-17T15:17:53.000Z"
 
 FIREBASE_PROJECT_ID = "jaeseung-try-2-34973152-e44aa"
 FIREBASE_WEB_API_KEY = "AIzaSyDU9TRAY_Vh7wSN4f5F1ZIzw6xNyX-SbYQ"
@@ -33,3 +48,9 @@ STREAM_UID_LEGAL_COMPLIANCE_AWARENESS = "a2b66d1b575d82d361f7680ec1e7e48b"
 STREAM_UID_VOICE_PHISHING_PREVENTION = "40db2b4735841194439c22e90d9665be"
 STREAM_UID_DIGITAL_SEXUAL_CRIME_PREVENTION = "fa6e84899afa4f5f1314b6c145c27feb"
 STREAM_UID_PROSTITUTION_PREVENTION = "d01b607c43e0c6232706656082d044b8"
+FAMILY_DUI_VIDEO_ID = "ed0793d80b25e48884ef3b912029dcd1"
+FAMILY_SEX_CRIME_VIDEO_ID = "af2765fb104a7d26fef063998fc91e9a"
+FAMILY_VIOLENCE_VIDEO_ID = "c5aabec1d93ff771f481f746d93c5505"
+# FAMILY_PROPERTY_CRIME_VIDEO_ID는 관리자가 실제 Cloudflare Stream ID를 확인한 뒤 입력합니다.
+FAMILY_ALCOHOL_DRUG_VIDEO_ID = "f89f7b0312ec19196b766b9a7ed22c5a"
+ALCOHOL_EDUCATION_VIDEO_ID = "ff834bae5ff79e1f1aeea1bddb0b79a6"

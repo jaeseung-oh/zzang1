@@ -69,6 +69,17 @@ const drivingRiskOptions: AssessmentOption[] = [
 export const categoryRiskQuestionFallback = "이번 사건에서 추가로 해당되는 사항을 선택해 주세요.";
 
 export const categoryRiskConfigs: Record<string, { question: string; options: AssessmentOption[] }> = {
+  "prison-education": {
+    question: "수용자교육을 진행하기 위해 현재 확인된 사항을 선택해 주세요.",
+    options: [
+      { id: "facility_checked", label: "교정시설의 교육자료 반입 가능 여부를 확인함", score: 0 },
+      { id: "delivery_ready", label: "가족·보호자가 교육자료를 전달하고 회수할 수 있음", score: 0 },
+      { id: "self_study_ready", label: "수용자가 교재를 학습하고 워크북을 직접 작성할 수 있음", score: 0 },
+      { id: "document_submission", label: "법원 등 관계기관 제출용 교육자료가 필요함", score: 1, severity: "minor" },
+      { id: "needs_guidance", label: "자료 전달·회수 또는 교육 진행방법에 대한 안내가 필요함", score: 1, severity: "minor" },
+      { id: "unknown", label: "아직 확인하지 못함", score: 1, exclusive: true },
+    ],
+  },
   dui: {
     question: "이번 음주운전 사건에서 해당되는 사항을 선택해 주세요.",
     options: [
@@ -271,6 +282,8 @@ export function calculateAssessment(input: AssessmentInput) {
     overrideReasons.push("현재 사건이 최초로 입력되었더라도 피해, 반복 정황, 충동조절 또는 재발 우려 등 중요 위험요인이 확인되면 기본 수료과정 자동추천은 적절하지 않습니다.");
   }
 
+  const isPrisonEducation = category.id === "prison-education";
+  if (isPrisonEducation && recommendedPlan === "counseling") recommendedPlan = "advanced";
   const product = getAssessmentProduct(category, recommendedPlan);
   const secondaryPlans = (["basic", "advanced", "counseling"] as RecommendedPlan[]).filter((plan) => plan !== recommendedPlan);
   const secondaryRecommendations = secondaryPlans.map((plan) => ({ plan, product: getAssessmentProduct(category, plan) })).filter((item, index, arr) => item.product && arr.findIndex((other) => other.product.id === item.product.id) === index);
@@ -300,7 +313,7 @@ export function calculateAssessment(input: AssessmentInput) {
         ];
 
   const recommendedContents = recommendedPlan === "counseling"
-    ? ["개별 상담을 통한 위험요인 점검", "상담내용을 반영한 재범방지계획", "심화이수과정 전체 교육", "심리상담 의견서", "상담기관 탄원서 등 상담 종합평가 후 관련 자료"]
+    ? ["개별 상담을 통한 위험요인 점검", "상담내용을 반영한 재범방지계획", "심화이수과정 전체 교육", "상담의견서", "상담기관 탄원서 등 상담 종합평가 후 관련 자료"]
     : recommendedPlan === "advanced"
       ? ["사건 원인 및 행동패턴 점검", "재범 위험상황 확인", "인지·행동적 대처전략", "구체적인 재발방지계획", "교육이수 상세내역"]
       : ["온라인 재범방지교육", "사건 원인 자기점검", "기본 재발방지계획", "수료증", "PC·모바일 수강"];
@@ -315,11 +328,13 @@ export function calculateAssessment(input: AssessmentInput) {
     stage,
     history,
     factors,
-    reasoning: [...overrideReasons, stageContext(stage.id as ProcedureStageId), ...mainReasoning],
-    levelTitle,
-    recommendationTitle,
-    recommendedContents,
-    secondaryRecommendations,
+    reasoning: isPrisonEducation
+      ? [stageContext(stage.id as ProcedureStageId), product.description]
+      : [...overrideReasons, stageContext(stage.id as ProcedureStageId), ...mainReasoning],
+    levelTitle: isPrisonEducation ? product.title : levelTitle,
+    recommendationTitle: isPrisonEducation ? product.title : recommendationTitle,
+    recommendedContents: isPrisonEducation ? product.includes : recommendedContents,
+    secondaryRecommendations: isPrisonEducation ? secondaryRecommendations.filter((entry) => entry.product.id !== product.id) : secondaryRecommendations,
     formattedPrice: formatApplicationKrw(product.price),
   };
 }

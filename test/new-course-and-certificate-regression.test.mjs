@@ -47,6 +47,15 @@ test("certificate body layout keeps Korean words intact for preview and PDF sour
   assert.ok(certificatePageSource.includes("downloadPdfFromJpeg"));
 });
 
+test("mobile certificate PDF capture always uses one A4 portrait page", () => {
+  assert.ok(certificatePageSource.includes('snapshot.classList.add("certificate-pdf-snapshot")'));
+  assert.match(certificatePageSource, /\.certificate-pdf-snapshot\s*\{[\s\S]*?width: 210mm !important;[\s\S]*?height: 297mm !important;/);
+  assert.match(certificatePageSource, /\.certificate-pdf-snapshot\.certificate-detail-document\s*\{\s*padding: 14mm !important;/);
+  assert.match(certificatePageSource, /\.certificate-pdf-snapshot\.certificate-detail-document \.certificate-inner\s*\{[\s\S]*?height: 268mm !important;/);
+  assert.ok(certificatePageSource.includes("snapshot.getBoundingClientRect().width"));
+  assert.ok(certificatePageSource.includes("snapshot.getBoundingClientRect().height"));
+});
+
 test("new voice phishing and digital sexual crime courses are wired through catalog, UI products, documents, and worker payments", () => {
   const ids = [
     "voice-phishing-basic",
@@ -86,9 +95,18 @@ test("new voice phishing and digital sexual crime courses are wired through cata
   assert.ok(certificatePageSource.indexOf('normalized.includes("digital-sexual-crime")') < certificatePageSource.indexOf('normalized.includes("digital-crime")'));
 });
 
-test("course detail comparison marks dedicated writing materials as included from basic", () => {
-  assert.ok(courseDetailSource.includes('["음주운전 전용 작성자료", true, true, true]'));
-  assert.ok(courseDetailSource.includes('[course.shortTitle + " 전용 작성자료", true, true, true]'));
+test("course detail pages use the streamlined education and sentencing-material structure", () => {
+  for (const heading of ["주요 학습 내용", "이런 분께 권합니다", "교육 후 준비할 수 있는 것", "과정별 제공자료", "과정 선택"]) {
+    assert.ok(courseDetailSource.includes(heading), heading);
+  }
+  assert.equal(courseDetailSource.includes("이 교육이 필요한 이유"), false);
+  assert.equal(courseDetailSource.includes("course.whyNeeded.slice(0, 3)"), false);
+  assert.ok(courseDetailSource.includes("getLearningAreas(course)"));
+  assert.ok(courseDetailSource.includes("getRecommendedFor(course)"));
+  assert.ok(courseDetailSource.includes("getCourseOutcomes(course)"));
+  assert.ok(courseDetailSource.includes("getMaterialTiers(course)"));
+  assert.equal(courseDetailSource.includes('title="제공 문서"'), false);
+  assert.equal(platformCoursesSource.includes("민간 온라인 교육"), false);
 });
 
 
