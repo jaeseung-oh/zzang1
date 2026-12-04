@@ -1,10 +1,24 @@
 """Package the verified export without publishing homepage, RSC, or other route HTML."""
 import argparse
 from hashlib import sha256
+from html.parser import HTMLParser
+from urllib.parse import urlsplit
 import json
 from pathlib import Path
 import re
 import shutil
+
+
+class DocumentAssets(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.next_paths = set()
+
+    def handle_starttag(self, tag, attrs):
+        fields = dict(attrs)
+        ref = fields.get("src" if tag == "script" else "href" if tag == "link" else "")
+        if ref and "/_next/static/" in ref:
+            self.next_paths.add(urlsplit(ref).path)
 
 
 def main():
@@ -21,12 +35,12 @@ def main():
         path.read_bytes() for path in (args.out / "_next/static").rglob("*.js")
     ):
         parser.error("Google Ads label is missing from the export")
-    public_refs = set(re.findall(rb"""["']([^"'\s<>]*?/_next/static/[^"'\s<>]+)""", html))
-    prefix = args.prefix.encode()
-    if not public_refs or any(not x.startswith(prefix + b"/_next/static/") for x in public_refs):
+    assets = DocumentAssets()
+    assets.feed(html.decode("utf-8"))
+    if not assets.next_paths or any(not x.startswith(args.prefix + "/_next/static/") for x in assets.next_paths):
         parser.error("The payment document references the shared Next asset namespace")
-    for ref in public_refs:
-        if not (args.out / ref[len(prefix) + 1:].decode()).is_file():
+    for ref in assets.next_paths:
+        if not (args.out / ref[len(args.prefix) + 1:]).is_file():
             parser.error("The payment document references an asset missing from the export")
     args.destination.mkdir(mode=0o700, parents=True, exist_ok=False)
     (args.destination / success).parent.mkdir(parents=True)
