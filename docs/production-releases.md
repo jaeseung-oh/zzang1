@@ -1,0 +1,52 @@
+# ResetEdu production release records
+
+Use this register for changes to `resetedu.kr`. A record should identify the exact source, artifact, active route, test evidence and rollback target for each deployment.
+
+## Release entry
+
+| Field | Record |
+| --- | --- |
+| Deployment time | UTC timestamp with date, or pending |
+| Source | Full Git SHA, branch and release tag for each target |
+| Scope | Purpose, changed files and excluded pending work |
+| Build | Command, public build settings, artifact location or manifest and checksum |
+| Pages | Project, production or fixed deployment ID, and public routes |
+| Workers | Name, active version ID, traffic share and alias mapping where applicable |
+| Tests | Commands, outcomes and checks requiring a live transaction or external approval |
+| Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
+| Production verification | Current status, timestamp and observed routes or bundle fingerprints |
+
+## 2026-12-04 Site account bar restoration
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-04, ~10:45 UTC |
+| Source | `ebd3c03` (`main`), committed from workspace working tree |
+| Scope | Restore top account bar (site-account-bar) lost in prior Naver deployment. Add header regression tests, feature preservation rules in AGENTS.md, CLAUDE.md. No data or Worker changes. |
+| Build | `npm run build` from workspace root; `out/` updated 2026-12-04 10:45 UTC; 383 output files |
+| Pages | `zzang1` — new production deployment via `npm run cf:deploy:pages` |
+| Workers | No Worker changes |
+| Tests | `npm test` — 287/287 pass (22 new header regression tests added) |
+| Rollback | Previous `zzang1` production: `adedb104-926b-4fa1-a084-6694c0929e1d` |
+| Production verification | `resetedu.kr` HTML contains `site-account-bar`, `site-account-bar-inner`, `site-account-bar-tagline`, `온라인 재범방지교육 전문기관`, `site-account-menu`, `/verify-document/`. Naver (`naver`, `wcslog`) and Google Ads (`gtag`, `AW-`) tracking preserved in deployed bundle. Dynamic auth menu items (로그인/회원가입/마이페이지/로그아웃) render client-side after Firebase Auth resolves — not visible in static HTML fetch, correct behavior. |
+| Root cause | account-bar.css was untracked; auth-nav.tsx and global-site-header.tsx account bar changes were uncommitted. The 2026-12-04 Naver release used an isolated git snapshot that excluded working-tree changes. |
+
+## 2026-12-04 Naver purchase conversion release investigation
+
+The initial investigation ended without a deployment. The subsequent authorized production rollout completed on 2026-12-04. Cloudflare reported the new general Worker active at 09:40 UTC, the new primary Pages deployment at 09:42 UTC, and the new routing Worker active at 09:45 UTC.
+
+| Target | Active deployment or version | Rollback reference |
+| --- | --- | --- |
+| `zzang1` production and course guide origin | `adedb104-926b-4fa1-a084-6694c0929e1d` | Previous production `c8c2e078-6eb8-4971-b73e-16a43874252f`, previous guide origin `668d1ce1-c231-4b97-be94-fe8ed561cb91` |
+| `zzang1` prison origin | `ab56b12b-0388-429a-a423-1a2bd49517e9` | `b24556ec-1de0-45ad-a297-c1184cc62776` via the previous router |
+| `reset-edu-kakao-auth` general API | `355ce878-caec-4da1-a8b0-9a1589ab3544` at 100% | `4847cbac-394f-44ae-a103-1b0f735636fc` |
+| Prison API version URL | `prison-naver-release` at `fbf63c42-3b22-42aa-a503-674856dd071c` | Old `prison-scoped-release` alias at `d04883d8-ea8c-4ebe-85b6-58b991080aa7` retained |
+| `resetedu-home-card-release` | `9aac516b-0093-41c5-b62d-4301bc7806f3` at 100% since 09:51 UTC | `9212283d-0ce4-43ad-b32e-752c48119619` for full rollback or `b8d8bd6c-f543-4489-b6b1-726b7b6c158a` for the last routing version |
+
+The isolated source checkout is `/tmp/resetedu-naver-prod-base-gz94xvt0`, branch `release/naver-prod-20261204`. Pages source snapshot `22dd06826a950af4597a5501542302ea8a97c038` and router snapshot `169593fd018df13c3e332d42c09158781b9fb7a1` have local tags `resetedu-naver-production-20261204-pages` and `resetedu-naver-production-20261204-router`. The snapshots were not pushed. Build command was `npm run build` for both exports, with `RESETEDU_RELEASE_ASSET_PREFIX=/__prison-release` and the new prison API alias set for the prison export. The general artifact manifest SHA-256 is `f3fb4aa3700a159fe9e60e21ddd47f1a129ac93f38287c8f98a008d02269eb93`. The prison upload manifest SHA-256 is `bf6f04a5208e4946f57a934532b324a267778e08980510791b1111583c5a08be`.
+
+General and prison Pages builds and the four focused Naver tests passed. The previously recorded suite remains 264 passing tests. Production returned HTTP 200 for the new homepage, showcase, checkout, login, payment completion, prison routes and admin shell. The general API rejected an unauthenticated confirmation with HTTP 401. The prison API returned 21 public courses. The PortOne queue retained the general Worker consumer and dead-letter queue. Both direct Worker commands returned exit code 1 after promotion. The deployment API subsequently showed the listed active versions and the live routes served the new bundles. No production data operations or real purchases were performed. An actual purchase packet and NHN DATA approval remain pending.
+
+The routing follow-up source is `385d0fe9599f33feef457f07d732765d9aaa4249`, locally tagged `resetedu-naver-production-20261204-router-scoped`. It fixed a scoped prison route prefetch that requested a chunk from the general build namespace. The live RSC request now redirects with HTTP 307 to the prison document, and the resulting document references its own asset prefix.
+
+Production desktop Chromium confirmed the privacy-page opt-in, the same-origin tracking frame, `wcslog.js` HTTP 200, account `s_282e28d6411b` and a page-view `b` request with HTTP 204 and no `trans` field. Direct navigation used no ad click or order. The Google Ads purchase-label lookup was retained. Neither the preceding public bundle nor the new local build had an inlined purchase label, so the Google Ads purchase path remains unverified.
