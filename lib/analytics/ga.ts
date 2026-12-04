@@ -47,7 +47,12 @@ function sanitizeParams(params: GaParams = {}) {
 
 export function trackEvent(eventName: string, params: GaParams = {}) {
   if (!canUseAnalytics()) return false;
-  window.gtag?.("event", eventName, { ...sanitizeParams(params), debug_mode: getDebugMode() || undefined });
+  const paymentEvent = eventName === "purchase" || eventName === "payment_success" || eventName === "payment_fail";
+  window.gtag?.("event", eventName, {
+    ...sanitizeParams(params),
+    ...(paymentEvent ? { send_to: gaMeasurementId } : {}),
+    debug_mode: getDebugMode() || undefined,
+  });
   return true;
 }
 
@@ -63,11 +68,13 @@ function sanitizePagePath(path: string) {
 
 export function trackPageView(path: string, title?: string) {
   if (!canUseAnalytics()) return false;
-  const safePath = sanitizePagePath(path);
+  const isPaymentReturn = /^\/(?:prison-education\/)?payment\/(?:success|fail)\/?(?:\?|$)/.test(path);
+  const safePath = isPaymentReturn ? "/payment/" : sanitizePagePath(path);
   window.gtag?.("event", "page_view", {
     page_path: safePath,
     page_location: window.location.origin + safePath,
-    page_title: title || document.title,
+    page_title: isPaymentReturn ? "결제" : title || document.title,
+    ...(isPaymentReturn ? { send_to: gaMeasurementId, page_referrer: window.location.origin + "/" } : {}),
     debug_mode: getDebugMode() || undefined,
   });
   return true;
@@ -93,38 +100,75 @@ function markTracked(prefix: string, id: string) {
   }
 }
 
-export function trackPurchaseOnce(params: { transaction_id: string; value?: number; currency?: string; items?: GaItem[] }) {
-  if (!params.transaction_id || typeof window === "undefined" || isAlreadyTracked("purchase", params.transaction_id)) {
-    return false;
-  }
+// 결제 ID에 포함될 수 있는 회원 식별자와 결제 복귀 URL을 Google에 전달하지 않습니다.
+async function getPurchaseMeasurementId(paymentId: string) {
+  const digest = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(paymentId));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
 
+function getPurchasePageContext() {
+  return {
+    page_location: window.location.origin + "/payment/success/",
+    page_referrer: window.location.origin + "/",
+    page_title: "결제 완료",
+  };
+}
+
+export async function trackPurchaseOnce(params: { transaction_id: string; value: number; currency: string; items: GaItem[] }) {
+  const paymentId = params.transaction_id;
+  if (!paymentId || !canUseAnalytics() || isAlreadyTracked("purchase", paymentId)) return false;
+
+  const transactionId = await getPurchaseMeasurementId(paymentId);
+  if (isAlreadyTracked("purchase", paymentId)) return false;
   const sent = trackEvent("purchase", {
-    transaction_id: params.transaction_id,
+    ...getPurchasePageContext(),
+    transaction_id: transactionId,
     value: params.value,
-    currency: params.currency || "KRW",
+    currency: params.currency,
     items: params.items,
   });
-
-  if (sent) markTracked("purchase", params.transaction_id);
+  if (sent) markTracked("purchase", paymentId);
   return sent;
 }
 
-export function trackGoogleAdsPurchaseConversionOnce(params: { transaction_id: string; value?: number; currency?: string }) {
-  if (!params.transaction_id || typeof window === "undefined" || typeof window.gtag !== "function" || isAlreadyTracked("ads_purchase_conversion", params.transaction_id)) {
+const _conversionInProgress = new Set<string>();
+
+export async function trackGoogleAdsPurchaseConversionOnce(params: { transaction_id: string; value: number; currency: "KRW" }) {
+  const paymentId = params.transaction_id;
+  if (!paymentId || !Number.isSafeInteger(params.value) || params.value <= 0 || typeof window === "undefined") return false;
+  if (!isProductionAnalyticsHost(window.location.hostname) || !googleAdsPurchaseConversionSendTo) return false;
+  if (isAlreadyTracked("ads_purchase_conversion", paymentId) || _conversionInProgress.has(paymentId)) return false;
+
+  _conversionInProgress.add(paymentId);
+  let queued = false;
+  try {
+    const transactionId = await getPurchaseMeasurementId(paymentId);
+    // Next.js의 태그 초기화가 결제 확인 응답보다 늦을 수 있습니다.
+    for (let attempt = 0; typeof window.gtag !== "function" && attempt < 40; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+    }
+    if (typeof window.gtag !== "function" || isAlreadyTracked("ads_purchase_conversion", paymentId)) return false;
+
+    window.gtag("event", "conversion", {
+      ...getPurchasePageContext(),
+      send_to: googleAdsPurchaseConversionSendTo,
+      user_data: {},
+      allow_ad_personalization_signals: false,
+      transaction_id: transactionId,
+      value: params.value,
+      currency: params.currency,
+      // 태그 처리 콜백입니다. 미수신이면 다음 방문에서도 동일 거래 ID를 사용합니다.
+      event_callback: () => {
+        markTracked("ads_purchase_conversion", paymentId);
+      },
+    });
+    queued = true;
+    return true;
+  } catch {
     return false;
+  } finally {
+    if (!queued) _conversionInProgress.delete(paymentId);
   }
-
-  if (!isProductionAnalyticsHost(window.location.hostname)) return false;
-  if (!googleAdsPurchaseConversionSendTo) return false;
-
-  window.gtag("event", "conversion", {
-    send_to: googleAdsPurchaseConversionSendTo,
-    transaction_id: params.transaction_id,
-    value: params.value,
-    currency: params.currency || "KRW",
-  });
-  markTracked("ads_purchase_conversion", params.transaction_id);
-  return true;
 }
 
 export function trackNaverPurchaseConversionOnce(params: { transaction_id: string; value?: number }) {

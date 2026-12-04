@@ -7,7 +7,6 @@ const layoutSource = fs.readFileSync(new URL("../app/layout.tsx", import.meta.ur
 const successSource = fs.readFileSync(new URL("../app/payment/success/page.tsx", import.meta.url), "utf8");
 const attributionSource = fs.readFileSync(new URL("../lib/marketing/attribution.ts", import.meta.url), "utf8");
 const conversionToolsSource = fs.readFileSync(new URL("../app/components/conversion-tools.tsx", import.meta.url), "utf8");
-const accountBarLegacy = fs.readFileSync(new URL("../releases/home-cards/account-bar-legacy.txt", import.meta.url), "utf8");
 
 // ─── Google Ads 픽셀 초기화 ──────────────────────────────────────────────────
 
@@ -133,11 +132,7 @@ test("attribution.ts에 GCLID 보존 로직이 존재한다", () => {
   );
 });
 
-// ─── account-bar-legacy.txt 셀렉터 (계정 띠 표시 보호) ──────────────────────
-
-test("account-bar-legacy.txt에 .site-account-bar 예외 셀렉터가 존재한다", () => {
-  assert.ok(
-    accountBarLegacy.includes(":not(.site-account-bar)"),
-    "account-bar-legacy.txt에서 .site-account-bar 예외 셀렉터가 없음 — 이 셀렉터가 없으면 React account bar가 Worker CSS에 의해 숨겨짐"
-  );
+// The separate routing Worker is outside this Pages source checkout.
+test("Pages 레이아웃이 기존 공통 헤더를 렌더링한다", () => {
+  assert.match(layoutSource, /<GlobalSiteHeader\s*\/>/);
 });

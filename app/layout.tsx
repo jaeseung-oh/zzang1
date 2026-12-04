@@ -41,8 +41,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               window.dataLayer = window.dataLayer || [];
               function gtag(){dataLayer.push(arguments);}
               gtag('js', new Date());
-              gtag('config', '${googleAdsId}');
-              ${gaMeasurementId ? `gtag('config', '${gaMeasurementId}', { send_page_view: false });` : ""}
+              var paymentReturnPage = /^\\/(?:prison-education\\/)?payment\\/(?:success|fail)\\/?$/.test(location.pathname);
+              var paymentTagContext = paymentReturnPage ? {
+                page_location: location.origin + '/payment/',
+                page_path: '/payment/',
+                send_page_view: false,
+                allow_ad_personalization_signals: false,
+                page_referrer: location.origin + '/',
+                page_title: '결제',
+                user_data: {}
+              } : {};
+              gtag('config', '${googleAdsId}', paymentTagContext);
+              ${gaMeasurementId ? `gtag('config', '${gaMeasurementId}', { ...paymentTagContext, send_page_view: false });` : ""}
             `}
         </Script>
         <Script id="naver-wcs" strategy="afterInteractive">
