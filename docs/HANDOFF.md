@@ -11,9 +11,22 @@
 | 마지막 작업 AI | Claude Code (claude-sonnet-4-6) |
 | 작업 완료 일시 | 2026-12-04 (UTC) |
 | 현재 브랜치 | `main` |
-| 최신 커밋 | 이번 세션 커밋 (아래 테스트 결과 섹션 참조) |
+| 최신 커밋 | `dded24c` — fix: Google Ads 구매 전환 추적 (레이블 설정, event_callback, GA4 익명화) |
 | 원격 저장소 | github.com/jaeseung-oh/zzang1.git |
-| 운영 배포 여부 | 이번 세션에서 운영 배포 없음 (코드 수정 완료, 별도 승인 대기) |
+| 운영 배포 여부 | 이번 세션에서 운영 배포 없음 — 코드 수정 완료, **운영 배포는 사용자 별도 승인 필요** |
+
+### Codex 인수 시 즉시 확인 사항
+
+다음 세션(Codex)이 시작되면 아래를 먼저 확인한다:
+
+1. `git log --oneline -5` 로 `dded24c` 커밋이 HEAD인지 확인
+2. 대량의 미커밋 변경사항(`git status`)이 존재한다 — 이는 이전부터 존재한 워크스페이스 작업 파일들이며 **절대 초기화하지 말 것**
+3. 사용자가 "운영 배포"를 요청하면 아래 절차를 따른다:
+   - 로컬 `.env.local`에 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE` 설정 (커밋 금지)
+   - `npm test` 통과 확인 (335/335 예상)
+   - `npm run build` 실행 → `out/` 생성
+   - `npm run cf:deploy:pages` 실행 (배포 스크립트가 레이블 존재 여부 자동 확인)
+4. 사용자가 "배포하지 말라"고 하면 코드 검토나 테스트만 수행한다
 
 ---
 
