@@ -1,0 +1,76 @@
+# ResetEdu 운영 릴리스 절차
+
+## 공개 경로와 운영 기준선
+
+아래 값은 2026-12-05 Cloudflare API 및 공개 HTTPS 응답에서 확인했다. 작업을 시작할 때 ID와 트래픽을 다시 조회한다. `zzang1.pages.dev` 별칭과 고정 배포 호스트는 각각 기록한다.
+
+| 대상 | 운영 관측 | 출처 |
+|---|---|---|
+| 일반 홈페이지, 과정, 인증 진입점, 일반 체크아웃, 일반 결제 완료 | `zzang1` 고정 `9a7abc3b-eb93-4c77-96a0-abca9de277e1`, webpack `667c4189145f785a` | 업로드 Git 표기 `3978841c987d9d60543491fcf1105a261f167c04`, `commit_dirty=true` |
+| `zzang1.pages.dev` 운영 별칭 | `4c92e156-da16-4898-8be7-beb7530794f5` | Cloudflare Git 표기 `4518f722ceb1e4a47050162dec5b670fd4db090f`. 수용자교육 빌드와 같은 배포 |
+| 수용자교육, 전용 체크아웃, 수용자교육 관리자 | `zzang1` 고정 `4c92e156-da16-4898-8be7-beb7530794f5`, webpack `3f37fbc72c5aba0d` | `PRISON_PAGES_ORIGIN`, `/__prison-release` |
+| 일반 관리자 `/admin/` | `Accept: text/html`일 때 수용자교육 webpack. 기본 `Accept` 응답은 일반 webpack | 라우팅 Worker의 관리자 HTML 분기에서 `fetch(request)`로 별칭에 위임 |
+| 발급문서 진위확인 | 일반 빌드의 `/verify-document/` | 과정 안내 분기가 수용자교육 분기보다 먼저 선택됨 |
+| 결제 완료 독립 Pages | `resetedu-payment-success`의 `a5a7cae8-5807-453c-9868-3a6448ec4db0`, webpack `73bb1cdbbca2519a` | `a63a83c3605c91c692eb605ec10825764ca1fb5a`, `/__payment-release-ga-20261204a`. 프로젝트 직접 URL에서만 독립 빌드 확인 |
+| 라우팅 Worker | `resetedu-home-card-release` 활성 `7109944f-077b-4c06-aa1f-d72cf5d69da4` 100% | Cloudflare 버전 바인딩으로 두 고정 원본 확인. 공개 `/payment/success/`는 일반 고정 원본 |
+| 결제 및 Auth API Worker | `reset-edu-kakao-auth` 활성 `355ce878-caec-4da1-a8b0-9a1589ab3544` 100% | Cloudflare 배포 API |
+
+일반 Pages의 dirty 배포는 Git 표기만으로 재현할 수 없다. 기준선을 복원할 때는 원본 소스 사본, Node 버전, `package-lock.json`, 공개 빌드 설정과 비밀 주입 경로, 그리고 산출물 매니페스트를 함께 확보한다. 비밀값은 릴리스 기록에 쓰지 않는다. 해당 사본이 없으면 기존 배포와 자산을 보존하고, 깨끗한 커밋에서 별도의 신규 기준선을 만든다. 운영 원본과 동일하다는 판정에는 파일별 대조가 필요하다.
+
+### 2026-12-05 호환성 차이
+
+| 운영 참조 | 참조 위치 | 운영 SHA-256 | 후보에서 관측 |
+|---|---|---|---|
+| `/_next/static/chunks/5758-4662ac25e76a4f26.js` | 홈 HTML `script[src]` | `b2a0dfd7e73ebac7828bb7a170b6a552c28d536d241d134b6ff5c292c8d786a8` | 동일 경로 없음. 후보의 같은 청크 번호 `5758-6c42bba9aee79aa1.js`는 `5c8298db7055b4bac321349444738261e71165fe6be80192c59af4f2ccf66611` |
+| `/_next/static/css/5853116b6de14bcc.css` | 홈 HTML의 stylesheet 및 인라인 Flight 데이터 | `ea8ccc1dedeabda1a930e77af3fdec9f23357c3d7e0fabcd4015282975a1dbbe` | 동일 경로 없음. 모바일 변경을 담은 후보 CSS는 `3be533fa8c5580ba.css`, `e9e4b14525cbca5b688293168295fabd842f099e2ff39a493d667e341cf7d381` |
+
+두 기존 파일은 공개 호스트, 일반 고정 원본 및 운영 별칭에서 동일 해시다. 보호 검사는 운영 별칭에 존재하는 현재 홈페이지 참조를 동일 경로와 바이트로 보존하도록 요구한다. 후보에는 두 경로가 없다. 새 HTML이나 일부 새 CSS만 기존 배포에 섞으면 Flight, 동적 청크 및 열린 브라우저 탭의 이전 참조가 깨질 수 있다. 청크 파일명만으로 JavaScript 바이트가 달라진 정확한 소스 변경까지 귀속할 수는 없다.
+
+기존 CSS는 홈페이지와 과정 목록에서 직접 참조된다. 기존 JavaScript는 두 페이지 외에도 과정 상세, 로그인, 회원가입, 대시보드, 체크아웃, 결제 완료, 수료증, 문서 진위확인 및 칼럼 HTML에서 확인했다. 수용자교육 HTML의 같은 이름은 전용 prefix 경로에 속한다.
+
+기존 후보 `ecb3cf0`의 공개 설정은 `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE`, 일반 자산 prefix 미설정이다. `package-lock.json`과 Next.js 15.5.14를 사용했다. 이 후보를 운영 dirty 배포의 전체 소스나 빌드 환경으로 간주할 수 없다.
+
+## 일반 홈페이지 변경의 준비와 승격
+
+1. `git fetch origin`, `git status -sb`로 협업 상태를 확인한다. 릴리스용 격리 체크아웃을 만들고 의존성은 해당 커밋의 lockfile로 설치한다. 소스 SHA, 브랜치, 릴리스 태그, Node 버전 및 공개 빌드 설정을 기록한다.
+2. 일반·수용자·결제 원본과 현재 라우터 버전을 확보한다. 공개 HTML과 RSC 요청이 어디로 가는지 확인하고, 열려 있는 이전 탭에서도 기존 정적 청크가 계속 응답해야 한다. 일반 Pages 별칭의 현재 용도를 확인하기 전에는 일반 관리자나 수용자교육 간접 의존성을 옮기지 않는다.
+3. 공개 태그 테스트 파일 두 개를 로컬 경로로 지정하고 깨끗한 체크아웃에서 다음 명령을 실행한다. 브라우저 테스트의 결제 및 광고 요청은 격리된 모의 응답으로 검증한다.
+
+   ```sh
+   export RESETEDU_ADS_TEST_TAG=/absolute/private/gtag.js
+   export RESETEDU_ADS_TEST_DESTINATION=/absolute/private/gtag-destination.js
+   python3 scripts/cloudflare-deploy.py prepare-pages --release-dir /absolute/private/general-release
+   python3 scripts/cloudflare-deploy.py audit-homepage-assets \
+     --out /absolute/private/general-release/out \
+     --fixed-deployment CURRENT_GENERAL_PAGES_UUID
+   ```
+
+4. 공용 파일 보호와 후보 검증이 모두 성공한 경우에만 다음 배포 명령을 고려한다. 현재 별칭과 고정 원본이 다른 동안에는 먼저 별칭에 의존하는 관리자 HTML과 Flight의 출처를 해결하고 격리 라우터를 검증한다. 현재 2026-12-05 기준선에는 실패한 자산이 두 개이므로 이 승격 조건을 충족하지 못한다.
+
+   ```sh
+   npm run cf:deploy:pages -- --release-dir /absolute/private/general-release \
+     --rollback-id CURRENT_PAGES_ALIAS_UUID
+   ```
+
+5. 고정 원본을 바꾸는 릴리스는 검증된 라우팅 Worker 소스에 새 Pages 원본을 기록하고 별도의 깨끗한 커밋으로 만든다. `npm run cf:deploy -- --config releases/home-cards/wrangler.toml --preview-alias ALIAS --release-dir DIR --rollback-id CURRENT_WORKER_VERSION_UUID`로 프리뷰 버전을 업로드한 뒤 브라우저에서 공개 경로의 동등성을 확인한다. 이 명령은 운영 트래픽을 승격하지 않는다. 승인된 버전은 새 기록 경로를 사용해 `--preview-alias` 대신 `--promote-version VERIFIED_VERSION_UUID`로 승격한다.
+6. 공개 호스트에서 아래 브라우저 검사를 실행한다. 비로그인 상태의 직접 접근과 직접 참조 정적 응답을 확인하는 검사다. 로그인 상태, RSC 전환과 새로고침, 결제 경계, 광고 코드 보존은 별도로 검증한다.
+
+   ```sh
+   RESETEDU_CHROMIUM="$(command -v chromium)" node scripts/audit-live-routes.mjs
+   ```
+
+7. Pages 배포 ID, 실제로 트래픽을 받는 Worker 버전과 비율, 경로별 HTML·RSC·청크 확인 결과 및 되돌릴 버전을 `docs/production-releases.md`에 기록한다. Claude Code와 Codex는 함께 확인할 수 있도록 릴리스 소스와 기록을 Git에 남긴다. 푸시는 기존 협업 절차를 따른다.
+
+## 신규 일반 기준선의 라우팅 계약
+
+일반 신규 릴리스에는 빌드별 불변 자산 경로와 전용 고정 원본을 지정한다. 일반 HTML과 일반 Flight는 같은 배포에서 제공하고, 브라우저가 참조하는 자산 경로는 그 배포의 자산에 매핑한다. 직전 출처와 공유 경로는 기존 열린 탭과 롤백에 사용할 수 있도록 유지한다. 빌드 간 경계를 넘는 Flight 요청은 해당 경로가 자기 HTML을 새로 로드하도록 검증한다. 기존 수용자교육 및 독립 결제 자산 네임스페이스는 각각의 고정 원본이 소유한다. 이 계약은 현재 라우터에 새로 반영된 상태가 아니다.
+
+## 결제 완료와 수용자교육
+
+- 독립 결제 완료 후보는 `docs/google-ads-isolated-release.md`의 전용 프로젝트와 불변 prefix를 사용한다. 독립 HTML·자산·전체 문서 이동, 동일 공개 오리진의 Firebase 세션 및 모의 PortOne 확인을 검증한 다음 라우터를 별도로 승격한다. 현재 공개 경로의 일반 빌드 결제 완료를 교체하는 작업은 별도 릴리스로 취급한다.
+- 수용자교육은 검증된 전용 아티팩트와 `/__prison-release` 자산을 유지한다. 일반 Pages 운영 별칭을 바꾸는 방법 대신 수용자교육 전용 고정 배포와 별도 승격을 사용한다. 현재 고정 원본을 보존하고 새 대상의 신청, 관리자, 결제 진입 및 RSC 경계를 검증한다.
+- 결제 API Worker 업데이트는 `wrangler.worker.toml`과 전용 release directory를 사용한다. 일반 홈페이지 릴리스에서 운영 결제 API, 인증, 데이터베이스 버전을 함께 승격하지 않는다.
+
+## 롤백
+
+공개 경로에 문제가 있으면 배포 전 확보한 이전 Worker 버전을 트래픽 100%로 다시 승격한다. 일반 Pages 별칭도 바꾼 릴리스라면 기록한 이전 canonical Pages 배포 UUID로 별도로 롤백한다. 별칭과 두 고정 원본을 대조하고 공개 홈페이지·결제 완료·수용자교육·관리자 경로의 HTML 및 자산을 다시 확인한다. 이전과 새 산출물은 브라우저에 남은 참조와 롤백이 끝날 때까지 보존한다. 실제 결제 및 실계정 Google Ads 집계는 안전한 테스트와 구분해 기록한다.

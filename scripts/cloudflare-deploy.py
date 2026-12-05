@@ -168,6 +168,8 @@ def prepared_pages(release_dir):
     if clean_commit() != commit or not (out / "index.html").is_file():
         raise RegistrationError("빌드 이후 소스 또는 산출물이 예상과 다릅니다.")
     verify_ads_bundle(out, settings)
+    if not settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
+        verify_homepage_assets(out)
     browser_stats = run_pages_browser_checks(out, env)
     if clean_commit() != commit:
         raise RegistrationError("브라우저 테스트 이후 소스가 달라졌습니다.")
@@ -239,12 +241,16 @@ class HomepageAssets(HTMLParser):
     def __init__(self):
         super().__init__()
         self.paths = set()
+        self.references = {}
 
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
         path = fields.get("src" if tag == "script" else "href" if tag == "link" else "")
         if path and re.fullmatch(r"/_next/static/[A-Za-z0-9_./%\[\]-]+", path) and ".." not in path.split("/"):
             self.paths.add(path)
+            self.references.setdefault(path, set()).add(
+                tag if tag == "script" else f"link:{fields.get('rel', '')}"
+            )
 
 
 def public_bytes(url):
@@ -260,13 +266,18 @@ def public_bytes(url):
         raise RegistrationError("운영 자산을 확인할 수 없습니다.") from None
 
 
-def verify_homepage_assets(out):
+def homepage_assets():
     parser = HomepageAssets()
     html = public_bytes("https://resetedu.kr/")
     if html:
         parser.feed(html.decode("utf-8"))
     if not parser.paths:
         raise RegistrationError("운영 홈페이지의 공용 자산 목록을 확인할 수 없습니다.")
+    return parser
+
+
+def verify_homepage_assets(out):
+    parser = homepage_assets()
     missing = []
     for path in sorted(parser.paths):
         current = public_bytes("https://zzang1.pages.dev" + path)
@@ -275,7 +286,52 @@ def verify_homepage_assets(out):
             if not candidate.is_file() or candidate.read_bytes() != current:
                 missing.append(path)
     if missing:
-        raise RegistrationError(f"운영 홈페이지가 참조하는 공용 자산 {len(missing)}개가 후보에서 누락되거나 바뀌었습니다.")
+        raise RegistrationError(
+            f"운영 홈페이지가 참조하는 공용 자산 {len(missing)}개가 후보에서 누락되거나 바뀌었습니다.\n"
+            + "\n".join(missing)
+        )
+
+
+def audit_homepage_assets(out, fixed_deployment):
+    if not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", fixed_deployment):
+        raise RegistrationError("일반 홈페이지 고정 Pages 배포 UUID를 지정하세요.")
+    if not (out / "index.html").is_file():
+        raise RegistrationError("후보 Pages 내보내기 디렉터리를 지정하세요.")
+    fixed_origin = f"https://{fixed_deployment[:8]}.zzang1.pages.dev"
+    parser = homepage_assets()
+    candidate_parser = HomepageAssets()
+    candidate_parser.feed((out / "index.html").read_text())
+    assets = []
+    for path in sorted(parser.paths):
+        candidate = out / path.lstrip("/")
+        inputs = {
+            "public": public_bytes("https://resetedu.kr" + path),
+            "fixed": public_bytes(fixed_origin + path),
+            "canonical": public_bytes("https://zzang1.pages.dev" + path),
+            "candidate": candidate.read_bytes() if candidate.is_file() else None,
+        }
+        assets.append({
+            "path": path,
+            "references": sorted(parser.references[path]),
+            "sha256": {
+                source: hashlib.sha256(body).hexdigest() if body is not None else None
+                for source, body in inputs.items()
+            },
+            "preservation_gate": inputs["canonical"] is None or inputs["canonical"] == inputs["candidate"],
+            "public_matches_fixed": inputs["public"] is not None and inputs["public"] == inputs["fixed"],
+        })
+    missing_candidate_assets = sorted(
+        path for path in candidate_parser.paths if not (out / path.lstrip("/")).is_file()
+    )
+    passed = (bool(candidate_parser.paths) and not missing_candidate_assets
+              and all(asset["preservation_gate"] and asset["public_matches_fixed"] for asset in assets))
+    return {
+        "fixed_deployment": fixed_deployment,
+        "assets": assets,
+        "candidate_asset_count": len(candidate_parser.paths),
+        "missing_candidate_assets": missing_candidate_assets,
+        "passed": passed,
+    }
 
 
 def deploy(kind, config=None, preview_alias=None, promote_version=None, release_dir=None, rollback_id=None):
@@ -382,6 +438,9 @@ def main():
     for sub in ("workers", "pages"):
         commands.choices[sub].add_argument("--release-dir", type=Path, required=True)
     commands.add_parser("prepare-pages").add_argument("--release-dir", type=Path, required=True)
+    audit = commands.add_parser("audit-homepage-assets", help="Read-only production and local asset comparison")
+    audit.add_argument("--out", type=Path, required=True)
+    audit.add_argument("--fixed-deployment", required=True)
     workers = commands.choices["workers"]
     workers.add_argument("--config")
     worker_action = workers.add_mutually_exclusive_group()
@@ -392,6 +451,11 @@ def main():
         register(options.account, options.worker, options.project)
     elif options.command == "prepare-pages":
         prepared_pages(options.release_dir.resolve())
+    elif options.command == "audit-homepage-assets":
+        report = audit_homepage_assets(options.out.resolve(), options.fixed_deployment)
+        print(json.dumps(report, indent=2))
+        if not report["passed"]:
+            sys.exit(1)
     else:
         deploy(
             options.command,
