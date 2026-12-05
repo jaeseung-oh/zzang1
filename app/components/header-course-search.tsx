@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
 import { normalizeCourseQuery, searchHeaderCourses } from "@/lib/course/header-course-search";
 import { CourseIcon } from "./mobile-course-grid";
 import styles from "./header-course-search.module.css";
@@ -21,6 +22,7 @@ function Highlight({ text, query }: { text: string; query: string }) {
 export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?: boolean; onOpen: () => void }) {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
   const toggle = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
@@ -30,13 +32,14 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
   const [compact, setCompact] = useState(false);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
+  const [header, setHeader] = useState<HTMLElement | null>(null);
   const listOpen = focused && Boolean(query.trim());
   const results = listOpen ? searchHeaderCourses(query) : [];
 
   useEffect(() => {
     if (!compact && !focused) return;
     const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) {
+      if (event.target instanceof Node && !root.current?.contains(event.target) && !field.current?.contains(event.target)) {
         setCompact(false);
         setFocused(false);
         setActive(-1);
@@ -91,19 +94,8 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
     }
   }
 
-  return <div
-    ref={root}
-    className={`${styles.search} ${mobile ? styles.mobile : styles.desktop} ${compact ? styles.open : ""}`}
-    onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget as Node | null)) close();
-    }}
-  >
-    <button ref={toggle} type="button" className={styles.toggle} aria-label={compact ? "교육과정 검색 닫기" : "교육과정 검색 열기"}
-      aria-expanded={compact} aria-controls={`${id}-field`}
-      onClick={() => { if (compact) close(true); else { onOpen(); setCompact(true); } }}>
-      <Icon close={compact} />
-    </button>
-    <div id={`${id}-field`} className={styles.field}>
+  const searchField = (
+    <div id={`${id}-field`} ref={field} className={mobile ? styles.mobileField : styles.field}>
       <div className={styles.inputBox}>
         <Icon />
         <input ref={input} type="text" role="combobox" aria-label="교육과정 검색" aria-autocomplete="list" aria-expanded={listOpen}
@@ -140,5 +132,28 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
         </div>
       </div>}
     </div>
+  );
+
+  return <div
+    ref={root}
+    className={`${styles.search} ${mobile ? styles.mobile : styles.desktop} ${compact ? styles.open : ""}`}
+    onBlur={(event) => {
+      const destination = event.relatedTarget as Node | null;
+      if (!root.current?.contains(destination) && !field.current?.contains(destination)) close();
+    }}
+  >
+    <button ref={toggle} type="button" className={styles.toggle} aria-label={compact ? "교육과정 검색 닫기" : "교육과정 검색 열기"}
+      aria-expanded={compact} aria-controls={mobile && !compact ? undefined : `${id}-field`}
+      onClick={() => {
+        if (compact) close(true);
+        else {
+          onOpen();
+          if (mobile) setHeader(root.current?.closest("header") ?? null);
+          setCompact(true);
+        }
+      }}>
+      <Icon close={compact} />
+    </button>
+    {mobile ? compact && header && createPortal(searchField, header) : searchField}
   </div>;
 }

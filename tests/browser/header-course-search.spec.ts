@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
+import { readFileSync } from "node:fs";
 
 const queries = [
   ["재", "property-crime-prevention"], ["재산", "property-crime-prevention"],
@@ -63,6 +65,9 @@ test("search results overlay the existing header and page at desktop and mobile 
   for (const width of [2560, 1920, 1440, 1280, 1024, 768, 430, 390, 360]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");
+    const account = page.locator(".site-account-bar");
+    await expect(account.getByRole("link", { name: "로그인", exact: true })).toBeVisible();
+    await expect(account.getByRole("link", { name: "회원가입", exact: true })).toBeVisible();
     const geometry = () => page.evaluate(() => ({
       header: document.querySelector(".global-site-header")?.getBoundingClientRect().height,
       hero: document.querySelector("#home-premium-title")?.getBoundingClientRect().top,
@@ -79,11 +84,56 @@ test("search results overlay the existing header and page at desktop and mobile 
     expect(box?.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width + 1);
     expect(await geometry()).toEqual(before);
-    await expect(page.locator(".site-account-bar")).toBeVisible();
+    await expect(account.getByRole("link", { name: "로그인", exact: true })).toBeVisible();
+    await expect(account.getByRole("link", { name: "회원가입", exact: true })).toBeVisible();
     await page.getByRole("button", { name: "검색어 지우기" }).click();
     await expect(list).toHaveCount(0);
     await input.fill("재산");
     await list.locator('a[href="/courses/property-crime-prevention/"]').click();
     await expect(page).toHaveURL(/\/courses\/property-crime-prevention\/$/);
   }
+});
+
+test("signed-in account controls remain visible and the query stays in the input", async ({ page, context }) => {
+  loadEnvConfig(process.cwd());
+  const source = readFileSync("lib/firebase/client.ts", "utf8");
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || source.match(/apiKey: "([^"]+)"/)?.[1];
+  expect(apiKey).toBeTruthy();
+  const uid = "header-course-search-fixture";
+  const email = "header-course-search@example.invalid";
+  await context.addInitScript(({ apiKey, uid, email }) => {
+    if (location.hostname !== "localhost") return;
+    localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
+      uid, email, emailVerified: true, isAnonymous: false,
+      providerData: [{ providerId: "password", uid: email, email }],
+      stsTokenManager: { refreshToken: "fixture-refresh", accessToken: "fixture-access", expirationTime: Date.now() + 3600000 },
+      apiKey, appName: "[DEFAULT]",
+    }));
+  }, { apiKey, uid, email });
+  await context.route("**/*", (route) => {
+    const { hostname, pathname } = new URL(route.request().url());
+    if (hostname === "localhost") return route.continue();
+    if (hostname === "identitytoolkit.googleapis.com" && pathname.endsWith("/accounts:lookup")) {
+      const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" };
+      if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers });
+      return route.fulfill({ headers, json: { users: [{ localId: uid, email, emailVerified: true, providerUserInfo: [{ providerId: "password", rawId: email }] }] } });
+    }
+    return route.abort();
+  });
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url() + (request.postData() || "")));
+  await page.goto("/");
+  const account = page.locator(".site-account-bar");
+  await expect(account.getByRole("link", { name: "마이페이지" })).toBeVisible();
+  await expect(account.getByRole("button", { name: "로그아웃" })).toBeVisible();
+  const input = await openSearch(page);
+  const query = "송신금지91x";
+  await input.fill(query);
+  await expect(page.getByText("일치하는 교육과정이 없습니다.")).toBeVisible();
+  await expect(account.getByRole("link", { name: "마이페이지" })).toBeVisible();
+  expect(requests.some((request) => request.includes(query) || request.includes(encodeURIComponent(query)))).toBe(false);
+  expect(await page.evaluate((text) => {
+    const values = [location.href, document.cookie, ...Object.values(localStorage), ...Object.values(sessionStorage)];
+    return values.some((value) => value.includes(text));
+  }, query)).toBe(false);
 });

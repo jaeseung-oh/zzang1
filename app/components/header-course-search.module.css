@@ -1,4 +1,5 @@
 .search { color:#173968; flex:none; }
+.mobile { margin-inline-start:auto; }
 .desktop { position:relative; }
 .toggle { align-items:center; justify-content:center; width:44px; height:40px; border:1px solid #cad7e6; border-radius:10px; background:#f4f8fd; cursor:pointer; }
 .desktop .toggle { display:none; }
@@ -25,11 +26,10 @@
 .footer { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; border-top:1px solid #e2e8f0; padding:10px 12px; }
 .footer a { color:#174697; font-size:13px; font-weight:700; }
 .empty { margin:0; padding:0 12px 12px; font-size:13px; color:#52647c; }
-.mobile .field { display:none; }
-.mobile.open .field { position:absolute; z-index:90; inset:100% 12px auto; display:block; width:auto; background:white; border-radius:11px; }
-.mobile .inputBox { height:44px; }
-.mobile .inputBox input { font-size:16px; }
-.mobile .panel { width:100%; max-height:min(340px, 44dvh); }
+.mobileField { position:absolute; z-index:90; inset:100% 12px auto; width:auto; background:white; border-radius:11px; }
+.mobileField .inputBox { height:44px; }
+.mobileField .inputBox input { font-size:16px; }
+.mobileField .panel { width:100%; max-height:min(340px, 44dvh); }
 
 @media (max-width:1439px) {
   .desktop .toggle { display:flex; }
