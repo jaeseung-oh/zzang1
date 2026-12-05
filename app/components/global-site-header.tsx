@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import AuthNav from "@/app/components/auth-nav";
+import HeaderCourseSearch from "@/app/components/header-course-search";
 import { buttonClass } from "@/app/components/ui/button-styles";
 import { centerLogoPath } from "@/app/components/SealStamp";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
@@ -107,6 +108,7 @@ export default function GlobalSiteHeader() {
             <img src={centerLogoPath} alt="리셋 재범방지교육센터 로고" width={30} height={30} style={{ width: 30, height: 30 }} className="h-[30px] w-[30px] shrink-0 object-contain" />
             <span className="mobile-brand-text min-w-0 whitespace-nowrap text-[13px] font-black leading-none text-[#173968]">리셋재범방지<wbr />교육센터</span>
           </Link>
+          <HeaderCourseSearch key={pathname} mobile onOpen={closeAllMenus} />
         </div>
         <nav aria-label="모바일 빠른 메뉴" className="mobile-quick-links grid w-full grid-cols-5 gap-1">
           <Link href="/courses" onClick={closeAllMenus} className="mobile-course-trigger flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-[#EFF6FF] px-0.5 text-[11px] font-black text-[#1E3A8A]">교육과정</Link>
@@ -177,7 +179,10 @@ export default function GlobalSiteHeader() {
           ))}
         </nav>
 
-        <Link href="/courses/" onClick={closeCourseMenu} className={buttonClass("warning", "sm", "shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-black")}>교육 신청하기</Link>
+        <div className="flex shrink-0 items-center gap-3">
+          <HeaderCourseSearch key={pathname} onOpen={closeAllMenus} />
+          <Link href="/courses/" onClick={closeCourseMenu} className={buttonClass("warning", "sm", "shrink-0 whitespace-nowrap rounded-full px-4 text-sm font-black")}>교육 신청하기</Link>
+        </div>
       </div>
     </header>
   );

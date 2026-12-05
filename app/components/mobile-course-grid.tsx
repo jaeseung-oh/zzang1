@@ -17,7 +17,7 @@ const courseImageSrc: Record<string, string> = {
   "domestic-violence-prevention": "/images/%EA%B0%80%EC%A0%95%ED%8F%AD%EB%A0%A5.png",
 };
 
-function CourseIcon({ id }: { id: string }) {
+export function CourseIcon({ id }: { id: string }) {
   if (courseImageSrc[id]) {
     return <img src={courseImageSrc[id]} alt="" aria-hidden="true" className="h-full w-full object-contain" />;
   }
