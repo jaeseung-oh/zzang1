@@ -212,6 +212,12 @@ export default {
         const adminPath = /^\/admin(?:\/|$)/.test(url.pathname);
         const needsAccountBar = request.method === "GET" && !adminPath;
         function rewriteAccountBar(response) {
+            if (cutover?.general && !env.PREVIEW_ORIGIN &&
+                response.headers.get("X-Robots-Tag")?.trim().toLowerCase() === "noindex") {
+                const headers = new Headers(response.headers);
+                headers.delete("X-Robots-Tag");
+                response = new Response(response.body, { status: response.status, headers });
+            }
             if (!needsAccountBar || !response.ok || !response.headers.get("Content-Type")?.includes("text/html")) return response;
             return rewriteHtml(response, publicAccountBar(new HTMLRewriter()));
         }

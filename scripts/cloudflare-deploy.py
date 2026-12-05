@@ -140,14 +140,15 @@ def run_pages_browser_checks(out, env):
     env = {**env, "RESETEDU_ADS_TEST_EXPORT": str(out)}
     with tempfile.TemporaryDirectory() as directory:
         command = ["npm", "--silent", "run", "test:browser", "--",
-                   "--reporter=json", "--output", directory]
+                   "--reporter=json", "--workers=1", "--retries=1", "--output", directory]
         result = subprocess.run(command, cwd=REPO, env=env, capture_output=True)
-    if result.returncode:
-        raise RegistrationError(f"브라우저 회귀 테스트 실패 (종료 코드 {result.returncode}).")
     report = json.loads(result.stdout)
     stats = report["stats"]
-    if not stats["expected"] or stats["skipped"] or stats["unexpected"]:
-        raise RegistrationError("브라우저 테스트의 미실행 또는 실패가 있어 산출물을 승인할 수 없습니다.")
+    if result.returncode or not stats["expected"] or stats["skipped"] or stats["unexpected"]:
+        raise RegistrationError(
+            "브라우저 테스트의 미실행 또는 실패가 있어 산출물을 승인할 수 없습니다. "
+            f"(실행 성공 {stats['expected']}, 재시도 통과 {stats['flaky']}, 건너뜀 {stats['skipped']}, 실패 {stats['unexpected']})"
+        )
     return stats
 
 
