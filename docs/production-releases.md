@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-05 General Pages dec05d: header course search visible on desktop and labeled on mobile
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-05 05:34:29 UTC (Claude Code) |
+| Source | Pages `dcfb78b` (`main`). Router `401eeb6` (`main`), config `releases/home-cards/wrangler.toml`. |
+| Scope | Root cause: the router's legacy account-bar CSS (`.desktop-header-row > div:last-child button { display:none !important }`) hid the desktop search toggle below 1440px and the clear button at all widths. Desktop (>=1280px) now always shows the search field; the clear button is re-shown with a more specific rule in `app/globals.css`. Mobile/tablet toggle reads "교육 검색" ("닫기" when open). Header heights unchanged (116/117/119/138px). Router and account-bar injection untouched. |
+| Build | `prepare-pages --general-release-id dec05d`, clean worktree. Artifact SHA-256 `1a37ebea5849576118e589b324a374dd4f66e49fe2f8ba1d7addde9d6203016a`, receipt `~/.local/state/resetedu/release-evidence/general-dec05d/build.json`. Browser regression 84 expected, 0 unexpected, 0 skipped (new test injects the router legacy CSS). |
+| Pages | `zzang1` preview `7a0f847a-3c70-4ed5-8d86-b1c94f33a8af`. Production alias `4c92e156` unchanged. `707610b3`, `f5fa12ec`, `9a7abc3b`, `4c92e156` retained. |
+| Workers | `resetedu-home-card-release` `f5f3d244-9d48-48db-ba96-26db62b57046` at 100% (deployment `1ea2bdcc-8e57-444f-8d95-70ae65f80707`), uploaded with alias then promoted via `--promote-version` (Wrangler exit 0; routes untouched). `GENERAL_ASSET_ORIGINS` maps dec05b, dec05c, dec05d. |
+| Tests | `npm test` 345/345. Dedicated preview: verifier 9 documents / 82 assets identical; dec05b+dec05c assets 40/40 identical; browser flow, step 2. Live: search field visible at 1280/1366/1440/1920; mobile "교육 검색" button; 15 keywords unchanged, no layout shift; flow PC/mobile pass; Ads label in 2 dec05d chunks; older assets 40/40. |
+| Rollback | Preferred `--promote-version 2e02fb59-9200-4e5d-a42c-2cf70a05104f` (alias `dec05d-back`, dec05c documents, all assets kept). Alternative `18b5bb9d-be1a-44c2-9862-017c4ca8ae02`. |
+| Production verification | 2026-12-05 ~05:40 UTC: general `webpack-72bdf92452e3e80b.js?dpl=dec05d`; checkout/payment success/verify-document `667c4189145f785a`; prison/admin `3f37fbc72c5aba0d`. `www.resetedu.kr` route still pending (operator). |
+
 ## 2026-12-05 General Pages dec05c: mobile step 2 link and www redirect code
 
 | Field | Record |
