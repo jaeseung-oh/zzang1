@@ -73,6 +73,14 @@ The following features are designated critical. Any change that could affect the
 - Document verification (`/verify-document/`)
 - Account find-ID feature
 
+## Delivery principle (user directive, 2026-12-05)
+
+- Carry routine homepage changes through implementation, verification, commit, push and production deployment. Do not stop at analysis or documentation.
+- Minor issues (small UI differences, cosmetic or non-blocking findings) are not reasons to hold a deployment. Record them in `docs/HANDOFF.md` and continue.
+- Do not repeatedly ask the user about minor technical choices. Decide reasonably within the requested scope and report the decision.
+- If a critical problem appears (data loss, payment or authentication failure, a protected feature not working, a security issue), fix the cause and re-verify. Stop the deployment only when it cannot be resolved safely, keep the previous production version and rollback path, and report.
+- These principles do not override the safety rules in this file: production data safety, protected features, clean committed release source, no force push, and no printing of credentials.
+
 ## Work completion and handoff procedure
 
 After completing any work session:
