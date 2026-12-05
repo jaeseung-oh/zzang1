@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { CourseRecommendation } from "@/app/components/conversion-tools";
 import styles from "./home-premium-intro.module.css";
 
@@ -225,12 +225,30 @@ function FeatureCard({ feature, mobile = false }: { feature: ServiceFeature; mob
   );
 }
 
-const steps: { number: string; icon: IconName; mobileIcon?: IconName; title: string; mobileLines: string[]; href?: string }[] = [
+const steps: { number: string; icon: IconName; mobileIcon?: IconName; title: string; mobileLines: string[]; href?: string; mobileTarget?: string }[] = [
   { number: "01", icon: "user", title: "회원가입", mobileLines: ["회원가입"], href: "/signup/" },
-  { number: "02", icon: "search", title: "내 사건 유형 확인", mobileLines: ["내 사건", "유형 선택"], href: "#courses" },
+  { number: "02", icon: "search", title: "내 사건 유형 확인", mobileLines: ["내 사건", "유형 선택"], href: "#courses", mobileTarget: "#mobile-course-grid" },
   { number: "03", icon: "list", mobileIcon: "book", title: "필요한 교육 수준 선택", mobileLines: ["교육과정", "선택·수강"], href: "/courses/" },
   { number: "04", icon: "download", mobileIcon: "fileCheck", title: "수료증 등 양형자료 즉시 출력 및 PDF 저장", mobileLines: ["양형자료", "즉시 출력", "PDF 저장"] },
 ];
+
+// #courses is hidden below the md breakpoint, where the same case-type guide is
+// rendered as #mobile-course-grid. Keep the link's href and only redirect the
+// scroll when its own target is not displayed, clearing the sticky header.
+function scrollToVisibleTarget(event: MouseEvent<HTMLAnchorElement>, href: string, mobileTarget?: string) {
+  if (!mobileTarget) return;
+  const own = document.querySelector<HTMLElement>(href);
+  if (own && own.getClientRects().length > 0) return;
+  const target = document.querySelector<HTMLElement>(mobileTarget);
+  if (!target) return;
+  event.preventDefault();
+  const header = document.querySelector<HTMLElement>("header.global-site-header");
+  const offset = (header ? header.getBoundingClientRect().height : 0) + 8;
+  const top = target.getBoundingClientRect().top + window.scrollY - offset;
+  const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  window.history.pushState(null, "", mobileTarget);
+  window.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
+}
 
 export default function HomePremiumIntro({ children }: { children?: ReactNode }) {
   return (
@@ -302,7 +320,7 @@ export default function HomePremiumIntro({ children }: { children?: ReactNode })
                   {step.href ? <span className={styles.stepArrow}><ArrowIcon /></span> : null}
                 </>
               );
-              return <li className={styles.stepItem} key={step.number}>{step.href ? <Link href={step.href} className={styles.stepCard}>{content}</Link> : <div className={`${styles.stepCard} ${styles.stepStatic}`}>{content}</div>}{index < steps.length - 1 ? <span className={styles.connector}><ArrowIcon /></span> : null}</li>;
+              return <li className={styles.stepItem} key={step.number}>{step.href ? <Link href={step.href} className={styles.stepCard} onClick={(event) => scrollToVisibleTarget(event, step.href!, step.mobileTarget)}>{content}</Link> : <div className={`${styles.stepCard} ${styles.stepStatic}`}>{content}</div>}{index < steps.length - 1 ? <span className={styles.connector}><ArrowIcon /></span> : null}</li>;
             })}
           </ol>
           <div className={styles.mobileProcessNotice}>

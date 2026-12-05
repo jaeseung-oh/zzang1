@@ -24,6 +24,10 @@ COURSE_GUIDE_PAGES_ORIGIN = "https://9a7abc3b.zzang1.pages.dev"
 pattern = "resetedu.kr/*"
 zone_name = "resetedu.kr"
 
+[[routes]]
+pattern = "www.resetedu.kr/*"
+zone_name = "resetedu.kr"
+
 [env.preview]
 name = "resetedu-home-card-release-preview"
 workers_dev = true

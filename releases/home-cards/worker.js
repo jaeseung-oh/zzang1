@@ -1,4 +1,5 @@
 import content from "./content.json";
+import { canonicalHostRedirect } from "./canonical-host.mjs";
 import { generalReleaseRoute, validateStaticAsset } from "./general-release.mjs";
 
 import installCards from "./install-cards.txt";
@@ -171,6 +172,9 @@ async function serveCourseGuideRelease(request, env, url) {
 
 export default {
     async fetch(request, env) {
+        const hostRedirect = canonicalHostRedirect(request);
+        if (hostRedirect) return hostRedirect;
+        if (new URL(request.url).hostname.toLowerCase() === "www.resetedu.kr") return fetch(request);
         const url = new URL(request.url);
         const cutover = generalReleaseRoute(request, env, prisonPages);
         if (cutover?.redirect) {
