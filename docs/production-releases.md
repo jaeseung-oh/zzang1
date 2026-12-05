@@ -89,3 +89,16 @@ Production desktop Chromium confirmed the privacy-page opt-in, the same-origin t
 | Tests | `npm test` — 337/337 pass |
 | Rollback | 라우팅 Worker: `a728ecb0` (이전 버전). Prison Pages: `b24556ec` (전환 레이블 없는 이전 버전). |
 | Production verification | `resetedu.kr/`: webpack `667c4189145f785a` ✅. `resetedu.kr/courses/`: webpack `667c4189145f785a` ✅. `resetedu.kr/prison-education/`: webpack `3f37fbc72c5aba0d` ✅. `resetedu.kr/prison-education/payment/success/`: webpack `3f37fbc72c5aba0d`, prison prefix ✅. 수용자교육 bundle `5758-4662ac25e76a4f26.js` 에 `8QAaCN7_lMUdENTr1slE` 확인 ✅. `/dashboard/`, `/checkout/`, `/payment/success/`: 일반 빌드 ✅. account-bar 주입: 전 경로 ✅. |
+
+## 2026-12-05 Mobile process release readiness audit
+
+| Field | Record |
+|---|---|
+| Audit time | 2026-12-05T03:28Z |
+| Promotion | Pending. Candidate failed shared asset preservation |
+| Candidate | Application source `ecb3cf0`. Clean diagnostic checkout `ca12dff` |
+| Current fixed general Pages | `9a7abc3b-eb93-4c77-96a0-abca9de277e1`, reported source `3978841c` dirty |
+| Canonical Pages and fixed prison | `4c92e156-da16-4898-8be7-beb7530794f5` |
+| Payment Pages | `a5a7cae8-5807-453c-9868-3a6448ec4db0` at its direct project URL. Public payment success currently uses the fixed general Pages origin |
+| Worker state | Router `7109944f-077b-4c06-aa1f-d72cf5d69da4` at 100%. API `355ce878-caec-4da1-a8b0-9a1589ab3544` at 100% |
+| Verification and rollback references | [Release runbook](release-runbook.md). Existing fixed origins and Worker versions remain active |

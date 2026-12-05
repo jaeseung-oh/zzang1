@@ -8,6 +8,7 @@
 |---|---|---|
 | 일반 홈페이지, 과정, 인증 진입점, 일반 체크아웃, 일반 결제 완료 | `zzang1` 고정 `9a7abc3b-eb93-4c77-96a0-abca9de277e1`, webpack `667c4189145f785a` | 업로드 Git 표기 `3978841c987d9d60543491fcf1105a261f167c04`, `commit_dirty=true` |
 | `zzang1.pages.dev` 운영 별칭 | `4c92e156-da16-4898-8be7-beb7530794f5` | Cloudflare Git 표기 `4518f722ceb1e4a47050162dec5b670fd4db090f`. 수용자교육 빌드와 같은 배포 |
+| `www.resetedu.kr/` | HTTP 200, 수용자교육 빌드 webpack `3f37fbc72c5aba0d` | Pages 프로젝트의 별칭이다. 조회된 Worker 경로 `resetedu.kr/*`는 이 호스트를 포함하지 않는다. |
 | 수용자교육, 전용 체크아웃, 수용자교육 관리자 | `zzang1` 고정 `4c92e156-da16-4898-8be7-beb7530794f5`, webpack `3f37fbc72c5aba0d` | `PRISON_PAGES_ORIGIN`, `/__prison-release` |
 | 일반 관리자 `/admin/` | `Accept: text/html`일 때 수용자교육 webpack. 기본 `Accept` 응답은 일반 webpack | 라우팅 Worker의 관리자 HTML 분기에서 `fetch(request)`로 별칭에 위임 |
 | 발급문서 진위확인 | 일반 빌드의 `/verify-document/` | 과정 안내 분기가 수용자교육 분기보다 먼저 선택됨 |
@@ -16,6 +17,8 @@
 | 결제 및 Auth API Worker | `reset-edu-kakao-auth` 활성 `355ce878-caec-4da1-a8b0-9a1589ab3544` 100% | Cloudflare 배포 API |
 
 일반 Pages의 dirty 배포는 Git 표기만으로 재현할 수 없다. 기준선을 복원할 때는 원본 소스 사본, Node 버전, `package-lock.json`, 공개 빌드 설정과 비밀 주입 경로, 그리고 산출물 매니페스트를 함께 확보한다. 비밀값은 릴리스 기록에 쓰지 않는다. 해당 사본이 없으면 기존 배포와 자산을 보존하고, 깨끗한 커밋에서 별도의 신규 기준선을 만든다. 운영 원본과 동일하다는 판정에는 파일별 대조가 필요하다.
+
+일반 경로의 고정 원본은 수용자교육 빌드가 `zzang1`의 `main` 별칭을 덮으면서 일반 요청에 수용자교육 청크가 반환된 2026-12-04 장애 뒤 적용됐다. 따라서 고정 원본은 의도적으로 유지한다. 다만 관리자 HTML은 이 수정의 예외로 남았다. 브라우저와 동일한 HTML 요청은 수용자교육 webpack을 참조하고, RSC 요청이 받은 `/admin/index.txt` SHA-256은 일반 고정 원본과 일치했다.
 
 ### 2026-12-05 호환성 차이
 
@@ -45,6 +48,8 @@
      --fixed-deployment CURRENT_GENERAL_PAGES_UUID
    ```
 
+   준비 단계에서 일반 Pages의 공용 자산 보호 검사가 브라우저 검사보다 먼저 실행된다. 실패를 진단할 때는 준비 작업 트리에 남은 `out/`에 감사 명령을 실행한다. 성공한 준비 영수증은 Node·Next.js 버전, lockfile SHA-256 및 Next.js가 해석한 공개 환경변수별 SHA-256을 포함한다. 공개 설정의 원본은 확인된 환경 관리 경로에서 재주입한다.
+
 4. 공용 파일 보호와 후보 검증이 모두 성공한 경우에만 다음 배포 명령을 고려한다. 현재 별칭과 고정 원본이 다른 동안에는 먼저 별칭에 의존하는 관리자 HTML과 Flight의 출처를 해결하고 격리 라우터를 검증한다. 현재 2026-12-05 기준선에는 실패한 자산이 두 개이므로 이 승격 조건을 충족하지 못한다.
 
    ```sh
@@ -59,7 +64,7 @@
    RESETEDU_CHROMIUM="$(command -v chromium)" node scripts/audit-live-routes.mjs
    ```
 
-7. Pages 배포 ID, 실제로 트래픽을 받는 Worker 버전과 비율, 경로별 HTML·RSC·청크 확인 결과 및 되돌릴 버전을 `docs/production-releases.md`에 기록한다. Claude Code와 Codex는 함께 확인할 수 있도록 릴리스 소스와 기록을 Git에 남긴다. 푸시는 기존 협업 절차를 따른다.
+7. Pages 배포 ID, 실제로 트래픽을 받는 Worker 버전과 비율, 경로별 HTML·RSC·청크 확인 결과 및 되돌릴 버전을 `docs/production-releases.md`에 기록한다. `www.resetedu.kr`이 공개 대상이면 별도 호스트의 실제 빌드와 이동 정책도 기록한다. Claude Code와 Codex는 함께 확인할 수 있도록 릴리스 소스와 기록을 Git에 남긴다. 푸시는 기존 협업 절차를 따른다.
 
 ## 신규 일반 기준선의 라우팅 계약
 

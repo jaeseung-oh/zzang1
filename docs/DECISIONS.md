@@ -31,9 +31,9 @@
 - 교도소 교육을 별도 Pages 배포에서 서빙 가능 (별도 asset prefix 필요)
 
 **주의**:
-- `COURSE_GUIDE_PAGES_ORIGIN`에 지정된 Pages 배포와 Pages 운영 배포가 동일한 webpack hash를 가져야 함
-- 두 Pages 배포의 hash가 다르면 `/_next/` 자산 404 → Application error
-- 새 Pages 배포 후 routing Worker의 `COURSE_GUIDE_PAGES_ORIGIN`도 함께 갱신해야 함
+- 문서, RSC, 런타임과 정적 파일은 문서별 호환 빌드에서 제공한다. 기존 URL을 참조하는 탭과 롤백을 위해 이전 원본과 청크를 보존한다.
+- 일반 고정 원본을 갱신할 때는 활성 일반·수용자·결제 경로를 프리뷰에서 확인한 뒤 라우터 버전을 별도로 승격한다.
+- 운영 별칭이 고정 일반 원본과 다를 수 있다. 현재 관리자 HTML과 RSC의 출처 차이 및 준비·승격 조건은 [운영 릴리스 절차](release-runbook.md)에 기록한다.
 
 ---
 
