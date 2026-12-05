@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-05 General Pages dec05c: mobile step 2 link and www redirect code
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-05 04:58:07 UTC (Claude Code) |
+| Source | Pages `e2e024e1723df09696ba95d54f99a3197e61956c` (`main`). Router `91d79540` (`main`), config `releases/home-cards/wrangler.toml`. Both pushed to `origin/main`. |
+| Scope | Mobile how-to step 2 keeps `href="#courses"` and, when `#courses` is hidden, scrolls to `#mobile-course-grid` below the sticky header (PC unchanged). Router: `canonical-host.mjs` 301s `www.resetedu.kr` GET/HEAD to the apex with path and query; other methods pass through. No payment, auth, prison, admin or Ads code changed. |
+| Build | `prepare-pages --general-release-id dec05c` from a clean worktree of `e2e024e`; public settings identical to dec05b (24 `NEXT_PUBLIC_*` SHA-256 match). Artifact SHA-256 `0bcd09245098062c090f7dcf7c8b1bf611024a99297beab630c6d798e745a83a`, receipt `~/.local/state/resetedu/release-evidence/general-dec05c/build.json`. Browser regression 82 expected, 0 unexpected, 0 skipped. |
+| Pages | `zzang1` preview `f5fa12ec-a1dd-4b97-9c13-099807557886` (`https://f5fa12ec.zzang1.pages.dev`). Production alias `4c92e156` unchanged. `707610b3` (dec05b), `9a7abc3b`, `4c92e156` retained. |
+| Workers | `resetedu-home-card-release` `18b5bb9d-be1a-44c2-9862-017c4ca8ae02` at 100% (deployment `1639979e-7d64-430f-8fc6-de974c9af068`). Wrapper reported Wrangler exit 1: version deployed, but adding route `www.resetedu.kr/*` failed because the Worker token lacks Workers Routes edit (direct API check: HTTP 403). Route `resetedu.kr/*` unchanged. Records in `~/.local/state/resetedu/release-evidence/router-dec05c/`. |
+| Tests | `npm test` 345/345. Dedicated preview `dec05c-resetedu-home-card-release-preview` (version alias): `verify-general-cutover.py` 9 documents / 82 assets byte-identical; dec05b assets 20/20 identical; PC/mobile browser flow; step 2; search. Live after promotion: 15 routes × PC/mobile all 200 or expected login redirect, 0 page errors, 0 `/_next/` 4xx; step 2 mobile lands at grid top 146px under header bottom 138px (Pixel 5, 320px), PC still `#courses`; 15 search keywords; Ads label in 2 live dec05c chunks; dec05b assets 20/20 still served. |
+| Rollback | Preferred: `--promote-version 3945f097-719a-4ed8-b4f7-980553ae39f2` (alias `dec05c-back`, config `wrangler.general-dec05c-rollback.toml`): dec05b documents, dec05b and dec05c assets kept. Alternative: `aae45977-3f2c-4003-8365-5aa2a0b1ec08`. |
+| Production verification | 2026-12-05 ~05:05 UTC: general routes `webpack-0e912279a07f4938.js?dpl=dec05c`; checkout/payment success/verify-document `667c4189145f785a`; prison/admin `3f37fbc72c5aba0d`. `www.resetedu.kr/` still 200 with prison build until the route is added by an operator. Serving production traffic. |
+
 ## 2026-12-05 General Pages dec05b: mobile how-to redesign and header course search
 
 | Field | Record |

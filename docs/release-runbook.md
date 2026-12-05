@@ -2,18 +2,19 @@
 
 ## 공개 경로와 운영 기준선
 
-아래 값은 2026-12-05 Cloudflare API 및 공개 HTTPS 응답에서 확인했다. 작업을 시작할 때 ID와 트래픽을 다시 조회한다. `zzang1.pages.dev` 별칭과 고정 배포 호스트는 각각 기록한다.
+아래 값은 2026-12-05 Cloudflare API 및 공개 HTTPS 응답에서 확인했다. 2026-12-05 04:58Z 이후 일반 문서는 신규 격리 릴리스 `dec05c`가 제공한다(아래 첫 행). 결제 완료·체크아웃 문서·진위확인은 계속 `9a7abc3b`다. 최신 ID는 [운영 릴리스 기록](production-releases.md)을 우선한다. 작업을 시작할 때 ID와 트래픽을 다시 조회한다. `zzang1.pages.dev` 별칭과 고정 배포 호스트는 각각 기록한다.
 
 | 대상 | 운영 관측 | 출처 |
 |---|---|---|
+| 일반 홈페이지, 과정, 로그인·가입, 칼럼, 후기 (2026-12-05 04:58Z~) | `zzang1` 프리뷰 고정 `f5fa12ec-a1dd-4b97-9c13-099807557886`, webpack `0e912279a07f4938`, 자산 `/__general-dec05c/` | `e2e024e`, `GENERAL_RELEASE_ID=dec05c`. 이전 `dec05b`(`707610b3`) 자산도 계속 매핑 |
 | 일반 홈페이지, 과정, 인증 진입점, 일반 체크아웃, 일반 결제 완료 | `zzang1` 고정 `9a7abc3b-eb93-4c77-96a0-abca9de277e1`, webpack `667c4189145f785a` | 업로드 Git 표기 `3978841c987d9d60543491fcf1105a261f167c04`, `commit_dirty=true` |
 | `zzang1.pages.dev` 운영 별칭 | `4c92e156-da16-4898-8be7-beb7530794f5` | Cloudflare Git 표기 `4518f722ceb1e4a47050162dec5b670fd4db090f`. 수용자교육 빌드와 같은 배포 |
-| `www.resetedu.kr/` | HTTP 200, 수용자교육 빌드 webpack `3f37fbc72c5aba0d` | Pages 프로젝트의 별칭이다. 조회된 Worker 경로 `resetedu.kr/*`는 이 호스트를 포함하지 않는다. |
+| `www.resetedu.kr/` | HTTP 200, 수용자교육 빌드 webpack `3f37fbc72c5aba0d` | Pages 프로젝트 커스텀 도메인으로 `zzang1` 운영 별칭을 직접 받는다. 라우터 코드에는 301 처리가 들어 있으나 Worker 경로 `www.resetedu.kr/*`가 아직 등록되지 않았다. 아래 "www 리디렉션" 참조. |
 | 수용자교육, 전용 체크아웃, 수용자교육 관리자 | `zzang1` 고정 `4c92e156-da16-4898-8be7-beb7530794f5`, webpack `3f37fbc72c5aba0d` | `PRISON_PAGES_ORIGIN`, `/__prison-release` |
 | 일반 관리자 `/admin/` | `Accept: text/html`일 때 수용자교육 webpack. 기본 `Accept` 응답은 일반 webpack | 라우팅 Worker의 관리자 HTML 분기에서 `fetch(request)`로 별칭에 위임 |
 | 발급문서 진위확인 | 일반 빌드의 `/verify-document/` | 과정 안내 분기가 수용자교육 분기보다 먼저 선택됨 |
 | 결제 완료 독립 Pages | `resetedu-payment-success`의 `a5a7cae8-5807-453c-9868-3a6448ec4db0`, webpack `73bb1cdbbca2519a` | `a63a83c3605c91c692eb605ec10825764ca1fb5a`, `/__payment-release-ga-20261204a`. 프로젝트 직접 URL에서만 독립 빌드 확인 |
-| 라우팅 Worker | `resetedu-home-card-release` 활성 `7109944f-077b-4c06-aa1f-d72cf5d69da4` 100% | Cloudflare 버전 바인딩으로 두 고정 원본 확인. 공개 `/payment/success/`는 일반 고정 원본 |
+| 라우팅 Worker | `resetedu-home-card-release` 활성 `18b5bb9d-be1a-44c2-9862-017c4ca8ae02` 100% (2026-12-05 04:58Z, 이전 `aae45977`, 그 이전 `7109944f`) | Cloudflare 버전 바인딩으로 두 고정 원본 확인. 공개 `/payment/success/`는 일반 고정 원본 |
 | 결제 및 Auth API Worker | `reset-edu-kakao-auth` 활성 `355ce878-caec-4da1-a8b0-9a1589ab3544` 100% | Cloudflare 배포 API |
 
 일반 Pages의 dirty 배포는 Git 표기만으로 재현할 수 없다. 기준선을 복원할 때는 원본 소스 사본, Node 버전, `package-lock.json`, 공개 빌드 설정과 비밀 주입 경로, 그리고 산출물 매니페스트를 함께 확보한다. 비밀값은 릴리스 기록에 쓰지 않는다. 해당 사본이 없으면 기존 배포와 자산을 보존하고, 깨끗한 커밋에서 별도의 신규 기준선을 만든다. 운영 원본과 동일하다는 판정에는 파일별 대조가 필요하다.
@@ -96,6 +97,13 @@ Next.js 15.5.14의 클라이언트 Flight 요청은 빌드의 `deploymentId`에�
 ## 신규 일반 기준선의 라우팅 계약
 
 일반 신규 릴리스에는 빌드별 불변 자산 경로와 전용 고정 원본을 지정한다. 일반 HTML과 일반 Flight는 같은 배포에서 제공하고, 브라우저가 참조하는 자산 경로는 그 배포의 자산에 매핑한다. 직전 출처와 공유 경로는 기존 열린 탭과 롤백에 사용할 수 있도록 유지한다. 빌드 간 경계를 넘는 Flight 요청은 해당 경로가 자기 HTML을 새로 로드하도록 검증한다. 기존 수용자교육 및 독립 결제 자산 네임스페이스는 각각의 고정 원본이 소유한다. 이 계약은 현재 라우터에 새로 반영된 상태가 아니다.
+
+## www 리디렉션
+
+- 대표 도메인은 `https://resetedu.kr`이다. `www.resetedu.kr`에는 별도 용도가 없다. 결제 `redirectUrl`은 `NEXT_PUBLIC_APP_ORIGIN`이고, 카카오·네이버 콜백과 PortOne 웹훅은 API Worker의 workers.dev 주소, canonical은 `metadataBase`의 apex다. API Worker의 `APP_EXTRA_ORIGINS`에 남은 www는 CORS 허용일 뿐이므로 유지한다.
+- 라우터의 [`canonical-host.mjs`](../releases/home-cards/canonical-host.mjs)는 www의 GET·HEAD만 경로와 전체 쿼리(gclid, n_*, utm_*, PortOne 반환값)를 보존해 301로 보낸다. POST 등은 기존처럼 원본으로 통과시킨다. 대상 apex는 다시 리디렉션하지 않으므로 반복이 생기지 않는다.
+- 경로 등록에는 zone의 **Workers Routes 편집** 권한이 필요하다. 저장된 Worker 토큰에는 이 권한이 없다(2026-12-05 API 403). 그래서 `wrangler deploy`는 새 버전을 100%로 올린 뒤 트리거 단계에서 종료 코드 1을 반환한다. 운영자가 대시보드의 Workers & Pages → `resetedu-home-card-release` → Settings → Domains & Routes에서 경로 `www.resetedu.kr/*`(zone `resetedu.kr`)를 추가하면 바로 동작한다. 또는 토큰에 해당 권한을 추가한 뒤 `register`로 다시 등록한다.
+- 등록 후 `curl -sI https://www.resetedu.kr/courses/?gclid=t`가 `301` 및 `location: https://resetedu.kr/courses/?gclid=t`인지 확인한다.
 
 ## 결제 완료와 수용자교육
 

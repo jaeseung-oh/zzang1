@@ -4,6 +4,44 @@
 
 ---
 
+## GitHub 동기화, 모바일 2단계 링크, www 리디렉션, 검색 검증 (일반 Pages dec05c)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-05T05:10Z |
+| 운영 | 일반 Pages `f5fa12ec`(dec05c), 라우터 `18b5bb9d` 100%. 결제·진위확인 `9a7abc3b`, 수용자·관리자 `4c92e156` 유지 |
+| 원격 | `main`, `release/general-dec05b-router` push 완료(일반 push). 이 인수인계 커밋도 push |
+| 자동 배포 | `zzang1`은 GitHub 연동이지만 `production_deployments_enabled=false`. main push는 `idle`, 운영 별칭 불변. 라우터는 wrangler 전용 |
+
+### 완료한 작업
+
+- GitHub 동기화: push 전후 Pages 운영 별칭 `4c92e156`과 라우터 활성 버전이 바뀌지 않음을 확인했다. `release/general-dec05b-router`의 Git 프리뷰 빌드는 실패하지만 운영과 무관하다(Codex 때부터 동일).
+- 모바일 이용방법 2단계(`e2e024e`): `href="#courses"`는 유지했다. `#courses`가 보이지 않으면 `#mobile-course-grid`로 sticky 헤더 높이 + 8px를 빼고 스크롤한다. PC는 기존 동작 그대로다.
+- www(`e2e024e`, `91d7954`): 라우터가 www의 GET·HEAD를 경로·쿼리 유지 301로 apex에 보낸다. 다른 메서드는 통과시킨다. 결정은 DECISIONS `OPS-003`에 기록했다.
+- dec05c를 Codex 절차(prepare-pages → Pages 프리뷰 → 전용 프리뷰 Worker 검증 → 롤백 버전 업로드 → 승격)로 반영했다. 상세 내용과 롤백은 [운영 릴리스 기록](production-releases.md)에 있다.
+
+### 미완료 작업
+
+- **www 경로 미등록**: Worker 토큰에 Workers Routes 편집 권한이 없다(API 403). 운영자가 대시보드에서 `resetedu-home-card-release`에 경로 `www.resetedu.kr/*`를 추가해야 한다. 절차는 [운영 릴리스 절차](release-runbook.md)의 "www 리디렉션"에 있다. 그 전까지 www는 기존처럼 수용자교육 빌드를 보여 준다. 다음 `wrangler deploy`(같은 토큰)도 트리거 단계에서 종료 코드 1을 낸다. 버전 자체는 반영되므로 기록을 확인한다.
+- 실결제, 실로그인(카카오·네이버·이메일), 관리자 로그인 후 기능, 실제 Google Ads·네이버 전환 집계는 검증하지 않았다(계정·결제 권한 없음).
+- PC에서 `#courses` 이동 시 섹션 상단 여백 일부가 sticky 헤더 아래에 놓인다. 기존 동작이며 PC 무변경 요청에 따라 손대지 않았다.
+- 롤백 대비 Pages `707610b3`, `f5fa12ec`, `9a7abc3b`, `4c92e156`은 삭제하지 않는다.
+- 이 환경의 Chromium은 `FONTCONFIG_FILE=/tmp/resetedu-mobile-fonts.conf` 없이 한글 페이지에서 크래시한다.
+
+### 테스트 결과
+
+| 범위 | 실제 결과 |
+|---|---|
+| `npm test` | 345/345 통과 (신규 4건: www 리디렉션, 2단계 링크) |
+| prepare-pages 브라우저 회귀 | 82 expected, 0 unexpected, 0 skipped |
+| 전용 프리뷰 라우터 | 문서 9·자산 82 바이트 일치, dec05b 자산 20/20 일치, PC·모바일 흐름 통과 |
+| 운영 Chromium (PC 1280·모바일 390) | 15개 경로 × 2: 200 또는 비로그인 로그인 이동, page error 0, `/_next/` 4xx 0, 계정 띠 존재 |
+| 모바일 2단계 | Pixel 5·320px에서 영역 상단 146px, 헤더 하단 138px(가림 없음). PC 1280은 `#courses` 유지 |
+| 검색 15개 키워드 | 모두 기대 결과. 재산·절도·장물·재물손괴(띄어쓰기 포함)→재산범죄, 사기→사기·재산범죄·디지털범죄, 횡령·배임→기업범죄·재산범죄, 강제추행→성범죄, 불법촬영→디지털성범죄, 음주→음주운전, 학폭→학교폭력, 마약→마약중독, 수감자→수용자. 헤더 높이·본문 위치 변화 0. 입력 중 요청은 동일 출처 아이콘 이미지 4종뿐 |
+| Google Ads 라벨 | 운영 dec05c 청크 2개에 존재 |
+
+---
+
 ## 모바일 이용방법 개편 + 헤더 교육과정 검색 운영 반영 (Codex 중단 세션 인계)
 
 | 항목 | 현재 상태 |

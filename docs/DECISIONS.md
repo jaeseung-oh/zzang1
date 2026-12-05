@@ -193,3 +193,14 @@ nav[aria-label="계정 메뉴"]:not([data-account-bar-release]):not(.site-accoun
 일반 구매 전환을 위해 공용 정적 자산을 교체할 필요가 없는 독립 문서 방식을 선택했다. 기존 공개 오리진에서 인증과 광고 유입 상태를 이용한다. 전용 청크 prefix와 native navigation으로 다른 Next.js 빌드 간 RSC 병합을 피한다. 운영 올바른 경로와 ID를 확인한 후에만 연결할 수 있다.
 
 방법 비교, 자산 목록, 배포와 복구 계획은 [독립 릴리스 기록](google-ads-isolated-release.md)에 있다.
+
+---
+
+## [OPS-003] www.resetedu.kr은 apex로 301 리디렉션
+
+**결정**: 대표 도메인은 `https://resetedu.kr`이다. 라우팅 Worker가 `www.resetedu.kr`의 GET·HEAD만 같은 경로와 쿼리로 301 응답한다. 다른 메서드는 리디렉션하지 않는다.
+
+**이유**: www는 Pages 커스텀 도메인으로 `zzang1` 운영 별칭(수용자교육 빌드)을 직접 받아 apex와 다른 첫 화면을 보여 줬다. www에 의존하는 결제·인증·광고 경로는 없다. 301 응답은 POST를 GET으로 바꿀 수 있으므로 GET·HEAD만 옮긴다.
+
+**제약사항**: Worker 경로 `www.resetedu.kr/*` 등록에는 Workers Routes 편집 권한이 필요하다([운영 릴리스 절차](release-runbook.md)의 "www 리디렉션").
+
