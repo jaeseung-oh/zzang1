@@ -151,6 +151,28 @@ def run_pages_browser_checks(out, env):
     return stats
 
 
+def pages_build_provenance(env):
+    # Use the same Next.js production dotenv resolution as the build process.
+    command = """
+const { createHash } = require("node:crypto");
+require("@next/env").loadEnvConfig(process.cwd(), false, { info() {}, error() {} });
+const publicVariables = Object.fromEntries(
+  Object.keys(process.env).filter(name => name.startsWith("NEXT_PUBLIC_")).sort()
+    .map(name => [name, createHash("sha256").update(process.env[name]).digest("hex")])
+);
+process.stdout.write(JSON.stringify({
+  node: process.version, next: require("next/package.json").version, publicVariables
+}));
+"""
+    output = subprocess.check_output(
+        ["node", "-e", command], cwd=REPO, env={**env, "NODE_ENV": "production"},
+        stderr=subprocess.DEVNULL,
+    )
+    provenance = json.loads(output)
+    provenance["lockfile_sha256"] = hashlib.sha256((REPO / "package-lock.json").read_bytes()).hexdigest()
+    return provenance
+
+
 def prepared_pages(release_dir):
     commit = clean_commit()
     out = REPO / "out"
@@ -160,6 +182,7 @@ def prepared_pages(release_dir):
         raise RegistrationError("저장소 외부의 새 산출물 보존 디렉터리를 지정하세요.")
     settings = public_pages_settings()
     env = {**os.environ, **settings}
+    provenance = pages_build_provenance(env)
     run_checked(["npm", "test"], "정적 회귀 테스트")
     build = subprocess.run(["npm", "run", "build"], cwd=REPO, env=env,
                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -180,6 +203,7 @@ def prepared_pages(release_dir):
         raise RegistrationError("보존 산출물의 체크섬이 다릅니다.")
     receipt = {"commit": commit, "project": "zzang1", "build": ["npm", "run", "build"],
                "settings": settings, "artifact_sha256": checksum,
+               "provenance": provenance,
                "tests": ["npm test", "npm run test:browser"], "browser_stats": browser_stats,
                "built_at": datetime.now(timezone.utc).isoformat()}
     (release_dir / "build.json").write_text(json.dumps(receipt, indent=2) + "\n")

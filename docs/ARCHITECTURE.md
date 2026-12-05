@@ -3,6 +3,8 @@
 리셋 재범방지교육센터(resetedu.kr) 시스템 전체 구조를 기록한다.
 소스코드에 근거하여 작성되었으며, 구조가 변경되면 함께 갱신한다.
 
+현재 배포 ID, 응답 유형별 예외 경로, 검증 및 롤백 명령은 [운영 릴리스 절차](release-runbook.md)를 따른다. 일반 Pages 고정 원본과 `zzang1.pages.dev` 운영 별칭은 별도로 관리된다. 2026-12-05 조회에서 운영 별칭은 수용자교육 빌드였으며, 공개 일반 결제 완료 URL은 일반 고정 빌드에서 제공됐다.
+
 ---
 
 ## 전체 구조 개요
@@ -15,7 +17,8 @@ resetedu.kr  ←── Cloudflare (DNS + CDN)
 [라우팅 Worker: resetedu-home-card-release]
     ├── 홈페이지 (/) ───────────→ COURSE_GUIDE_PAGES_ORIGIN (Pages 고정 배포)
     ├── 교도소 교육 (/prison-*) → PRISON_PAGES_ORIGIN (Pages 고정 배포)
-    └── 기타 모든 경로 ─────────→ Cloudflare Pages (zzang1 운영 배포)
+    ├── 일반 문서와 자산 ──────→ COURSE_GUIDE_PAGES_ORIGIN (Pages 고정 배포)
+    └── 관리자 HTML 등 예외 ────→ Cloudflare Pages (zzang1 운영 별칭)
                                       (fetch(request) 패스스루)
 
 [공통] 라우팅 Worker는 모든 HTML 응답에 account bar CSS/마크업 주입
@@ -71,17 +74,17 @@ resetedu.kr  ←── Cloudflare (DNS + CDN)
 |------|------|
 | 위치 | `releases/home-cards/worker.js` |
 | 설정 파일 | `releases/home-cards/wrangler.toml` |
-| 배포 명령 | `CLOUDFLARE_API_TOKEN=... npx wrangler deploy --config wrangler-no-routes.toml` (루트 없는 임시 toml 사용) |
+| 배포 명령 | `npm run cf:deploy`에 추적된 라우터 config, 릴리스 디렉터리 및 롤백 버전을 전달. 프리뷰 및 승격 절차는 운영 릴리스 문서 참조 |
 | 담당 도메인 | `resetedu.kr/*` 전체 |
 
 **동작 방식**
 1. 모든 `resetedu.kr` 요청을 가로챔
 2. 홈페이지(`/`, `/?*`)는 `COURSE_GUIDE_PAGES_ORIGIN`에서 HTML을 fetch → HTMLRewriter로 account bar 삽입 후 반환
 3. 교도소 교육 경로는 `PRISON_PAGES_ORIGIN`에서 fetch
-4. `/_next/` 정적 자산은 `fetch(request)`로 Pages 운영 배포에 패스스루
-5. 나머지는 `fetch(request)` 패스스루
+4. 일반 `/_next/` 자산과 일반 RSC는 일반 고정 원본에서 응답하고, `/__prison-release/` 자산은 수용자교육 고정 원본에서 응답
+5. 관리자 HTML과 네이버 추적 프레임은 예외적으로 Pages 운영 별칭에 위임
 
-**주의**: `COURSE_GUIDE_PAGES_ORIGIN`에 지정된 Pages 배포와 Pages 운영 배포는 반드시 동일한 webpack 해시를 공유해야 한다. 불일치 시 `/_next/` 자산 404 → Application error 발생.
+**주의**: HTML, Flight, 브라우저가 참조하는 JavaScript 및 CSS는 해당 문서와 호환되는 빌드에 속해야 한다. 현재 관리자 HTML과 RSC가 서로 다른 원본을 사용하므로 운영 별칭을 일반 홈페이지 배포만으로 교체하기 전에 이 경계를 검증해야 한다.
 
 **account bar 삽입 방식**
 - `account-bar-legacy.txt` → `<head>` 에 `<style>` 태그로 삽입
