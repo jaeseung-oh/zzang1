@@ -112,6 +112,7 @@ a.stepCard:hover { transform:translateY(-2px); border-color:#aab9ca; box-shadow:
 .stepArrow svg,.connector svg { width:18px; height:18px; }
 .connector { position:absolute; z-index:2; top:68px; right:-18px; width:20px; height:20px; border-radius:50%; background:#fff; color:#9badc0; display:grid; place-items:center; }
 .stepStatic { cursor:default; }
+.mobileStepIcon,.stepCard>.mobileStepLabel,.mobileProcessNotice { display:none; }
 @media (max-width:1023px) {
   .heroGrid { width:min(100% - 40px,1180px); grid-template-columns:minmax(0,1.35fr) minmax(380px,.9fr); gap:20px; }
   .hero h1 { font-size:clamp(38px,4.8vw,46px); }
@@ -190,17 +191,26 @@ a.stepCard:hover { transform:translateY(-2px); border-color:#aab9ca; box-shadow:
   .featureBenefit { padding-top:9px; font-size:12.5px; }
   .featureNotice { margin-top:10px; font-size:12px; }
   .featureLabel { margin-bottom:7px; font-size:10px; }.featureNote { font-size:11.5px; }
-  .process { padding:56px 20px 64px; }
-  .process h2 { font-size:28px; }
-  .stepGrid { grid-template-columns:1fr; gap:0; margin-top:27px; padding-left:0; }
-  .stepItem { padding-bottom:12px; }
-  .stepItem::before { content:""; position:absolute; left:39px; top:64px; bottom:-3px; width:1px; background:#cbd5e1; }
-  .stepItem:last-child::before { display:none; }
-  .stepCard { min-height:96px; padding:17px 18px 17px 78px; }
-  .stepTop { position:absolute; left:17px; top:17px; flex-direction:column-reverse; gap:5px; }
-  .stepTop>span { font-size:9px; }.stepIcon { width:44px; height:44px; }.stepIcon svg { width:22px; height:22px; }
-  .stepCard>p { margin:21px 28px 0 0; font-size:15.5px; }
-  .stepArrow { right:17px; bottom:35px; }.connector { display:none; }
+  .process { padding:16px 20px; }
+  .process h2 { font-size:21px; line-height:26px; }
+  .stepGrid { gap:12px; margin-top:10px; }
+  .stepCard { height:100%; min-height:0; padding:0; border:0; border-radius:8px; background:transparent; text-align:center; }
+  a.stepCard:hover { transform:none; box-shadow:none; }
+  .stepTop { flex-direction:column-reverse; gap:3px; }
+  .stepTop>span { font-size:10px; line-height:14px; }
+  .stepIcon { width:36px; height:36px; border-radius:50%; }
+  .stepIcon svg { width:20px; height:20px; }
+  .stepStatic .stepIcon { background:var(--navy); color:#fff; }
+  .stepCard .desktopStep,.stepArrow { display:none; }
+  .stepIcon.mobileStepIcon { display:grid; }
+  .stepCard>.mobileStepLabel { display:block; margin:3px 0 0; font-size:12px; line-height:15px; }
+  .mobileStepLabel span { display:block; white-space:nowrap; }
+  .connector { top:12px; right:-12px; width:12px; height:12px; background:transparent; color:#53647a; pointer-events:none; }
+  .connector svg { width:12px; height:12px; }
+  .mobileProcessNotice { display:flex; justify-content:center; align-items:flex-start; gap:6px; margin-top:10px; padding:6px; border-radius:8px; background:#edf2f8; color:var(--navy); }
+  .mobileProcessNotice svg { flex:none; width:16px; height:16px; }
+  .mobileProcessNotice strong { display:block; font-size:13px; font-weight:800; line-height:17px; }
+  .mobileProcessNotice small { display:block; color:#53647a; font-size:11px; line-height:14px; }
 }
 @media (max-width:374px) {
   .heroGrid { padding-left:18px; padding-right:18px; }

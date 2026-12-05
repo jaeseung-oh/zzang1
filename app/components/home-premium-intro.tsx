@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { CourseRecommendation } from "@/app/components/conversion-tools";
 import styles from "./home-premium-intro.module.css";
 
-type IconName = "clock" | "book" | "files" | "filePen" | "message" | "download" | "user" | "search" | "list";
+type IconName = "clock" | "book" | "files" | "filePen" | "fileCheck" | "message" | "download" | "user" | "search" | "list";
 
 export function LineIcon({ name }: { name: IconName }) {
   const paths: Record<IconName, ReactNode> = {
@@ -13,6 +13,7 @@ export function LineIcon({ name }: { name: IconName }) {
     book: <><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H11v16H6.5A2.5 2.5 0 0 0 4 21.5z"/><path d="M20 5.5A2.5 2.5 0 0 0 17.5 3H13v16h4.5a2.5 2.5 0 0 1 2.5 2.5z"/><path d="m15.2 10.7 1.3 1.3 2.5-3"/></>,
     files: <><path d="M7 3h8l4 4v11H7zM15 3v4h4M4 6v15h12M10 10h6m-6 4h6"/></>,
     filePen: <><path d="M15 21H5V3h9l4 4v3M14 3v4h4M8 10h4m-4 4h2"/><path d="m13 20 .8-3.4 5-5a1.6 1.6 0 0 1 2.3 2.3l-5 5L13 20Zm4.5-7.1 2.3 2.3"/></>,
+    fileCheck: <><path d="M5 3h9l5 5v13H5zM14 3v5h5"/><path d="m8 14 2.5 2.5 5-5"/></>,
     message: <><path d="M4 4h16v12H9l-5 4z"/><path d="M8 9h8M8 12h5"/></>,
     download: <><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5M4 19h16"/></>,
     user: <><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.7-4 2.7-6 6-6 2.2 0 3.9.9 4.9 2.7M18 10v7M14.5 13.5h7"/></>,
@@ -224,11 +225,11 @@ function FeatureCard({ feature, mobile = false }: { feature: ServiceFeature; mob
   );
 }
 
-const steps: { number: string; icon: IconName; title: string; href?: string }[] = [
-  { number: "01", icon: "user", title: "회원가입", href: "/signup/" },
-  { number: "02", icon: "search", title: "내 사건 유형 확인", href: "#courses" },
-  { number: "03", icon: "list", title: "필요한 교육 수준 선택", href: "/courses/" },
-  { number: "04", icon: "download", title: "수료증 등 양형자료 즉시 출력 및 PDF 저장" },
+const steps: { number: string; icon: IconName; mobileIcon?: IconName; title: string; mobileLines: string[]; href?: string }[] = [
+  { number: "01", icon: "user", title: "회원가입", mobileLines: ["회원가입"], href: "/signup/" },
+  { number: "02", icon: "search", title: "내 사건 유형 확인", mobileLines: ["내 사건", "유형 선택"], href: "#courses" },
+  { number: "03", icon: "list", mobileIcon: "book", title: "필요한 교육 수준 선택", mobileLines: ["교육과정", "선택·수강"], href: "/courses/" },
+  { number: "04", icon: "download", mobileIcon: "fileCheck", title: "수료증 등 양형자료 즉시 출력 및 PDF 저장", mobileLines: ["양형자료", "즉시 출력", "PDF 저장"] },
 ];
 
 export default function HomePremiumIntro({ children }: { children?: ReactNode }) {
@@ -287,10 +288,27 @@ export default function HomePremiumIntro({ children }: { children?: ReactNode })
           <h2 id="home-process-title">이용방법</h2>
           <ol className={styles.stepGrid}>
             {steps.map((step, index) => {
-              const content = <><div className={styles.stepTop}><span>STEP {step.number}</span><div className={styles.stepIcon}><LineIcon name={step.icon} /></div></div><p>{step.title}</p>{step.href ? <span className={styles.stepArrow}><ArrowIcon /></span> : null}</>;
+              const content = (
+                <>
+                  <div className={styles.stepTop}>
+                    <span>STEP {step.number}</span>
+                    <div className={`${styles.stepIcon} ${step.mobileIcon ? styles.desktopStep : ""}`}><LineIcon name={step.icon} /></div>
+                    {step.mobileIcon ? <div className={`${styles.stepIcon} ${styles.mobileStepIcon}`}><LineIcon name={step.mobileIcon} /></div> : null}
+                  </div>
+                  <p className={styles.desktopStep}>{step.title}</p>
+                  <p className={styles.mobileStepLabel}>
+                    {step.mobileLines.map((line) => <span key={line}>{line}</span>)}
+                  </p>
+                  {step.href ? <span className={styles.stepArrow}><ArrowIcon /></span> : null}
+                </>
+              );
               return <li className={styles.stepItem} key={step.number}>{step.href ? <Link href={step.href} className={styles.stepCard}>{content}</Link> : <div className={`${styles.stepCard} ${styles.stepStatic}`}>{content}</div>}{index < steps.length - 1 ? <span className={styles.connector}><ArrowIcon /></span> : null}</li>;
             })}
           </ol>
+          <div className={styles.mobileProcessNotice}>
+            <LineIcon name="clock" />
+            <p><strong>약 1시간 이내 교육 수료 및 즉시 발급</strong><small>(기본과정 기준)</small></p>
+          </div>
         </div>
       </section>
     </div>
