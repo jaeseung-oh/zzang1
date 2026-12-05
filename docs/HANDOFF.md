@@ -4,6 +4,48 @@
 
 ---
 
+## 모바일 이용방법 개편 + 헤더 교육과정 검색 운영 반영 (Codex 중단 세션 인계)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-05T04:45Z (운영 승격 자체는 Codex 04:16:37Z) |
+| 최종 커밋 | 이 인수인계 커밋 (직전 `15964f5` 라우터 설정 동기화) |
+| 운영 상태 | `resetedu.kr` 일반 화면이 dec05b 빌드로 서비스 중. 라우팅 Worker `aae45977` 100% |
+| 원격 | 시작 시 origin/main보다 1개 앞섬(`6f4b3e7`). 이 세션 커밋 포함 미푸시. `release/general-dec05b-router` 브랜치도 미푸시 |
+
+### 경위
+
+- Codex는 `8c3d4a1`·`483dce4`(헤더 검색), `fffa7ce`·`12b1a28`(격리 일반 릴리스), `6f4b3e7`(hydration 전 카드 복제 제거)를 커밋하고, Pages 프리뷰 `707610b3`을 만든 뒤 라우팅 Worker를 04:16:37Z에 운영 승격했다. 이후 용량 소진으로 승격 후 검증·기록·잠금 해제 없이 종료됐다.
+- 작업 산출물: `/tmp/resetedu-cutover-search.r2KuKE/` (배포 기록 JSON, 라우터 worktree), `~/.local/state/resetedu/release-evidence/general-dec05b/` (빌드 영수증·아티팩트).
+
+### 완료한 작업 (이 세션)
+
+- 추가 배포 없이 운영을 읽기 전용으로 검증했다. 결과와 롤백 절차는 [운영 릴리스 기록](production-releases.md) 2026-12-05 dec05b 항목.
+- `main`의 `releases/home-cards/wrangler.toml`을 운영 버전 설정(`GENERAL_RELEASE_ID=dec05b` 등)과 일치시키고 자산 보존 롤백 설정을 추가했다(`15964f5`). 이전에는 운영 설정이 릴리스 브랜치에만 있어 `main`에서 라우터를 배포하면 개편이 되돌아갈 수 있었다.
+- CHANGELOG 및 운영 릴리스 기록을 추가했다.
+
+### 미완료 작업
+
+- GitHub 푸시: `main`과 `release/general-dec05b-router` 모두 사용자 승인 필요.
+- 실결제·실로그인·광고 전환 집계는 실행하지 않았다. 결제 완료 경로는 기존 일반 원본(`9a7abc3b`)에서 계속 서비스된다.
+- `www.resetedu.kr/` 루트는 기존과 같이 수용자교육 빌드를 서비스해 새 헤더·이용방법이 보이지 않는다(이번 변경 이전부터의 상태, 별도 판단 필요).
+- 기존 HANDOFF 미완료 사항(2단계 `#courses` 링크가 모바일에서 숨은 대상으로 이동, 수용자 Pages 배포 방식 개선)은 그대로 남아 있다.
+- 롤백 대비로 Pages `707610b3`, `9a7abc3b`, `4c92e156`은 삭제하지 않는다.
+- 이 환경에서 Chromium은 기본 폰트 설정에서 한글 페이지 렌더 중 크래시한다. `FONTCONFIG_FILE=/tmp/resetedu-mobile-fonts.conf`를 지정하면 정상 동작한다.
+
+### 테스트 결과
+
+| 범위 | 실제 결과 |
+|---|---|
+| `npm test` | 341/341 통과 (라우터 설정 변경 전후 각 1회) |
+| 운영 Chromium 읽기 전용 (PC 1280·모바일 390) | 13개 경로 × 2 프로필 HTTP 200 또는 비로그인 시 정상 로그인 이동, page error 0, `/_next/` 4xx 0, 계정 띠 존재. API·외부·쓰기 요청 차단 |
+| 운영 이동 흐름 (PC·Pixel 5) | 검색 “절도” → 재산범죄 상세 → 뒤로/앞으로/새로고침, 수용자교육 진입 후 뒤로가기 홈 복귀, 관리자·체크아웃·결제완료 200. 오류 0 |
+| 운영 화면 육안 | 모바일 이용방법 4단계·“약 1시간 이내” 문구, 모바일 검색(“음주”), PC 검색(“사기” 3건) 확인 |
+| Google Ads 라벨 | 운영 `/__general-dec05b/` 청크 2개에서 `8QAaCN7_lMUdENTr1slE` 확인 |
+| `npm run test:browser` | 이 세션 미실행 (Codex 빌드 영수증: 82 expected, 0 unexpected) |
+
+---
+
 ## 운영 릴리스 기준선 조사 및 배포 검사 강화
 
 | 항목 | 현재 상태 |

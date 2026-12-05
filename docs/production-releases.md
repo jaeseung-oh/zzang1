@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-05 General Pages dec05b: mobile how-to redesign and header course search
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-05 04:16:37 UTC (Worker promotion by Codex; session ended before this record. Recorded and verified by Claude Code at ~04:40 UTC) |
+| Source | General Pages: `12b1a287cd74d07baeee6aa4af399a9f6576242a` (detached release checkout). Router: `eaadf48e8c016e4d4988b58f6b03155b8918f996` on `release/general-dec05b-router`, config `releases/home-cards/wrangler.general-dec05b.toml`. `main` carries the same worker.js (`6f4b3e7`) and, from `15964f5`, the same router vars in `wrangler.toml`. |
+| Scope | Mobile how-to 4-step section with “약 1시간 이내 교육 수료 및 즉시 발급” (`9489298`, `ecb3cf0`); header course search (`8c3d4a1`, `483dce4`); isolated general release routing `/__general-dec05b/` (`fffa7ce`, `12b1a28`); no home-card cloning before hydration (`6f4b3e7`). Checkout, payment success, verify-document, API and naver-tracking stay on the legacy general origin; admin and prison education stay on the prison origin. |
+| Build | `prepare-pages --general-release-id dec05b`; settings `RESETEDU_GENERAL_RELEASE_ID=dec05b`, `RESETEDU_RELEASE_ASSET_PREFIX=/__general-dec05b`, approved Ads label. Node v22.16.0, Next 15.5.14. Artifact SHA-256 `e11fcac7d0a33ce5ad55a3c332911b596ded5b7e4052b501a86027c36b5eef94`, receipt `~/.local/state/resetedu/release-evidence/general-dec05b/artifact/build.json`. Build browser regression 82 expected, 0 unexpected, 0 skipped. |
+| Pages | `zzang1` preview deployment `707610b3-5156-4682-8eef-399bc682a39a` (`https://707610b3.zzang1.pages.dev`). Pages production alias unchanged. Legacy general `9a7abc3b` and prison `4c92e156` retained and still bound. |
+| Workers | `resetedu-home-card-release` `aae45977-3f2c-4003-8365-5aa2a0b1ec08` at 100% (deployment `cd0bdc12-9acd-4d0f-b4e9-da06de717052`). Codex check record `cutover-approved-checks.json` lists verified preview version `d0c0ecac-1f7d-4f7c-859b-f70c67ba2d35`; its relation to the final hydration-fix upload was not re-verified by Claude Code. API Worker `reset-edu-kakao-auth` unchanged. |
+| Tests | Pre-promotion (Codex): router preview equivalence 9 documents / 82 assets, PC and mobile browser flow. Post-promotion (Claude Code): `npm test` 341/341; live read-only Chromium PC and mobile on 13 routes each, all HTTP 200 or expected login redirect, no page errors or `/_next/` 4xx; search → course detail → back/forward/reload, prison entry and back; Ads label `8QAaCN7_lMUdENTr1slE` present in live `/__general-dec05b/` chunks. No real payment, login or ad-conversion transaction. |
+| Rollback | Fast: redeploy previous Worker version `7109944f-077b-4c06-aa1f-d72cf5d69da4` (old tabs on dec05b would lose `/__general-dec05b/` assets). Preferred: promote uploaded rollback version `3173d7a8-8d04-494f-9ec4-5ac5610759d0` (config `wrangler.general-dec05b-rollback.toml`, commit `d3e7eed`): documents return to `9a7abc3b` while dec05b assets stay served. Keep `707610b3` and `9a7abc3b` undeleted. |
+| Production verification | 2026-12-05 ~04:40 UTC: `resetedu.kr/`, `/courses/`, `/login/`, `/signup/`, course detail use `webpack-322b80a35f67994d.js?dpl=dec05b`; `/checkout/`, `/payment/success/`, `/verify-document/` use legacy `webpack-667c4189145f785a.js`; `/prison-education/`, `/admin/prison-education/` use prison `webpack-3f37fbc72c5aba0d.js`. `www.resetedu.kr/` still serves the prison build at its root (pre-existing, unchanged). Serving production traffic. |
+
 ## 2026-12-04 Homepage layout recovery
 
 | Field | Record |
