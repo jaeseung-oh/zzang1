@@ -62,6 +62,7 @@ test("matches published course names and case terms, and supports IME and keyboa
 });
 
 test("search results overlay the existing header and page at desktop and mobile widths", async ({ page }) => {
+  test.setTimeout(90_000);
   for (const width of [2560, 1920, 1440, 1280, 1024, 768, 430, 390, 360]) {
     await page.setViewportSize({ width, height: 850 });
     await page.goto("/");

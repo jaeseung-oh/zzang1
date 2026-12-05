@@ -35,6 +35,33 @@
 
 ## 일반 홈페이지 변경의 준비와 승격
 
+신규 격리 후보에서는 `zzang1`의 별도 프리뷰 배포 UUID를 일반 원본으로 사용한다. `main`의 GitHub 자동 운영 배포는 2026-12-05 차단했다. 이 설정 변경 후 정식 Pages 별칭 `4c92e156` 및 도메인 연결이 그대로인 것을 확인하고 검증된 소스를 GitHub에 동기화했다.
+
+```sh
+python3 scripts/cloudflare-deploy.py prepare-pages --general-release-id RELEASE_ID \
+  --release-dir /absolute/private/general-release
+npm run cf:deploy:pages -- --preview --release-dir /absolute/private/general-release \
+  --rollback-id CURRENT_PAGES_ALIAS_UUID
+python3 scripts/verify-general-cutover.py --router ROUTER_PREVIEW --general NEW_FIXED_PAGES \
+  --legacy https://9a7abc3b.zzang1.pages.dev --prison https://4c92e156.zzang1.pages.dev --id RELEASE_ID
+```
+
+준비 명령은 공개 Google 태그의 로컬 테스트 입력 두 개를 요구한다. 프리뷰 업로드와 고정 UUID 확인 후에는 기존 라우터 설정에서 `COURSE_GUIDE_PAGES_ORIGIN`과 `PRISON_PAGES_ORIGIN`을 보존하고, `GENERAL_RELEASE_ID`, `GENERAL_PAGES_ORIGIN`, `GENERAL_ASSET_ORIGINS`를 설정한 새 설정 커밋에서 Worker 프리뷰를 만든다. 마지막 값은 릴리스 ID에서 고정 Pages 호스트로 매핑하는 JSON 문자열이다. 두 출처에서 받는 자산의 상태, MIME, 바이트를 대조하고 로그인·결제·관리자 및 기존 탭의 네비게이션을 프리뷰에서 검증한 뒤 승격한다.
+
+| 경로 | 격리 후보의 문서와 자산 소유권 |
+|---|---|
+| 일반 교육·홈페이지·일반 인증 화면 | 문서와 같은 배포 ID의 RSC는 신규 일반 원본. 새 JS·CSS는 `/__general-RELEASE_ID/_next/static/` |
+| 이전 일반 JS·CSS | `/_next/static/`는 기존 고정 Pages. 다른 신규 릴리스의 prefix는 명시적으로 보존한 원본으로 연결 |
+| 관리자 | 일반 관리자 HTML 및 RSC는 현재 관리자 HTML을 제공하는 수용자교육 고정 원본. 수용자교육 관리자는 기존 전용 분기 |
+| 수용자교육 | 기존 고정 원본과 `/__prison-release/` |
+| 체크아웃·결제 완료·발급문서 진위확인 | 기존 일반 고정 원본. 결제·인증 API Worker는 기존 별도 대상 |
+
+Next.js 15.5.14의 클라이언트 Flight 요청은 빌드의 `deploymentId`에서 `x-deployment-id` 헤더를 설정한다. 새 라우터 후보는 빌드 경계를 넘는 Flight 요청을 문서 URL로 돌려보낸다. 긴급 롤백은 직전 활성 Worker 버전으로 복귀한다. 이미 열린 신규 탭까지 계속 지원하려면 현재 자산 원본 매핑을 유지하고 문서 포인터만 이전 버전으로 바꾼 롤백 Worker를 프리뷰에서 별도로 확인한다.
+
+이전 고정 Pages는 삭제 대상에서 제외한다. 공개 HTML 79개에서 직접 확인한 JS·CSS 87개는 `~/.local/state/resetedu/release-evidence/legacy-general-9a7abc3b-observed`에 MIME과 SHA-256 매니페스트를 함께 보관했다. 이 보관본은 확인된 파일을 복구하는 데 사용할 수 있다. 동적 청크 전체 및 이전 dirty 소스 재현을 입증하는 전체 아카이브는 아직 확보되지 않았다.
+
+### 기존 canonical 배포 경로
+
 1. `git fetch origin`, `git status -sb`로 협업 상태를 확인한다. 릴리스용 격리 체크아웃을 만들고 의존성은 해당 커밋의 lockfile로 설치한다. 소스 SHA, 브랜치, 릴리스 태그, Node 버전 및 공개 빌드 설정을 기록한다.
 2. 일반·수용자·결제 원본과 현재 라우터 버전을 확보한다. 공개 HTML과 RSC 요청이 어디로 가는지 확인하고, 열려 있는 이전 탭에서도 기존 정적 청크가 계속 응답해야 한다. 일반 Pages 별칭의 현재 용도를 확인하기 전에는 일반 관리자나 수용자교육 간접 의존성을 옮기지 않는다.
 3. 공개 태그 테스트 파일 두 개를 로컬 경로로 지정하고 깨끗한 체크아웃에서 다음 명령을 실행한다. 브라우저 테스트의 결제 및 광고 요청은 격리된 모의 응답으로 검증한다.
