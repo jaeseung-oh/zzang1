@@ -173,7 +173,7 @@ process.stdout.write(JSON.stringify({
     return provenance
 
 
-def prepared_pages(release_dir):
+def prepared_pages(release_dir, general_release_id=None):
     commit = clean_commit()
     out = REPO / "out"
     if out.exists() or out.is_symlink():
@@ -181,6 +181,11 @@ def prepared_pages(release_dir):
     if release_dir.exists() or release_dir.is_relative_to(REPO):
         raise RegistrationError("저장소 외부의 새 산출물 보존 디렉터리를 지정하세요.")
     settings = public_pages_settings()
+    if general_release_id:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", general_release_id):
+            raise RegistrationError("일반 Pages 릴리스 ID 형식을 확인하세요.")
+        settings.update(RESETEDU_GENERAL_RELEASE_ID=general_release_id,
+                        RESETEDU_RELEASE_ASSET_PREFIX=f"/__general-{general_release_id}")
     env = {**os.environ, **settings}
     provenance = pages_build_provenance(env)
     run_checked(["npm", "test"], "정적 회귀 테스트")
@@ -191,7 +196,13 @@ def prepared_pages(release_dir):
     if clean_commit() != commit or not (out / "index.html").is_file():
         raise RegistrationError("빌드 이후 소스 또는 산출물이 예상과 다릅니다.")
     verify_ads_bundle(out, settings)
-    if not settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
+    if general_release_id:
+        namespace = out / f"__general-{general_release_id}"
+        html = (out / "index.html").read_text()
+        if f"/__general-{general_release_id}/_next/static/" not in html:
+            raise RegistrationError("일반 홈페이지 HTML에 릴리스 전용 자산 경로가 없습니다.")
+        shutil.copytree(out / "_next", namespace / "_next")
+    elif not settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
         verify_homepage_assets(out)
     browser_stats = run_pages_browser_checks(out, env)
     if clean_commit() != commit:
@@ -218,7 +229,7 @@ def verify_ads_bundle(out, settings):
         raise RegistrationError("Pages 번들에 승인된 Google Ads 구매 전환 레이블이 없습니다.")
 
 
-def verify_pages_artifact(release_dir, commit):
+def verify_pages_artifact(release_dir, commit, *, preview=False):
     receipt = json.loads((release_dir / "build.json").read_text())
     if receipt.get("commit") != commit or receipt.get("project") != "zzang1":
         raise RegistrationError("빌드 소스 커밋 또는 Pages 프로젝트가 다릅니다.")
@@ -230,7 +241,13 @@ def verify_pages_artifact(release_dir, commit):
         raise RegistrationError("필수 브라우저 테스트 검증 기록이 없습니다.")
     settings = receipt.get("settings", {})
     verify_ads_bundle(out, settings)
-    if settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
+    release_id = settings.get("RESETEDU_GENERAL_RELEASE_ID", "")
+    if preview:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", release_id) or settings.get(
+            "RESETEDU_RELEASE_ASSET_PREFIX"
+        ) != f"/__general-{release_id}":
+            raise RegistrationError("일반 Pages 전용 프리뷰 산출물이 필요합니다.")
+    elif settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
         raise RegistrationError("수용자교육 산출물은 일반 Pages 운영 주소로 배포할 수 없습니다.")
     return out
 
@@ -358,12 +375,13 @@ def audit_homepage_assets(out, fixed_deployment):
     }
 
 
-def deploy(kind, config=None, preview_alias=None, promote_version=None, release_dir=None, rollback_id=None):
+def deploy(kind, config=None, preview_alias=None, promote_version=None, release_dir=None, rollback_id=None,
+           pages_preview=False):
     commit = clean_commit()
     if not rollback_id or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", rollback_id):
         raise RegistrationError("배포 대상의 현행 버전 또는 배포 UUID를 롤백 지점으로 지정하세요.")
     release_dir = release_dir.resolve()
-    out = verify_pages_artifact(release_dir, commit) if kind == "pages" else None
+    out = verify_pages_artifact(release_dir, commit, preview=pages_preview) if kind == "pages" else None
     target = "zzang1"
     if kind == "workers":
         config = config or "wrangler.worker.toml"
@@ -396,6 +414,11 @@ def deploy(kind, config=None, preview_alias=None, promote_version=None, release_
         "workers": ["deploy", "--config", config or "wrangler.worker.toml"],
         "pages": ["pages", "deploy", str(out), "--project-name", "zzang1", "--branch", "main", "--commit-hash", commit],
     }
+    if pages_preview:
+        settings = json.loads((release_dir / "build.json").read_text())["settings"]
+        commands["pages"] = ["pages", "deploy", str(out), "--project-name", "zzang1",
+                             "--branch", "general-" + settings["RESETEDU_GENERAL_RELEASE_ID"],
+                             "--commit-hash", commit]
     if preview_alias:
         commands["workers"] = [
             "versions", "upload", "--config", config or "wrangler.worker.toml",
@@ -418,13 +441,15 @@ def deploy(kind, config=None, preview_alias=None, promote_version=None, release_
         WRANGLER_LOG_SANITIZE="true",
     )
     before = production_state(kind, target, account, token)
-    if kind == "pages":
+    if kind == "pages" and not pages_preview:
         verify_homepage_assets(out)
     if not verify_rollback(kind, before, rollback_id):
         raise RegistrationError("지정한 롤백 지점이 현재 운영 버전과 다릅니다.")
     record = {"target": target, "kind": kind, "commit": commit, "before": before,
               "config": config, "requested_preview_alias": preview_alias,
-              "requested_worker_version": promote_version, "time": datetime.now(timezone.utc).isoformat()}
+              "requested_worker_version": promote_version,
+              "requested_pages_preview": settings["RESETEDU_GENERAL_RELEASE_ID"] if pages_preview else None,
+              "time": datetime.now(timezone.utc).isoformat()}
     receipt_path.write_text(json.dumps(record, indent=2) + "\n")
     with tempfile.TemporaryDirectory() as directory:
         log = Path(directory) / "wrangler.log"
@@ -445,7 +470,9 @@ def deploy(kind, config=None, preview_alias=None, promote_version=None, release_
         receipt_path.write_text(json.dumps(record, indent=2) + "\n")
     if result.returncode:
         raise RegistrationError(f"{kind} Wrangler 종료 코드 {result.returncode}. 운영 상태와 릴리스 기록을 확인하세요.")
-    if kind == "pages" and (record["after"]["commit"] != commit or record["after"]["id"] == before["id"]):
+    if pages_preview and record["after"] != before:
+        raise RegistrationError("Pages 프리뷰 업로드 후 운영 별칭이 변경됐습니다. 기록을 확인하세요.")
+    if kind == "pages" and not pages_preview and (record["after"]["commit"] != commit or record["after"]["id"] == before["id"]):
         raise RegistrationError("새 Pages 배포의 운영 반영이 아직 확인되지 않았습니다. 릴리스 기록을 확인하세요.")
     print(f"{kind} Wrangler 명령 및 운영 상태 조회 완료.")
 
@@ -461,7 +488,10 @@ def main():
         commands.add_parser(sub).add_argument("--rollback-id", required=True)
     for sub in ("workers", "pages"):
         commands.choices[sub].add_argument("--release-dir", type=Path, required=True)
-    commands.add_parser("prepare-pages").add_argument("--release-dir", type=Path, required=True)
+    prepare = commands.add_parser("prepare-pages")
+    prepare.add_argument("--release-dir", type=Path, required=True)
+    prepare.add_argument("--general-release-id")
+    commands.choices["pages"].add_argument("--preview", action="store_true")
     audit = commands.add_parser("audit-homepage-assets", help="Read-only production and local asset comparison")
     audit.add_argument("--out", type=Path, required=True)
     audit.add_argument("--fixed-deployment", required=True)
@@ -474,7 +504,7 @@ def main():
     if options.command == "register":
         register(options.account, options.worker, options.project)
     elif options.command == "prepare-pages":
-        prepared_pages(options.release_dir.resolve())
+        prepared_pages(options.release_dir.resolve(), options.general_release_id)
     elif options.command == "audit-homepage-assets":
         report = audit_homepage_assets(options.out.resolve(), options.fixed_deployment)
         print(json.dumps(report, indent=2))
@@ -488,6 +518,7 @@ def main():
             getattr(options, "promote_version", None),
             getattr(options, "release_dir", None),
             options.rollback_id,
+            getattr(options, "preview", False),
         )
 
 

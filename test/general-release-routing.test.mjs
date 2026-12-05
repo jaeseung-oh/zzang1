@@ -1,0 +1,51 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { generalReleaseRoute, validateStaticAsset } from "../releases/home-cards/general-release.mjs";
+
+const env = {
+    GENERAL_RELEASE_ID: "r1",
+    GENERAL_PAGES_ORIGIN: "https://new.pages.dev",
+    COURSE_GUIDE_PAGES_ORIGIN: "https://legacy.pages.dev",
+    PRISON_PAGES_ORIGIN: "https://prison.pages.dev",
+    GENERAL_ASSET_ORIGINS: JSON.stringify({ r1: "https://new.pages.dev", r0: "https://older.pages.dev" }),
+};
+const prisonPages = new Set(["/prison-education/", "/admin/prison-education/", "/verify-document/"]);
+const route = (path, headers, bindings = env) =>
+    generalReleaseRoute(new Request("https://resetedu.kr" + path, { headers }), bindings, prisonPages);
+const flight = (id) => id ? { RSC: "1", "x-deployment-id": id } : { RSC: "1" };
+
+test("general documents and current Flight share the new fixed original", () => {
+    assert.equal(route("/").origin, env.GENERAL_PAGES_ORIGIN);
+    assert.equal(route("/courses/index.txt", flight("r1")).origin, env.GENERAL_PAGES_ORIGIN);
+    assert.deepEqual(route("/courses/index.txt?_rsc=x&selected=1", flight()), {
+        redirect: "https://resetedu.kr/courses/?selected=1",
+    });
+});
+
+test("legacy and previously namespaced assets retain their origins through rollback", () => {
+    assert.equal(route("/_next/static/chunks/old.js").origin, env.COURSE_GUIDE_PAGES_ORIGIN);
+    assert.deepEqual(route("/__general-r1/_next/static/chunks/new.js"), {
+        asset: "/_next/static/chunks/new.js", origin: env.GENERAL_PAGES_ORIGIN,
+    });
+    assert.equal(route("/__general-r0/_next/static/css/older.css", {}, { ...env, GENERAL_RELEASE_ID: "" }).origin,
+        "https://older.pages.dev");
+    assert.equal(route("/__general-unknown/_next/static/chunks/x.js").origin, null);
+});
+
+test("admin HTML and nested Flight are pinned together while payment retains the previous release", () => {
+    assert.equal(route("/admin/").origin, env.PRISON_PAGES_ORIGIN);
+    assert.equal(route("/admin/users/index.txt", flight()).origin, env.PRISON_PAGES_ORIGIN);
+    assert.equal(route("/admin/index.txt", flight("r1")).redirect, "https://resetedu.kr/admin/");
+    assert.equal(route("/admin/prison-education/"), null);
+    assert.equal(route("/payment/success/").origin, env.COURSE_GUIDE_PAGES_ORIGIN);
+    assert.equal(route("/payment/success/index.txt", flight("r1")).redirect, "https://resetedu.kr/payment/success/");
+    assert.equal(route("/verify-document/").origin, env.COURSE_GUIDE_PAGES_ORIGIN);
+});
+
+test("assets reject HTML fallback, redirects and incorrect types", () => {
+    const response = (type, status = 200) => new Response(null, { status, headers: { "Content-Type": type } });
+    assert.equal(validateStaticAsset(response("text/html"), "/_next/static/x.js").status, 404);
+    assert.equal(validateStaticAsset(response("application/javascript", 307), "/_next/static/x.js").status, 404);
+    assert.equal(validateStaticAsset(response("application/javascript"), "/_next/static/x.css").status, 404);
+    assert.equal(validateStaticAsset(response("text/css"), "/_next/static/x.css").status, 200);
+});

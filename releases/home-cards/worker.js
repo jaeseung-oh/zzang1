@@ -1,4 +1,5 @@
 import content from "./content.json";
+import { generalReleaseRoute, validateStaticAsset } from "./general-release.mjs";
 
 import installCards from "./install-cards.txt";
 import courseIcons from "./course-icons.txt";
@@ -171,10 +172,35 @@ async function serveCourseGuideRelease(request, env, url) {
 export default {
     async fetch(request, env) {
         const url = new URL(request.url);
+        const cutover = generalReleaseRoute(request, env, prisonPages);
+        if (cutover?.redirect) {
+            return new Response(null, { status: 307, headers: { Location: cutover.redirect, "Cache-Control": "no-store" } });
+        }
+        if (cutover?.asset) {
+            if (!cutover.origin) return new Response(null, { status: 404 });
+            return validateStaticAsset(await forward(request, cutover.origin, cutover.asset), cutover.asset);
+        }
+        if (cutover && !cutover.origin) return new Response(null, { status: 503 });
+        if (cutover?.general) {
+            env = { ...env, COURSE_GUIDE_PAGES_ORIGIN: cutover.origin };
+        }
+        if (cutover?.admin) {
+            const upstream = await forward(request, cutover.origin, url.pathname);
+            if (!upstream.ok || request.method !== "GET" || !upstream.headers.get("Content-Type")?.includes("text/html")) return upstream;
+            const rewriter = new HTMLRewriter().on("body", {
+                element(element) { element.append(prisonAdminMenu, { html: true }); },
+            });
+            const headers = new Headers(upstream.headers);
+            headers.set("Cache-Control", "no-store");
+            return rewriteHtml(new Response(upstream.body, { status: upstream.status, headers }), rewriter);
+        }
+        if (cutover?.origin && url.pathname === "/naver-tracking/") {
+            return forward(request, cutover.origin, url.pathname);
+        }
         if (url.pathname === "/naver-tracking/") return fetch(request);
         // These routes must load the document for their own build before fetching chunks.
         const flightPath = url.pathname.replace(/(?:\/index)?\.txt$/, "/");
-        if (request.method === "GET" && request.headers.get("RSC") === "1" &&
+        if (!cutover?.general && request.method === "GET" && request.headers.get("RSC") === "1" &&
             flightPath !== url.pathname && (flightPath === "/courses/" || prisonPages.has(flightPath))) {
             url.pathname = flightPath;
             url.searchParams.delete("_rsc");

@@ -22,6 +22,7 @@ const nextConfig: NextConfig = {
   experimental: { cpus: 1 },
   output: "export",
   assetPrefix: process.env.RESETEDU_RELEASE_ASSET_PREFIX || undefined,
+  deploymentId: process.env.RESETEDU_GENERAL_RELEASE_ID || undefined,
   trailingSlash: true,
   images: {
     unoptimized: true,

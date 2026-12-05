@@ -1,0 +1,56 @@
+const releaseIdPattern = /^[a-z0-9][a-z0-9-]{0,47}$/;
+const assetPathPattern = /^\/__general-([a-z0-9-]+)(\/_next\/static\/.+)$/;
+
+function isPaymentPath(path) {
+    return /^\/(?:checkout|payment)(?:\/|$)/.test(path);
+}
+
+export function generalReleaseRoute(request, env, prisonPages) {
+    if (!["GET", "HEAD"].includes(request.method)) return null;
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const namespaced = path.match(assetPathPattern);
+    if (namespaced) {
+        const [, id, asset] = namespaced;
+        const origins = JSON.parse(env.GENERAL_ASSET_ORIGINS || "{}");
+        return { asset, origin: Object.hasOwn(origins, id) ? origins[id] : null };
+    }
+    if (path.startsWith("/__general-")) return { asset: path, origin: null };
+    if (!env.GENERAL_RELEASE_ID) return null;
+    if (path.startsWith("/_next/static/")) {
+        return { asset: path, origin: env.COURSE_GUIDE_PAGES_ORIGIN };
+    }
+    if (path.startsWith("/__course-guide-release/_next/static/")) {
+        return { asset: path.slice("/__course-guide-release".length), origin: env.COURSE_GUIDE_PAGES_ORIGIN };
+    }
+    if (path.startsWith("/__prison-release/")) return null;
+
+    const flight = request.headers.get("RSC") === "1" && path.endsWith(".txt");
+    const page = path.replace(/\/index\.(?:html|txt)$/, "/").replace(/\.txt$/, "/").replace(/\/?$/, "/");
+    const prison = prisonPages.has(page) && page !== "/verify-document/";
+    const admin = /^\/admin(?:\/|$)/.test(page);
+    const legacy = isPaymentPath(page) || /^\/api(?:\/|$)/.test(page) || page === "/verify-document/" || page === "/naver-tracking/";
+    const isolated = prison || admin || legacy;
+    const expected = isolated ? null : env.GENERAL_RELEASE_ID;
+    if (flight && (request.headers.get("x-deployment-id") !== expected || prison)) {
+        url.pathname = page;
+        url.searchParams.delete("_rsc");
+        return { redirect: url.href };
+    }
+    if (prison) return null;
+    if (admin) return { origin: env.PRISON_PAGES_ORIGIN, admin };
+    if (legacy) return { origin: env.COURSE_GUIDE_PAGES_ORIGIN };
+    if (!releaseIdPattern.test(env.GENERAL_RELEASE_ID)) return { origin: null };
+    return { origin: env.GENERAL_PAGES_ORIGIN, general: true };
+}
+
+export function validateStaticAsset(response, path) {
+    const type = response.headers.get("Content-Type") || "";
+    const expected = path.endsWith(".css") ? /(?:^|\s)text\/css\b/i
+        : /\.(?:js|mjs)$/.test(path) ? /(?:javascript|ecmascript)/i : null;
+    if (response.status === 404 || (response.status >= 300 && response.status < 400 && response.status !== 304) ||
+        (response.ok && (/text\/html/i.test(type) || (expected && !expected.test(type))))) {
+        return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+    }
+    return response;
+}
