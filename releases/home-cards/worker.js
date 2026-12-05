@@ -259,12 +259,15 @@ export default {
 <style id="course-premium-styles">${coursePremiumCss}</style>`;
             rewriter.on("head", { element(element) { element.append(catalogStyles, { html: true }); } });
         }
-        const pageMarkup = isHome ? markup : `
+        // New general builds render the approved cards in React. Cloning those
+        // nodes before hydration races the client and invalidates its tree.
+        const pageMarkup = isHome ? (cutover?.general ? "" : markup) : `
 ${coursePremiumContent}
 <script>${installCoursePremium}</script>`;
-        const response = rewriter
-            .on("body", { element(element) { element.append(pageMarkup, { html: true }); } })
-            .transform(upstream);
+        if (pageMarkup) {
+            rewriter.on("body", { element(element) { element.append(pageMarkup, { html: true }); } });
+        }
+        const response = rewriter.transform(upstream);
         const headers = new Headers(response.headers);
         headers.set("Cache-Control", "no-store");
         if (isHome) headers.set("X-ResetEdu-Home-Cards", "approved");
