@@ -3117,3 +3117,9 @@ body.reset-user-ui main :where(p, li, dd) {
     overflow-y: auto;
   }
 }
+
+/* The router's legacy account-bar CSS hides every button in the desktop
+   header's last group. Keep the course search clear button visible there. */
+body:not(.reset-admin-route) > .global-site-header .desktop-header-row > div:last-child [data-header-course-search] button[data-search-clear] {
+  display: grid !important;
+}

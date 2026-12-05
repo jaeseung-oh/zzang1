@@ -138,3 +138,30 @@ test("signed-in account controls remain visible and the query stays in the input
     return values.some((value) => value.includes(text));
   }, query)).toBe(false);
 });
+
+test("search is visibly offered at every width, even with the router's legacy header CSS", async ({ page }) => {
+  test.setTimeout(90_000);
+  // Production pages also carry the routing Worker's legacy account-bar CSS.
+  const legacyCss = readFileSync("releases/home-cards/account-bar-legacy.txt", "utf8");
+  for (const width of [1920, 1440, 1366, 1280, 1024, 768, 390, 320]) {
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/");
+    await page.addStyleTag({ content: legacyCss });
+    const input = page.getByRole("combobox", { name: "교육과정 검색", exact: true });
+    if (width >= 1280) {
+      await expect(input).toBeVisible();
+      await expect(page.getByRole("button", { name: "교육과정 검색 열기" })).toBeHidden();
+      await input.fill("절도");
+      await expect(page.getByRole("button", { name: "검색어 지우기" })).toBeVisible();
+    } else {
+      const toggle = page.getByRole("button", { name: "교육과정 검색 열기" });
+      await expect(toggle).toBeVisible();
+      await expect(toggle).toContainText("교육 검색");
+      const box = await toggle.boundingBox();
+      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+      await toggle.click();
+      await expect(input).toBeVisible();
+      await expect(page.getByRole("button", { name: "교육과정 검색 닫기" })).toContainText("닫기");
+    }
+  }
+});

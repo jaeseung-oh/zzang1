@@ -106,7 +106,7 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
           onChange={(event) => setSearch(event.target.value)} onKeyDown={onKeyDown}
           onCompositionStart={() => { composing.current = true; }}
           onCompositionEnd={(event) => { composing.current = false; setSearch(event.currentTarget.value); }} />
-        {value && <button type="button" className={styles.clear} aria-label="검색어 지우기"
+        {value && <button type="button" data-search-clear className={styles.clear} aria-label="검색어 지우기"
           onClick={() => { setSearch(""); input.current?.focus(); }}><Icon close /></button>}
       </div>
       {listOpen && <div className={styles.panel}>
@@ -136,6 +136,7 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
 
   return <div
     ref={root}
+    data-header-course-search
     className={`${styles.search} ${mobile ? styles.mobile : styles.desktop} ${compact ? styles.open : ""}`}
     onBlur={(event) => {
       const destination = event.relatedTarget as Node | null;
@@ -153,6 +154,7 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
         }
       }}>
       <Icon close={compact} />
+      {mobile ? <span className={styles.toggleText} aria-hidden="true">{compact ? "닫기" : "교육 검색"}</span> : null}
     </button>
     {mobile ? compact && header && createPortal(searchField, header) : searchField}
   </div>;

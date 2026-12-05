@@ -1,10 +1,12 @@
 .search { color:#173968; flex:none; }
-.mobile { margin-inline-start:auto; }
+.mobile { flex:none; width:clamp(104px, 36vw, 200px); margin-inline-start:auto; justify-self:end; }
 .desktop { position:relative; }
 .toggle { align-items:center; justify-content:center; width:44px; height:40px; border:1px solid #cad7e6; border-radius:10px; background:#f4f8fd; cursor:pointer; }
 .desktop .toggle { display:none; }
-.mobile .toggle { display:flex; height:30px; }
-.field { position:relative; width:clamp(220px, 17vw, 250px); }
+.mobile .toggle { display:flex; justify-content:flex-start; gap:6px; width:100%; height:30px; padding:0 10px; white-space:nowrap; overflow:hidden; }
+.toggleText { font-size:12px; font-weight:800; line-height:1; letter-spacing:-0.01em; }
+.mobile .toggle svg { width:15px; height:15px; flex:none; }
+.field { position:relative; width:clamp(190px, 16vw, 250px); }
 .inputBox { display:flex; align-items:center; gap:8px; height:40px; padding:0 10px; border:1px solid #cad7e6; border-radius:11px; background:#f4f8fd; }
 .inputBox:focus-within { border-color:#2457c5; box-shadow:0 0 0 2px #2457c526; }
 .inputBox > svg { flex:none; color:#44648a; }
@@ -31,8 +33,3 @@
 .mobileField .inputBox input { font-size:16px; }
 .mobileField .panel { width:100%; max-height:min(340px, 44dvh); }
 
-@media (max-width:1439px) {
-  .desktop .toggle { display:flex; }
-  .desktop .field { display:none; }
-  .desktop.open .field { position:absolute; z-index:90; display:block; top:calc(100% + 7px); right:0; width:240px; }
-}
