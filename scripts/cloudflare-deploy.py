@@ -141,7 +141,7 @@ def run_pages_browser_checks(out, env):
     env = {**env, "CI": "1", "RESETEDU_ADS_TEST_EXPORT": str(out)}
     with tempfile.TemporaryDirectory() as directory:
         command = ["npm", "--silent", "run", "test:browser", "--",
-                   "--reporter=json", "--workers=1", "--retries=1", "--output", directory]
+                   "--reporter=json", "--workers=2", "--retries=1", "--output", directory]
         result = subprocess.run(command, cwd=REPO, env=env, capture_output=True)
     report = json.loads(result.stdout)
     stats = report["stats"]
