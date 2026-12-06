@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { columnFeedPath } from "@/lib/seo/public-pages";
 import { ColumnListing } from "@/app/components/columns/column-listing";
 import { columnsPath, getColumns } from "@/lib/columns/catalog";
 
@@ -8,7 +9,7 @@ const title = "전문가 칼럼 | 리셋재범방지교육센터";
 export const metadata: Metadata = {
   title,
   description,
-  alternates: { canonical: columnsPath },
+  alternates: { canonical: columnsPath, types: { "application/rss+xml": columnFeedPath } },
   openGraph: { title, description, url: columnsPath },
 };
 

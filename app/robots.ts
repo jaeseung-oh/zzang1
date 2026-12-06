@@ -1,4 +1,5 @@
 import type { MetadataRoute } from "next";
+import { siteOrigin } from "@/lib/seo/public-pages";
 
 export const dynamic = "force-static";
 
@@ -10,7 +11,7 @@ export default function robots(): MetadataRoute.Robots {
         allow: "/",
       },
     ],
-    sitemap: "https://resetedu.kr/sitemap.xml",
-    host: "https://resetedu.kr",
+    sitemap: siteOrigin + "/sitemap.xml",
+    host: siteOrigin,
   };
 }

@@ -3,7 +3,7 @@ import Link from "next/link";
 import MobileFamilySelector from "@/app/components/mobile-family-selector";
 import { FAMILY_EDUCATION_PRICES, familyBasicIncludes, familyComprehensiveProducts, familyCourses, familyPracticeIncludes } from "@/lib/course/family-education";
 
-export const metadata: Metadata = { title: "가족참여형 재범방지교육 | 리셋재범방지교육센터", description: "가족과 보호자가 위험요인을 이해하고 구체적인 재범방지 실천을 함께 준비하는 가족교육입니다." };
+export const metadata: Metadata = { title: "가족참여형 재범방지교육 | 리셋재범방지교육센터", description: "가족과 보호자가 위험요인을 이해하고 구체적인 재범방지 실천을 함께 준비하는 가족교육입니다.", alternates: { canonical: "/family-education/" } };
 const won = (value: number) => value.toLocaleString("ko-KR") + "원";
 const featuredFamilyCourses = [
   familyCourses.find((course) => course.key === "dui")!,

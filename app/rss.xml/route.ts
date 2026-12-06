@@ -1,0 +1,46 @@
+import { columnHref, columnsPath, getColumns } from "@/lib/columns/catalog";
+import { columnFeedPath, siteOrigin } from "@/lib/seo/public-pages";
+
+export const dynamic = "force-static";
+
+const entities: Record<string, string> = {
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
+};
+
+function escapeXml(value: string) {
+  return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
+    .replace(/[&<>"']/g, (character) => entities[character]);
+}
+
+export async function GET() {
+  const items = (await getColumns()).map((column) => {
+    const url = escapeXml(siteOrigin + columnHref(column.slug));
+    const date = new Date(column.publishedAt + "T00:00:00+09:00");
+    const body = column.body.split(/\n\s*\n/).map((paragraph) => {
+      const image = paragraph.match(/^!\[([^\]]+)\]\((\/images\/[\w/.-]+)\)$/);
+      if (image) return `<p><img src="${escapeXml(siteOrigin + image[2])}" alt="${escapeXml(image[1])}"></p>`;
+      return `<p>${escapeXml(paragraph).replaceAll("\n", "<br>")}</p>`;
+    }).join("");
+    return `<item>
+<title>${escapeXml(column.title)}</title>
+<link>${url}</link>
+<guid isPermaLink="true">${url}</guid>
+<pubDate>${date.toUTCString()}</pubDate>
+<description>${escapeXml(body)}</description>
+</item>`;
+  });
+
+  const feed = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+<title>리셋재범방지교육센터 전문가 칼럼</title>
+<link>${siteOrigin}${columnsPath}</link>
+<description>재범방지교육과 양형자료 준비를 안내하는 전문가 칼럼</description>
+<language>ko</language>
+<atom:link href="${siteOrigin}${columnFeedPath}" rel="self" type="application/rss+xml"/>
+${items.join("\n")}
+</channel>
+</rss>`;
+
+  return new Response(feed, { headers: { "Content-Type": "application/rss+xml; charset=utf-8" } });
+}

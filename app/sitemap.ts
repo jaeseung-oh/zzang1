@@ -1,5 +1,8 @@
 import type { MetadataRoute } from "next";
-import { columnHref, columnsPath, getColumns } from "@/lib/columns/catalog";
+import { columnHref, getColumns } from "@/lib/columns/catalog";
+
+import { platformCourseCategories } from "@/lib/course/platform-courses";
+import { siteOrigin } from "@/lib/seo/public-pages";
 
 export const dynamic = "force-static";
 
@@ -10,11 +13,8 @@ const publicPaths = [
   "/about/",
   "/courses/",
   "/reviews/",
-  "/courses/dui-prevention/",
-  "/courses/violence-prevention/",
-  "/courses/gambling-relapse-prevention/",
-  "/courses/sexual-offense-prevention/",
-  "/courses/drug-addiction-relapse-prevention/",
+  "/columns/",
+  "/family-education/",
   "/guides/reflection-letter/",
   "/guides/prevention-plan/",
   "/terms/",
@@ -23,16 +23,12 @@ const publicPaths = [
 ];
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const lastModified = new Date("2026-06-22T00:00:00.000Z");
-  const entries: MetadataRoute.Sitemap = publicPaths.map((path, index) => ({
-    url: new URL(path, "https://resetedu.kr").toString(),
-    lastModified,
-    changeFrequency: index < 4 ? "weekly" : "monthly",
-    priority: index === 0 ? 1 : index < 4 ? 0.8 : 0.6,
-  }));
-  entries.push({ url: new URL(columnsPath, "https://resetedu.kr").href });
-  for (const column of await getColumns()) {
-    entries.push({ url: new URL(columnHref(column.slug), "https://resetedu.kr").href, lastModified: column.updatedAt });
-  }
-  return entries;
+  const coursePaths = platformCourseCategories.map(({ slug }) => `/courses/${slug}/`);
+  return [
+    ...[...publicPaths, ...coursePaths].map((path) => ({ url: siteOrigin + path })),
+    ...(await getColumns()).map((column) => ({
+      url: siteOrigin + columnHref(column.slug),
+      lastModified: column.updatedAt,
+    })),
+  ];
 }

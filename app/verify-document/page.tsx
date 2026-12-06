@@ -4,6 +4,7 @@ import DocumentVerificationForm from "./verification-form";
 export const metadata: Metadata = {
   title: "발급문서 진위확인 | 리셋재범방지교육센터",
   description: "리셋재범방지교육센터에서 발급한 문서의 발급번호를 조회합니다.",
+  alternates: { canonical: "/verify-document/" },
 };
 
 export default function VerifyDocumentPage() {
