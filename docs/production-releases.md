@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Direct registrations approved at registration (dec07manual)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | API Worker ~11:09 UTC; Pages upload ~11:10 UTC; router ~11:12 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`. API Worker and Pages `a52a342`, router config `73b5b25`. Clean isolated checkout. |
+| Scope | User directive: applications an administrator registers directly count as 교육 이수 승인 at registration. New ones store `registration=admin`, approved stage, `approvedAt` and an audit entry; earlier ones (no payment ID or non-online source) are treated as approved without data writes and labelled "교육 이수 승인 · <stage>" in the admin list and header. Material review no longer gates their issuance; paid status, a finished period (now checked for every document format), facility details and content still do. The detail confirmation prints the material-review line only when materials were submitted and reviewed. Online checkout applications unchanged. |
+| Build | `prepare-pages --prison-release-id dec07manual`. Artifact SHA-256 `d560850e3f5ea609d300c47824fbf956cad73d35e47db9e2378c74c4c603082b` (`~/.local/state/resetedu/release-evidence/prison-dec07manual-pages-c/build.json`). Browser 98 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `27adbbbd-9a9f-414c-88fc-737115f59c21`, preview branch `prison-dec07manual`. Production alias remains `4c92e156`. |
+| Workers | `reset-edu-kakao-auth` `30cdd834-a466-43ff-93c0-e40698c46be9` 100% (alias `prison-manual`). `resetedu-home-card-release` `e6b4ebb3-c11b-48dd-a797-f6c1de213bb5` 100% (alias `prison-dec07manual`) with `PRISON_ADMIN_PAGES_ORIGIN=27adbbbd`, `PRISON_ASSET_ORIGINS=[27adbbbd, 153f52b5, f9c7a1ed]`. |
+| Tests | `npm test` 397/397. Codex review of `8a35b5c`: 2 P1 (material-review line printed without review; legacy format skipped the period check) and 1 P2 (stage rewrite hid rows from filters) fixed in `a52a342`; 1 P2 recorded (rollback). Live: audit 24/24, live bundle 5/5, admin chunk contains the direct-registration note. |
+| Rollback | Router `--promote-version 4281cbb8-0fe3-4532-8394-a01609d55198`, API Worker `--promote-version 619d8bb6-266c-488f-a51b-eb76de8d3191`. After an API rollback, direct registrations without reviewed materials need the old approval steps again before issuance; issued numbers stay verifiable. |
+| Production verification | 2026-12-06 ~11:13 UTC: `/admin/prison-education/` chunk `page-e18b71eb7103c760`; other route fingerprints unchanged. Serving production traffic. |
+
 ## 2026-12-06 Prison document auto-generation and rollback safety (dec07auto)
 
 | Field | Record |
