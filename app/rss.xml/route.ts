@@ -16,7 +16,16 @@ export async function GET() {
   const items = (await getColumns()).map((column) => {
     const url = escapeXml(siteOrigin + columnHref(column.slug));
     const date = new Date(column.publishedAt + "T00:00:00+09:00");
-    const body = column.body.split(/\n\s*\n/).map((paragraph) => {
+    const body = column.body.replace(/^:::document\n|^:::$/gm, "").split(/\n\s*\n/).map((block) => block.trim())
+      // Layout markers render as figures and links on the page; the feed carries the text only.
+      .filter((block) => !/^\[\[(?:figure|button|sign)\b/.test(block)).map((paragraph) => {
+      const source = paragraph.match(/^\[\[source:([^|]+)\|(https:\/\/[^\]]+)\]\]$/);
+      if (source) return `<p><a href="${escapeXml(source[2])}">${escapeXml(source[1])}</a></p>`;
+      if (paragraph.startsWith("|")) {
+        return paragraph.split("\n").filter((line) => !/^\|[\s|:-]+\|$/.test(line))
+          .map((line) => `<p>${escapeXml(line.replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim()).join(" / "))}</p>`).join("");
+      }
+      paragraph = paragraph.replace(/^#{2,3} |^> /gm, "");
       const image = paragraph.match(/^!\[([^\]]+)\]\((\/images\/[\w/.-]+)\)$/);
       if (image) return `<p><img src="${escapeXml(siteOrigin + image[2])}" alt="${escapeXml(image[1])}"></p>`;
       return `<p>${escapeXml(paragraph).replaceAll("\n", "<br>")}</p>`;

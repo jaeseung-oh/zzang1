@@ -12,6 +12,7 @@ export function ColumnListing({ column, home = false }: { column: Column; home?:
         <img src={column.cover} alt={column.coverAlt} width={960} height={640} loading="lazy" className="aspect-[16/10] w-full object-cover md:aspect-[3/2]" />
       </ColumnLink>
       <div>
+        {column.category && <p className="mb-2 text-sm font-bold text-[#2457C5]">{column.category}</p>}
         <Heading className="column-listing-title break-keep font-bold leading-snug text-[#173968]">
           <ColumnLink href={href} event={event} slug={column.slug}>{column.title}</ColumnLink>
         </Heading>
@@ -19,7 +20,7 @@ export function ColumnListing({ column, home = false }: { column: Column; home?:
         <p className="mt-4 flex flex-wrap gap-x-3 text-sm text-slate-600">
           <span>{column.author}</span><time dateTime={column.publishedAt}>{formatColumnDate(column.publishedAt)}</time>
         </p>
-        <ColumnLink href={href} event={event} slug={column.slug} className="mt-5 inline-flex min-h-11 items-center font-semibold text-[#2457C5] hover:underline">칼럼 보기 →</ColumnLink>
+        <ColumnLink href={href} event={event} slug={column.slug} className="mt-5 inline-flex min-h-11 items-center font-semibold text-[#2457C5] hover:underline">칼럼 자세히 보기 →</ColumnLink>
       </div>
     </article>
   );

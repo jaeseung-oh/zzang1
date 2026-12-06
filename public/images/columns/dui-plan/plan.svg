@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 320" width="480" height="320" role="img" aria-labelledby="t"><title id="t">일정표에 실천계획을 작성하는 모습</title>
+<rect width="480" height="320" fill="#F4F6F9"/>
+<rect x="0" y="236" width="480" height="84" fill="#E6EAF0"/>
+<rect x="110" y="40" width="260" height="250" rx="6" fill="#fff" stroke="#C9D2DE" stroke-width="2"/>
+<rect x="110" y="40" width="260" height="44" rx="6" fill="#173968"/><rect x="110" y="70" width="260" height="14" fill="#173968"/>
+<circle cx="150" cy="40" r="6" fill="#fff" stroke="#173968" stroke-width="3"/><circle cx="330" cy="40" r="6" fill="#fff" stroke="#173968" stroke-width="3"/>
+<g fill="none" stroke="#DCE2EA" stroke-width="1.5"><path d="M110 124h260M110 164h260M110 204h260M110 244h260M147 84v206M184 84v206M221 84v206M258 84v206M295 84v206M332 84v206"/></g>
+<g fill="none" stroke="#2457C5" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="m120 104 7 7 13-14"/><path d="m194 144 7 7 13-14"/><path d="m268 184 7 7 13-14"/></g>
+<rect x="301" y="212" width="25" height="24" rx="3" fill="#B8862E" opacity=".25" stroke="#B8862E" stroke-width="2"/>
+<g transform="rotate(-30 390 230)"><rect x="382" y="150" width="14" height="120" rx="3" fill="#2457C5"/><path d="M382 270h14l-7 18z" fill="#D9C7A3"/><path d="M386 280h6l-3 8z" fill="#173968"/></g>
+</svg>
