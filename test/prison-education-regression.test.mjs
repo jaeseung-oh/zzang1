@@ -713,3 +713,29 @@ test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이�
   assert.equal(workflow.prisonStageLabel(online), "신청 접수");
   assert.equal(workflow.isPrisonEducationApproved({ ...online, approvedAt: "2026-11-11" }, [{ type: "반성문", reviewStatus: "reviewed" }], ["반성문"]), true);
 });
+
+test("새로 발급하는 번호는 과정·범죄 영문 없이 발급일-숫자이고 기존 번호와 새 번호 모두 진위확인된다", async () => {
+  const { admin, verify, store, isolated } = createIsolatedWorker();
+  const online = await isolated.makeCertificateNo("uid_dui-prevention_completion", "2026-12-06T03:00:00.000Z");
+  assert.match(online, /^20261206-[0-9]{10}$/);
+  assert.equal(await isolated.makeCertificateNo("uid_dui-prevention_completion", "2026-12-06T03:00:00.000Z"), online, "same certificate keeps its number");
+  assert.notEqual(await isolated.makeCertificateNo("uid_drug-addiction-relapse-prevention_completion", "2026-12-06T03:00:00.000Z"), online);
+
+  const create = await payload(await admin("create", { application: person, productId: "prison-education-basic", source: "계좌이체", paidAmount: 299000, paid: true,
+    educationStart: "2026-11-01", educationEnd: "2026-11-10", reason: "가상 직접 등록" }));
+  const prepared = await payload(await admin("prepare?id=" + create.id, { kind: "completion", templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE }));
+  const number = prepared.snapshot.number;
+  assert.match(number, new RegExp("^" + workflow.prisonKoreaDate().replaceAll("-", "") + "-[0-9]{12}$"));
+  assert.doesNotMatch(number, /[A-Z]/);
+  assert.deepEqual(await payload(await verify(number)), { verified: false }, "reserved, not issued yet");
+  const pdf = new FormData();
+  pdf.set("file", fakePdf()); pdf.set("mode", "issued"); pdf.set("kind", "completion"); pdf.set("number", number);
+  assert.equal((await admin("file?id=" + create.id, pdf)).status, 201);
+  assert.deepEqual(await payload(await verify(number)), { verified: true });
+
+  // A number issued in the earlier format stays verifiable.
+  const legacy = "RESET-PRISON-20261205-000000000123";
+  store.write([{ collection: "prisonDocumentNumbers", id: legacy, version: null, data: { status: "issued" } }]);
+  assert.deepEqual(await payload(await verify(legacy)), { verified: true });
+  assert.equal((await verify("20261206-12345")).status, 400);
+});

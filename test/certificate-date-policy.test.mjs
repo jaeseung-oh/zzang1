@@ -30,7 +30,7 @@ test('KST is used for certificate date formatting', () => {
 
 test('new certificate issue date and number never reuse historical enrollment issue fields', () => {
   assert.ok(workerSource.includes('const issuedAt = new Date().toISOString();'));
-  assert.ok(workerSource.includes('const certificateNo = await makeCertificateNo(certificateId, issuedAt, courseId);'));
+  assert.ok(workerSource.includes('const certificateNo = await makeCertificateNo(certificateId, issuedAt);'));
   assert.equal(workerSource.includes('enrollment.certificateIssuedAt || enrollment.issuedAt || new Date().toISOString()'), false);
   assert.equal(workerSource.includes('enrollment.certificateNo || enrollment.issueNumber || await makeCertificateNo'), false);
 });

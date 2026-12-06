@@ -73,7 +73,7 @@ test("issues selected official documents with numbers and seals, then bundles PD
       if (action === "prepare") {
         const body = request.postDataJSON();
         expect(body.templateVersion).toBe("reset-correspondence-2");
-        const number = `RESET-PRISON-20261206-${String(++sequence).padStart(12, "0")}`;
+        const number = `20261206-${String(++sequence).padStart(12, "0")}`;
         const snapshot = {
           number, issuedAt: "2026-12-06", title: body.kind === "completion" ? "재범방지교육 수료증" : "교육이수 상세내역서", kind: body.kind,
           studentName: application.studentName, studentBirthDate: application.studentBirthDate, course: application.studyCourseTitle,
@@ -119,7 +119,7 @@ test("issues selected official documents with numbers and seals, then bundles PD
   await issueButton.click();
   await expect(page.getByRole("status")).toContainText("발급 PDF와 발급이력을 저장했습니다.", { timeout: 90_000 });
   expect(prepared.map((snapshot) => snapshot.kind)).toEqual(["completion", "detail"]);
-  await expect(page.getByText("RESET-PRISON-20261206-000000000001").first()).toBeVisible();
+  await expect(page.getByText("20261206-000000000001").first()).toBeVisible();
   await expect(page.getByText("대상 문서가 모두 발급되었습니다.")).toBeVisible();
   await expect(issueButton).toBeDisabled();
 

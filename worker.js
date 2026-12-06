@@ -5081,20 +5081,16 @@ function isProgressRestrictedDocumentType(documentType) {
     return ['completion', 'course-certificate', 'cbt-completion', 'cbt-detail'].includes(String(documentType || 'completion'));
 }
 
-function getCertificateCourseCode(courseId) {
-    const normalized = String(courseId || '');
-    if (normalized.includes('digital-crime')) return normalized.includes('advanced') ? 'DIG-A' : 'DIG-B';
-    if (normalized.includes('violence')) return 'VIOLENCE';
-    if (normalized.includes('gambling')) return 'GAMBLING';
-    if (normalized.includes('sexual-offense')) return 'PREV';
-    if (normalized.includes('drug')) return 'DRUG';
-    return 'DUI';
-}
+// Issue numbers carry only the issue date and digits, with no course or offense word (user directive
+// 2026-12-06): online certificates use 10 digits, prison documents 12. Numbers issued earlier keep their
+// format and stay verifiable. The digits come from the certificate ID, so a reissue keeps the same number.
+const ISSUE_NUMBER_PATTERN = /^[0-9]{8}-[0-9]{10}$/;
+const PRISON_NUMBER_PATTERN = /^(?:RESET-PRISON-)?[0-9]{8}-[0-9]{12}$/;
 
-async function makeCertificateNo(certificateId, issuedAt, courseId) {
-    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(certificateId));
-    const numeric = Array.from(new Uint8Array(bytes.slice(0, 4))).reduce((acc, byte) => (acc * 256 + byte) % 100000, 0);
-    return `RESET-${getCertificateCourseCode(courseId)}-${compactDate(issuedAt)}-${String(numeric).padStart(5, '0')}`;
+async function makeCertificateNo(certificateId, issuedAt) {
+    const bytes = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(certificateId)));
+    const numeric = bytes.slice(0, 8).reduce((acc, byte) => (acc * 256n + BigInt(byte)) % 10000000000n, 0n);
+    return `${compactDate(issuedAt)}-${numeric.toString().padStart(10, '0')}`;
 }
 
 async function readPrisonRecord(env, collection, id) {
@@ -5131,7 +5127,7 @@ async function handlePrisonReleaseRequest(request, env, headers, url) {
             return await handlePortOneWebhookSafely(request, env, headers);
         }
         if (verify) {
-            if (typeof body?.number !== 'string' || !body.number.trim().toUpperCase().startsWith('RESET-PRISON-')) {
+            if (typeof body?.number !== 'string' || !PRISON_NUMBER_PATTERN.test(body.number.trim().toUpperCase())) {
                 return json({ verified: false }, 400, headers);
             }
             return await handleDocumentVerification(request, env, headers);
@@ -5554,7 +5550,7 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
     if (mode === 'issued') {
         const kind = String(data.get('kind'));
         const number = String(data.get('number'));
-        const reservation = /^RESET-PRISON-[0-9]{8}-[0-9]{12}$/.test(number)
+        const reservation = PRISON_NUMBER_PATTERN.test(number)
             ? await readPrisonRecord(env, 'prisonDocumentNumbers', number) : null;
         const old = record.data;
         // Keep the automatic marker and workbook source so a later correction uses the same readiness rule.
@@ -5686,7 +5682,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     const issuedAt = today;
     const [a, b] = crypto.getRandomValues(new Uint32Array(2));
     const random = ((BigInt(a) << 32n | BigInt(b)) % 1000000000000n).toString().padStart(12, '0');
-    const number = 'RESET-PRISON-' + issuedAt.replaceAll('-', '') + '-' + random;
+    const number = issuedAt.replaceAll('-', '') + '-' + random;
     const snapshot = {
         number, issuedAt, title: PRISON_DOCUMENTS[kind], kind,
         studentName: application.studentName, studentBirthDate: application.studentBirthDate,
@@ -5712,11 +5708,11 @@ async function handleDocumentVerification(request, env, corsHeaders) {
     const body = await request.json().catch(() => null);
     const number = typeof body?.number === 'string' ? body.number.trim().toUpperCase() : '';
     if (!/^RESET-[A-Z0-9]{2,16}-[0-9]{8}-[0-9]{5,18}$/.test(number) &&
-        !/^CERT-DUI-[0-9]{8}-[A-F0-9]{6}$/.test(number)) {
+        !/^CERT-DUI-[0-9]{8}-[A-F0-9]{6}$/.test(number) && !ISSUE_NUMBER_PATTERN.test(number) && !PRISON_NUMBER_PATTERN.test(number)) {
         return json({ verified: false }, 400, corsHeaders);
     }
     try {
-        if (number.startsWith('RESET-PRISON-')) {
+        if (PRISON_NUMBER_PATTERN.test(number)) {
             const entry = await readPrisonRecord(env, 'prisonDocumentNumbers', number);
             return json({ verified: entry?.data.status === 'issued' }, 200, corsHeaders);
         }
@@ -5894,7 +5890,7 @@ async function handleCertificateIssue(request, env, corsHeaders) {
     const issuedAt = new Date().toISOString();
     const documentType = attendanceOnly ? 'attendance' : requestedDocumentType === 'cbt-detail' ? 'cbt-detail' : requestedDocumentType === 'cbt-completion' ? 'cbt-completion' : courseId === CBT_COURSE_PRODUCT.courseId ? 'cbt-completion' : 'completion';
     const completedAt = documentType === 'attendance' ? issuedAt : null;
-    const certificateNo = await makeCertificateNo(certificateId, issuedAt, courseId);
+    const certificateNo = await makeCertificateNo(certificateId, issuedAt);
     if (existingReadQuotaSkipped) console.warn('[certificate:issuing-without-existing-read]', { uid: maskLogIdentifier(uid), certificateId, reusedCertificateNo: Boolean(enrollment.certificateNo || enrollment.issueNumber) });
     const issuerName = '리셋에듀센터';
     const certificateRecord = {
@@ -9022,7 +9018,7 @@ async function handleAdminCertificateIssue(request, env, corsHeaders) {
     const isProgressCompleted = Boolean(progress?.isCompleted) || Number(progress?.completionRate || 0) >= 100 || Number(enrollment.completedLessons || 0) >= Number(enrollment.totalLessons || product.totalLessons);
     const exceptionReason = String(body?.exceptionReason || body?.note || '').trim();
     const isExceptionIssue = documentType !== 'attendance' && !isProgressCompleted;
-    const certificateNo = await makeCertificateNo(certificateId, issuedAt, courseId);
+    const certificateNo = await makeCertificateNo(certificateId, issuedAt);
     const completedAt = documentType === 'attendance' ? issuedAt : null;
     const issuerName = '리셋에듀센터';
     const certificateRecord = {

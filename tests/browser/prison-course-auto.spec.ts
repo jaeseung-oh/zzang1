@@ -77,7 +77,7 @@ for (const course of [
         if (action === "prepare") {
           const body = request.postDataJSON();
           const snapshot = {
-            number: `RESET-PRISON-20261206-${String(++sequence).padStart(12, "0")}`, issuedAt: "2026-12-06", kind: body.kind,
+            number: `20261206-${String(++sequence).padStart(12, "0")}`, issuedAt: "2026-12-06", kind: body.kind,
             title: body.kind === "completion" ? "재범방지교육 수료증" : "교육이수상세내역서",
             studentName: application.studentName, studentBirthDate: application.studentBirthDate, course: application.studyCourseTitle,
             educationStart: application.educationStart, educationEnd: application.educationEnd, productId: application.productId,
