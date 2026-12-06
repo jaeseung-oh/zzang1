@@ -4,7 +4,7 @@ import path from "path";
 // 시스템 Chromium 경로 (Nix 환경). 존재하지 않으면 Playwright 기본값 사용.
 const SYSTEM_CHROMIUM = "/nix/store/lpdrfl6n16q5zdf8acp4bni7yczzcx3h-idx-builtins/bin/chromium";
 import fs from "fs";
-const chromiumExecutable = fs.existsSync(SYSTEM_CHROMIUM) ? SYSTEM_CHROMIUM : undefined;
+const chromiumExecutable = process.env.RESETEDU_CHROMIUM || (fs.existsSync(SYSTEM_CHROMIUM) ? SYSTEM_CHROMIUM : undefined);
 
 export default defineConfig({
   testDir: "./tests/browser",
