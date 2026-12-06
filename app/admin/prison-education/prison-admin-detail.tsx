@@ -103,7 +103,8 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const template = getPrisonDocumentTemplate(record, book);
   const manual = isManualPrisonRegistration(record);
   const approved = isPrisonEducationApproved(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes);
-  const paid = record.paymentStatus === "paid";
+  // A direct registration without a linked payment is issuable unless marked cancelled or refunded.
+  const paid = record.paymentId ? record.paymentStatus === "paid" : !["cancelled", "refunded"].includes(record.paymentStatus);
   // Documents print name and birth date; facility and prisoner number only when entered.
   const facilityChecked = Boolean(record.studentName && /^\d{4}-\d{2}-\d{2}$/.test(record.studentBirthDate || ""));
   const periodComplete = prisonEducationPeriodComplete(record);
@@ -279,7 +280,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
           <p>{record.studentName} · {dateOnly(record.studentBirthDate)} · {record.facility || "수용기관 미등록"} · {record.prisonerNumber || "수용번호 없음"}</p>
           <p>{record.studyCourseTitle} · {record.productTitle} · {dateOnly(record.educationStart)} ~ {dateOnly(record.educationEnd)}</p>
           {!facilityChecked && <p role="status">교육생 성명과 생년월일을 입력해 주세요. 문서에 출력되는 항목입니다.</p>}
-          {!paid && <p role="status">결제상태가 결제 완료여야 발급할 수 있습니다. 결제정보 탭에서 입금 확인 후 결제 완료로 바꿔 주세요.</p>}
+          {!paid && <p role="status">{record.paymentId ? "연결된 결제가 결제 완료여야 발급할 수 있습니다." : "결제상태가 취소 또는 환불이라 발급할 수 없습니다. 결제정보 탭에서 결제상태를 확인해 주세요."}</p>}
           {!periodComplete && <p role="status">교육기간({record.educationStart || "시작일 없음"} ~ {record.educationEnd || "종료일 없음"})이 끝난 뒤에 정식 발급할 수 있습니다. 미리보기는 가능합니다.</p>}
         </div>
         <fieldset className="flex flex-wrap gap-3">

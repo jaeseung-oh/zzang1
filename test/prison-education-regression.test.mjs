@@ -702,10 +702,12 @@ test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이�
   patchLegacy({ educationEnd: "2026-11-10" });
   assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 200);
 
-  // A direct registration still needs payment confirmed before issuance.
+  // A direct registration without a linked payment issues whether or not payment was ticked
+  // (user directive 2026-12-06); only cancelled or refunded marks hold it back.
   const unpaid = await payload(await admin("create", { application: person, productId: "prison-education-basic", source: "계좌이체", paidAmount: 0,
     educationStart: "2026-11-01", educationEnd: "2026-11-10", reason: "가상 미입금 등록" }));
-  assert.equal((await admin("prepare?id=" + unpaid.id, { kind: "completion", ...official })).status, 409);
+  assert.equal((await admin("prepare?id=" + unpaid.id, { kind: "completion", ...official })).status, 200);
+  assert.match(workerSource, /if \(!application\.paymentId\) return !\['cancelled', 'refunded'\]\.includes\(application\.paymentStatus\);\s*if \(application\.paymentStatus !== 'paid'\) return false;/);
 
   // Online checkout applications keep the approval step and material review.
   const online = { source: "온라인", paymentId: "order-1", approvedAt: null, paymentStatus: "paid", educationStart: "2026-11-01", educationEnd: "2026-11-10", stage: "신청 접수" };

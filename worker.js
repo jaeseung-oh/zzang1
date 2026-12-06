@@ -5655,8 +5655,11 @@ async function downloadPrisonWorkbook(request, env, headers, id, actor, url) {
 }
 
 async function isPrisonPaymentCurrent(env, application) {
+    // A direct registration without a linked payment carries only an administrator's payment note, so it
+    // does not hold issuance back unless marked cancelled or refunded (user directive 2026-12-06).
+    // Linked and online payments are verified against the payment record and PortOne as before.
+    if (!application.paymentId) return !['cancelled', 'refunded'].includes(application.paymentStatus);
     if (application.paymentStatus !== 'paid') return false;
-    if (!application.paymentId) return true;
     const payment = await getPendingPaymentRecord(env, application.paymentId);
     const upgraded = application.productId === 'prison-education-advanced' && Number(application.additionalPaid) > 0
         && payment?.productId === 'prison-education-basic';
