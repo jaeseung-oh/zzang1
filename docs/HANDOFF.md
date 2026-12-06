@@ -4,11 +4,11 @@
 
 ---
 
-## 발급번호 형식 변경 운영 배포 issue-number (2026-12-06T11:45Z, Claude Code)
+## 발급번호 형식 변경 운영 배포 issue-number (2026-12-06T11:33Z, Claude Code)
 
 | 항목 | 현재 상태 |
 |---|---|
-| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T11:45Z |
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T11:33Z |
 | 최신 커밋 | `main`에 fast-forward된 이 인계 커밋. 배포 소스 `054f9b1`. |
 | 운영 | API Worker `abc5bd49` 100%, 진위확인 별칭 `issued-document-lookup` → `f7c9e0dd`. Pages·라우터 변경 없음(관리자 `27adbbbd`, 라우터 `e6b4ebb3`). |
 
