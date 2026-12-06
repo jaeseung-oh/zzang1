@@ -390,6 +390,8 @@ test("admin ledger shows the requested fields with details behind a button", () 
   for (const label of ["자연검색", "외부유입", "출처 확인 불가", "전체 결제"]) assert.ok(ledgerUi.includes(label), label);
   assert.ok(ledgerUi.includes("광고 플랫폼(구글 애즈·네이버 검색광고)의 자체 전환 집계와는 별개"));
   assert.ok(ledgerUi.includes('key === "google_gclid" ? (row[key] ? "수집됨" : "-")'), "raw click IDs are not displayed");
+  assert.ok(ledgerUi.includes('googleAd: "border-blue-300 bg-blue-100 text-blue-900"'), "Google search ads are shown in blue");
+  assert.ok(ledgerUi.includes("...channels.google_ad, tone: channelTone.googleAd"));
 });
 
 test("checkout keeps its conversion code and application links no longer copy ad parameters", () => {

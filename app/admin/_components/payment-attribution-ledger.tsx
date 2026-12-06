@@ -47,6 +47,7 @@ function daysBetween(from?: string, to?: string) {
 
 const channelTone: Record<string, string> = {
   ad: "border-emerald-200 bg-emerald-50 text-emerald-900",
+  googleAd: "border-blue-300 bg-blue-100 text-blue-900",
   organic: "border-sky-200 bg-sky-50 text-sky-900",
   referral: "border-indigo-200 bg-indigo-50 text-indigo-900",
   direct: "border-slate-200 bg-white text-slate-700",
@@ -58,7 +59,7 @@ function ChannelBadge({ touch, emptyLabel = "출처 확인 불가" }: { touch: A
   if (touch && touch.channel === null) return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-black ${channelTone.none}`}>광고 유입 없음</span>;
   const channel = (touch?.channel || "unknown") as AttributionChannel;
   const label = touch?.channel ? ATTRIBUTION_CHANNELS[channel] : emptyLabel;
-  return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-black ${channelTone[ATTRIBUTION_CHANNEL_GROUPS[channel]]}`}>{label}</span>;
+  return <span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-1 text-xs font-black ${channel === "google_ad" ? channelTone.googleAd : channelTone[ATTRIBUTION_CHANNEL_GROUPS[channel]]}`}>{label}</span>;
 }
 
 function asTouch(value: AttributionTouch | NoAdTouch | null | undefined): AttributionTouch | null {
@@ -133,7 +134,7 @@ function SummaryCards({ summary, basis }: { summary: AttributionSummary | null; 
   const channels = bucket.channels;
   const cards: Array<{ label: string; count: number; revenue: number; detail?: string; tone: string }> = [
     { label: ATTRIBUTION_CHANNELS.naver_ad, ...channels.naver_ad, tone: channelTone.ad },
-    { label: ATTRIBUTION_CHANNELS.google_ad, ...channels.google_ad, tone: channelTone.ad },
+    { label: ATTRIBUTION_CHANNELS.google_ad, ...channels.google_ad, tone: channelTone.googleAd },
     { label: "자연검색", ...bucket.groups.organic, detail: `네이버 ${channels.naver_organic.count} · 구글 ${channels.google_organic.count}`, tone: channelTone.organic },
     { label: "외부유입", ...bucket.groups.referral, detail: `블로그 ${channels.naver_blog.count} · 카페 ${channels.naver_cafe.count} · 카카오톡 ${channels.kakaotalk.count} · 기타 ${channels.other_referral.count}`, tone: channelTone.referral },
     { label: "직접유입", ...channels.direct, tone: channelTone.direct },
