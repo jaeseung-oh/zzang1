@@ -117,7 +117,7 @@ After completing any work session:
 
 | Command | Purpose |
 |---------|---------|
-| `npm test` | Full static analysis suite (367 tests as of 2026-12-06). Required before every commit and deploy. |
+| `npm test` | Full static analysis suite (382 tests as of 2026-12-06). Required before every commit and deploy. |
 | `npm run test:browser` | Playwright browser tests against the local `out/` build. Requires `out/` to exist. |
 
 Run `npm test` as a minimum before every commit. Run `npm run test:browser` before Pages deployments that change shared layout files.

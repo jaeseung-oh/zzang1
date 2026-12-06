@@ -210,6 +210,8 @@ Supabase는 Firestore와 별도로 운영된다. Worker가 결제 완료 시 `pa
 ```
 결정 배경은 DECISIONS `ATTR-002`.
 
+(개발 환경) Codex·Claude Code 협업 런타임은 `docs/AI_COLLABORATION.md`와 DECISIONS `OPS-004`를 참조한다. 운영 코드와는 무관하다.
+
 ---
 
 ### 8. 인증 흐름

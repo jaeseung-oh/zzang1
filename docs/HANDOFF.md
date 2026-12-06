@@ -4,6 +4,46 @@
 
 ---
 
+## Codex · Claude Code 자동 협업 환경 구축 (2026-12-06T06:20Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T06:20Z |
+| 최신 커밋 | 구현 `96d896f`, 문서는 이 항목의 커밋. GitHub push는 아래 보고 참조 |
+| 운영 | 변경 없음(개발 환경 작업만). 운영 홈페이지·Worker·Pages 배포 없음 |
+| 사용법 | `docs/AI_COLLABORATION.md`, 규칙은 `AGENTS.md`(세션 시작·잠금·위임 절) |
+
+### 완료한 작업
+
+- 공통 런타임 `scripts/ai-collab/collab.mjs`: 세션 시작 상태 요약, 안전한 fetch·fast-forward, 작업 트리별 소유권(heartbeat·프로세스 생존·유휴 15분 자동 인계·미커밋 변경 인계 전 확인), 체크포인트, 위험 명령 차단, 반복 실패·환경 오류 시 위임 안내, `delegate`(깊이 1·6시간 4회·하루 12회·동시 1건·15/30분·일시 장애 1회 재시도), `worktree add`, `doctor`.
+- Hook: `.claude/settings.json`(7개 이벤트), `.codex/hooks.json`(5개 이벤트). 기존 codex 플러그인 Hook과 함께 실행됨을 디버그 로그로 확인.
+- AGENTS.md: 세션 시작 절차, 원격 동기화, 잠금, 위임·교차 검증 기준, 차단 명령, 실행환경 대체 절차, 보호 기능 추가(회원정보·Firebase 인증 유지·신규 연동 금지·수강/이수·Supabase·전환 중복 방지·양형자료·요청 외 변경 금지). CLAUDE.md는 `@AGENTS.md` 유지 + Claude 전용 메모.
+- Codex 샌드박스 복구: 원인은 bwrap 미설치와 Firebase Studio의 ambient capability(`CapAmb 0x800000c0`)로 인한 bubblewrap 거부. `nix-env`로 bubblewrap 설치, `~/.local/bin/bwrap` 래퍼(ambient capability만 제거), `.idx/dev.nix`에 `pkgs.bubblewrap`. 손상된 `~/.codex/rules/default.rules` 4줄 제거(백업 `.bak-20261206`), `~/.codex/config.toml`의 `model` 설정 위치 수정(백업 `.bak-20261206`).
+
+### 실제 검증 결과
+
+| 시나리오 | 결과 |
+|---|---|
+| Claude → Codex 호출 | `delegate --to codex --mode review` 27초 성공. Codex가 인계 시 미커밋 덮어쓰기 위험을 지적 → 인계 전 확인 단계 추가로 반영 |
+| Codex → Claude 호출 | Codex `exec -s workspace-write` 안에서 `delegate --to claude --mode analyze` 성공 |
+| Claude 작업 후 Codex 상태 확인 | Hook 미신뢰 상태에서도 Codex가 AGENTS.md에 따라 `collab.mjs status`를 실행해 소유권·체크포인트·HANDOFF 보고. 샌드박스 PID 네임스페이스 때문에 살아 있는 Claude를 종료로 오판하던 버그 발견·수정 |
+| Codex 작업 후 Claude 상태 확인 | 새 Claude 세션이 SessionStart 요약(Codex 위임 기록 포함)을 받음 |
+| 중복 작업·동시 수정 방지 | 이 세션이 소유한 작업 트리에 다른 Claude 세션이 Write → 차단, takeover 시도 안 함 |
+| 중단 후 재개 | worktree `collab/collab-verify`에서 Claude 세션을 편집 직후 강제 종료 → 상태 "작업 도중 비정상 종료(마지막 단계 edit)". 다음 Claude 세션은 첫 수정이 멈춘 뒤 `git status` 확인 후 인계, 기존 줄 보존. Codex는 샌드박스에서 같은 상태를 읽고 15분 유휴 전에는 수정 보류 |
+| 미커밋 변경 보존 | 모든 시나리오에서 기존 내용 유지 확인 |
+| 기존 Hook과 충돌 | codex 플러그인 SessionStart·Stop·SessionEnd와 새 Hook 모두 status 0 |
+| 사용량 제한·환경 오류 | 가짜 CLI로 usage_limit(재시도 없음)·서비스 오류(1회 재시도)·타임아웃·한도 초과 거부 테스트. 실제 세션에서 PostToolUseFailure 안내 동작(오탐 1건 발견 후 패턴 축소) |
+| 테스트 | 변경 전 `npm test` 367/367, 변경 후 382/382(신규 15) |
+
+### 미완료 작업 / 남은 문제
+
+- **사용자 조치 필요**: Codex에서 `/hooks`로 `.codex/hooks.json`의 Hook 5개를 신뢰해야 Codex 쪽 자동 요약·수정 차단·체크포인트가 동작한다(`collab.mjs doctor`로 확인). Codex 보안 설계상 AI가 대신 승인하지 않았다.
+- Codex `workspace-write` 샌드박스는 `.git`이 읽기 전용이라 Codex 단독으로는 커밋·fetch 불가(`approval_policy = "never"`). 커밋은 Claude Code나 사용자가 맡는다.
+- Codex 샌드박스 안에서 실행한 `status`는 상대 프로세스 생존을 볼 수 없어 최근 활동 시각으로만 판단한다(최대 15분 보수적 대기).
+- `public/favicon.png`(미추적)는 이전부터 있던 파일로 건드리지 않았다.
+
+---
+
 ## 광고 원장 구글 검색광고 파란색 (일반 Pages dec06b · 라우터 cbd08d38, 2026-12-06T05:30Z, Claude Code)
 
 - 사용자 요청으로 관리자 광고 결제 원장의 "구글 검색광고" 배지·상단 카드를 파란색으로 바꿨다(네이버 파워링크는 초록 유지). 코드 `67568d6`, 라우터 설정 `bedf1c0`.

@@ -7,6 +7,14 @@
 
 ---
 
+## 2026-12-06 [내부] Codex · Claude Code 자동 협업 환경
+
+- 두 AI의 Hook이 세션 시작 상태 요약, 안전한 fast-forward 동기화, 작업 트리 소유권, 체크포인트, 위험 명령 차단, 반복 실패 시 위임 안내를 자동으로 처리한다(`scripts/ai-collab/`, `docs/AI_COLLABORATION.md`).
+- `collab.mjs delegate`로 Claude Code ↔ Codex 작업 위임(깊이 1, 횟수·시간 제한). 병렬 작업용 `worktree add`.
+- Codex 샌드박스 복구: bubblewrap 설치와 ambient capability 제거 래퍼, 손상된 Codex 승인 규칙 정리. 운영 홈페이지 변경 없음.
+
+---
+
 ## 2026-12-06 [배포] 광고 결제 원장 유입경로 세분화 (API Worker c4d5914b, 일반 Pages dec06a, 라우터 251200e2)
 
 - 유입경로를 10개로 나누고 판정 근거를 함께 보여 준다. 네이버 광고 파라미터 NaPm을 수집한다.
