@@ -6,7 +6,6 @@ export async function renderDetailPageImages(container: HTMLElement): Promise<De
   const papers = container.querySelectorAll<HTMLElement>(".certificate-flow-paper.certificate-print-root");
   if (!papers.length) throw new Error("출력할 교육이수 상세내역서가 없습니다.");
 
-  const { default: html2canvas } = await import("html2canvas");
   await document.fonts.ready;
   const pages: DetailPageImage[] = [];
 
@@ -18,48 +17,54 @@ export async function renderDetailPageImages(container: HTMLElement): Promise<De
       throw new Error("상세내역서의 본문이 A4 인쇄 영역을 벗어났습니다.");
     }
 
-    const snapshot = paper.cloneNode(true) as HTMLElement;
-    snapshot.classList.remove("certificate-print-root");
-    snapshot.setAttribute("aria-hidden", "true");
-    Object.assign(snapshot.style, {
-      position: "fixed",
-      top: "0",
-      left: "-12000px",
-      margin: "0",
-      pointerEvents: "none",
-    });
-    document.body.appendChild(snapshot);
-
-    try {
-      await inlineImages(snapshot);
-      normalizeCanvasColors(snapshot);
-      const width = snapshot.offsetWidth;
-      const height = snapshot.offsetHeight;
-      const canvas = await html2canvas(snapshot, {
-        backgroundColor: "#fff",
-        scale: 2.5,
-        logging: false,
-        scrollX: 0,
-        scrollY: 0,
-        windowWidth: width,
-        windowHeight: height,
-        ignoreElements: (element) => element.parentElement === document.body && element !== snapshot && element.tagName !== "STYLE",
-        onclone: (clonedDocument, clonedPage) => {
-          clonedDocument.documentElement.style.overflow = "hidden";
-          clonedDocument.body.style.margin = "0";
-          clonedPage.style.position = "relative";
-          clonedPage.style.left = "0";
-        },
-      });
-      const blob = await new Promise<Blob>((resolve, reject) => {
-        canvas.toBlob((image) => image ? resolve(image) : reject(new Error("상세내역서 페이지를 변환하지 못했습니다.")), "image/jpeg", 0.94);
-      });
-      pages.push({ bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height });
-    } finally {
-      snapshot.remove();
-    }
+    pages.push(await captureCertificatePaper(paper));
   }
   return pages;
+}
+
+export async function captureCertificatePaper(paper: HTMLElement): Promise<DetailPageImage> {
+  const { default: html2canvas } = await import("html2canvas");
+  await document.fonts.ready;
+  const snapshot = paper.cloneNode(true) as HTMLElement;
+  snapshot.classList.remove("certificate-print-root");
+  snapshot.setAttribute("aria-hidden", "true");
+  Object.assign(snapshot.style, {
+    position: "fixed",
+    top: "0",
+    left: "-12000px",
+    margin: "0",
+    pointerEvents: "none",
+  });
+  document.body.appendChild(snapshot);
+
+  try {
+    await inlineImages(snapshot);
+    normalizeCanvasColors(snapshot);
+    const width = snapshot.offsetWidth;
+    const height = snapshot.offsetHeight;
+    const canvas = await html2canvas(snapshot, {
+      backgroundColor: "#fff",
+      scale: 2.5,
+      logging: false,
+      scrollX: 0,
+      scrollY: 0,
+      windowWidth: width,
+      windowHeight: height,
+      ignoreElements: (element) => element.parentElement === document.body && element !== snapshot && element.tagName !== "STYLE",
+      onclone: (clonedDocument, clonedPage) => {
+        clonedDocument.documentElement.style.overflow = "hidden";
+        clonedDocument.body.style.margin = "0";
+        clonedPage.style.position = "relative";
+        clonedPage.style.left = "0";
+      },
+    });
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob((image) => image ? resolve(image) : reject(new Error("상세내역서 페이지를 변환하지 못했습니다.")), "image/jpeg", 0.94);
+    });
+    return { bytes: new Uint8Array(await blob.arrayBuffer()), width: canvas.width, height: canvas.height };
+  } finally {
+    snapshot.remove();
+  }
 }
 
 export async function printDetailPageImages(pages: DetailPageImage[], title: string) {

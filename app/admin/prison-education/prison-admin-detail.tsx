@@ -1,9 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw } from "@/lib/course/application-products";
-import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, hasPrisonDocumentContent } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, canApprovePrisonEducation, getAssignedPrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { buildPrisonPdf, prisonDocumentFields, prisonOpinionFields, type PrisonDocumentKind, type PrisonDraftFields } from "@/lib/prison/pdf";
 import {
   callPrisonApi, downloadPrisonBlob, prisonFilePath, safeFilename,
@@ -30,6 +30,8 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ url: string; title: string; mime: string }>();
+  const issuing = useRef(false);
+  const [selected, setSelected] = useState<PrisonDocumentKind[]>(["completion", "detail"]);
   const [book, setBook] = useState<WorkbookVersion | null>(null);
 
   const load = useCallback(async () => {
@@ -92,18 +94,23 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const record = application;
   const kinds = getPrisonDocumentKinds(record.productId);
   const missing = kinds.filter((kind) => !record.documents[kind]?.currentVersion);
-  const preparable = (kind: PrisonDocumentKind) => {
-    const draft = record.documents[kind];
-    return Boolean(record.approvedAt && record.paymentStatus === "paid" && draft?.draftStatus === "ready"
-      && hasPrisonDocumentContent(kind, draft.content));
-  };
-  const canBatch = missing.length > 0 && missing.every(preparable);
+  const template = getAssignedPrisonDocumentTemplate(record, book);
+  const approved = Boolean(record.approvedAt && canApprovePrisonEducation(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes));
+  const facilityChecked = record.deliveryType !== "교정시설" || Boolean(record.facility && record.prisonerNumber);
+  const preparable = (kind: PrisonDocumentKind) => approved && facilityChecked &&
+    hasOfficialPrisonDraft(kind, getOfficialPrisonDraft(kind, record.documents[kind], template));
+  const selectedMissing = missing.filter((kind) => selected.includes(kind));
+  const canBatch = selectedMissing.length > 0 && selectedMissing.every(preparable);
+  const baseMissing = missing.filter((kind) => kind !== "opinion");
 
   function issue(kindsToIssue: PrisonDocumentKind[], reason = "") {
+    if (issuing.current) return;
+    issuing.current = true;
     void execute(async () => {
       for (const kind of kindsToIssue) {
-        const response = await callPrisonApi(path("prepare"), { kind, reason });
+        const response = await callPrisonApi(path("prepare"), { kind, reason, templateVersion: PRISON_OFFICIAL_TEMPLATE });
         const { snapshot } = await response.json();
+        if (snapshot.templateVersion !== PRISON_OFFICIAL_TEMPLATE) throw new Error("공식 문서 발급 API 버전을 확인해 주세요.");
         const pdf = await buildPrisonPdf(snapshot);
         const form = new FormData();
         form.set("file", pdf, safeFilename(`${snapshot.title}_${snapshot.studentName}_${snapshot.course}.pdf`));
@@ -112,13 +119,13 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
         form.set("number", snapshot.number);
         await callPrisonApi(path("file"), form);
       }
-    }, "발급 PDF와 발급이력을 저장했습니다.");
+    }, "발급 PDF와 발급이력을 저장했습니다.").finally(() => { issuing.current = false; });
   }
 
   async function bundle(format: "zip" | "pdf", includeSubmissions: boolean) {
     await execute(async () => {
+      if (baseMissing.length) throw new Error("수료증과 교육이수상세내역서를 먼저 발급해 주세요.");
       const latest = kinds.map((kind) => versions.find((version) => version.id === record.documents[kind]?.currentVersion));
-      if (latest.some((file) => !file)) throw new Error("발급된 두 문서가 모두 필요합니다.");
       const files = [...latest, ...(includeSubmissions ? record.materials.filter((file) => file.active !== false) : [])].filter((file): file is StoredFile => Boolean(file));
       const results = await Promise.all(files.map(async (file) => {
         const response = await callPrisonApi(prisonFilePath(id, file.id));
@@ -149,9 +156,9 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
       <div className="mt-3 flex flex-wrap gap-2">
         <button className={buttonClass} onClick={() => setTab(0)}>교육생 정보 수정</button>
         <button className={buttonClass} onClick={() => setTab(3)}>진행상태 변경</button>
-        <button className={primaryClass} disabled={busy || !canBatch} onClick={() => issue(missing)}>전체 문서 발급</button>
+        <button className={primaryClass} disabled={busy || !canBatch} onClick={() => issue(selectedMissing)}>선택 문서 발급</button>
       </div>
-      {!canBatch ? <p className="mt-2 text-xs text-slate-600">{missing.length ? "교육 이수 승인 후 미발급 문서를 모두 최종 저장하면 일괄 발급할 수 있습니다." : "두 문서가 모두 발급되었습니다."}</p> : null}
+      {!canBatch ? <p className="mt-2 text-xs text-slate-600">{missing.length ? "교육 이수 승인과 선택한 문서의 양식 또는 최종 초안을 확인해 주세요." : "대상 문서가 모두 발급되었습니다."}</p> : null}
     </div>
     <div role="tablist" aria-label="수용자교육 상세관리" className="flex flex-wrap gap-2">
       {tabs.map((name, index) => <button key={name} role="tab" aria-selected={tab === index} onClick={() => setTab(index)} className={tab === index ? primaryClass : buttonClass}>{name}</button>)}
@@ -256,12 +263,28 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
         </div>)}
       </div> : null}
       {tab === 4 ? <div className="grid gap-5">
-        {kinds.map((kind) => <DocumentEditor key={kind + (record.documents[kind]?.updatedAt || "")} kind={kind} application={record} course={currentCourse} busy={busy} preparable={preparable(kind)} versions={versions.filter((version) => version.kind === kind)}
+        <div className="grid gap-1 text-sm text-slate-700">
+          <p>{record.studentName} · {dateOnly(record.studentBirthDate)} · {record.facility || "수용기관 미등록"} · {record.prisonerNumber || "수용번호 없음"}</p>
+          <p>{record.studyCourseTitle} · {record.productTitle} · {dateOnly(record.educationStart)} ~ {dateOnly(record.educationEnd)}</p>
+          {!facilityChecked && <p role="status">교정시설 신청 건은 수용기관과 수용번호를 확인해 주세요.</p>}
+        </div>
+        <fieldset className="flex flex-wrap gap-3">
+          <legend className="text-sm font-bold">일괄 발급 대상</legend>
+          {missing.map((kind) => <label key={kind} className="flex items-center gap-1 text-sm">
+            <input type="checkbox" checked={selected.includes(kind)} onChange={(event) => {
+              const checked = event.target.checked;
+              setSelected((prior) => checked ? [...prior, kind] : prior.filter((value) => value !== kind));
+            }} />{PRISON_DOCUMENTS[kind]}
+          </label>)}
+        </fieldset>
+        {kinds.map((kind) => <DocumentEditor key={kind + (record.documents[kind]?.updatedAt || "") + (template?.version || "")} kind={kind} application={record} template={template} workbookLabel={book?.id === record.workbookVersion ? book?.versionLabel : undefined} busy={busy} preparable={preparable(kind)} versions={versions.filter((version) => version.kind === kind)}
           onSave={(content, final) => mutate("draft", { kind, content, final })}
           onPreview={(content) => void execute(async () => {
             const blob = await buildPrisonPdf({ kind, title: PRISON_DOCUMENTS[kind], number: "발급 전", issuedAt: new Date().toISOString().slice(0, 10),
               studentName: record.studentName, studentBirthDate: record.studentBirthDate, course: record.studyCourseTitle,
-              educationStart: record.educationStart, educationEnd: record.educationEnd, content }, true);
+              educationStart: record.educationStart, educationEnd: record.educationEnd, content, prisonerNumber: record.prisonerNumber,
+              facility: record.facility, confirmed: approved, requiredMaterialsReviewed: approved && record.requiredTypes.length > 0,
+              submittedMaterials: record.materials.filter((file) => file.active !== false).map((file) => file.title || file.type || file.name) }, true);
             setBlob(blob, PRISON_DOCUMENTS[kind]);
           }, "", false)}
           onIssue={() => {
@@ -272,9 +295,9 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
             if (reason?.trim()) void mutate("cancel-document", { kind, reason });
           }} onFile={showFile} />)}
         <div className="flex flex-wrap gap-2">
-          <button className={buttonClass} disabled={busy || Boolean(missing.length)} onClick={() => void bundle("zip", false)}>전체 발급문서 ZIP</button>
-          <button className={buttonClass} disabled={busy || Boolean(missing.length)} onClick={() => void bundle("pdf", false)}>전체 발급문서 통합 PDF</button>
-          <button className={buttonClass} disabled={busy || Boolean(missing.length)} onClick={() => void bundle("zip", true)}>자필 작성자료 포함 ZIP</button>
+          <button className={buttonClass} disabled={busy || Boolean(baseMissing.length)} onClick={() => void bundle("zip", false)}>전체 발급문서 ZIP</button>
+          <button className={buttonClass} disabled={busy || Boolean(baseMissing.length)} onClick={() => void bundle("pdf", false)}>전체 발급문서 통합 PDF</button>
+          <button className={buttonClass} disabled={busy || Boolean(baseMissing.length)} onClick={() => void bundle("zip", true)}>자필 작성자료 포함 ZIP</button>
           <button className={primaryClass} disabled={busy || Boolean(missing.length)} onClick={() => {
             const reason = window.prompt("확인한 수령 권한과 전달 방법을 입력해 주세요.");
             if (reason?.trim()) void mutate("delivered", { reason });
@@ -292,16 +315,19 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   </section>;
 }
 
-function DocumentEditor({ kind, application, course, busy, preparable, versions, onSave, onPreview, onIssue, onCancel, onFile }: {
-  kind: PrisonDocumentKind; application: Application; course?: PrisonCourseSettings; busy: boolean; preparable: boolean;
+function DocumentEditor({ kind, application, template, workbookLabel, busy, preparable, versions, onSave, onPreview, onIssue, onCancel, onFile }: {
+  kind: PrisonDocumentKind; application: Application; template: ReturnType<typeof getAssignedPrisonDocumentTemplate>; workbookLabel?: string; busy: boolean; preparable: boolean;
   versions: DocumentVersion[]; onSave: (content: PrisonDraftFields, final: boolean) => Promise<void>; onPreview: (content: PrisonDraftFields) => void;
   onIssue: () => void; onCancel: () => void; onFile: (file: StoredFile, mode: "open" | "download") => Promise<void>;
 }) {
   const saved = application.documents[kind];
-  const [content, setContent] = useState<PrisonDraftFields>({ ...blankContent, ...saved?.content });
-  const dirty = JSON.stringify(content) !== JSON.stringify({ ...blankContent, ...saved?.content });
+  const automatic = kind !== "opinion" ? template?.content : undefined;
+  const initial = { ...blankContent, ...(saved ? saved.content : automatic) };
+  const [content, setContent] = useState<PrisonDraftFields>(initial);
+  const [editing, setEditing] = useState(false);
+  const dirty = JSON.stringify(content) !== JSON.stringify(initial);
   const allowedFields = kind === "opinion" ? prisonOpinionFields
-    : kind === "completion" ? prisonDocumentFields.filter(([field]) => field === "extra" || field === "cbt") : prisonDocumentFields;
+    : kind === "completion" ? prisonDocumentFields.filter(([field]) => field === "certificateBody" || field === "certificateSummary") : prisonDocumentFields.filter(([field]) => !field.startsWith("certificate"));
   useEffect(() => {
     const warn = (event: BeforeUnloadEvent) => { if (dirty) event.preventDefault(); };
     window.addEventListener("beforeunload", warn);
@@ -309,16 +335,26 @@ function DocumentEditor({ kind, application, course, busy, preparable, versions,
   }, [dirty]);
   return <details open className="rounded-lg border border-slate-200 p-4">
     <summary className="cursor-pointer font-black text-[#173968]">{PRISON_DOCUMENTS[kind]}</summary>
-    <p className="mt-2 text-sm text-slate-700">{saved?.currentVersion ? "발급 완료" : saved?.draftStatus === "ready" ? "최종저장" : saved?.draftStatus === "draft" ? "임시저장" : "미작성"} · 수정일 {dateOnly(saved?.updatedAt)} · 발급일 {dateOnly(saved?.issuedAt)} {dirty ? "· 저장되지 않은 변경사항" : ""}</p>
+    <p className="mt-2 text-sm text-slate-700">{saved?.currentVersion ? "발급 완료" : saved?.draftStatus === "ready" ? "최종저장" : saved?.draftStatus === "draft" ? "임시저장" : "미작성"} · 발급번호 {saved?.currentNumber || "—"} · 수정일 {dateOnly(saved?.updatedAt)} · 발급일 {dateOnly(saved?.issuedAt)} {dirty ? "· 저장되지 않은 변경사항" : ""}</p>
     <div className="mt-4 grid gap-3">
-      {kind === "detail" && course ? <button className={buttonClass} onClick={() => {
-        if ((content.purpose || content.curriculum) && !window.confirm("현재 교육 목적과 세부 교육내용을 과정 기본양식으로 교체할까요?")) return;
-        setContent({ ...content, purpose: course.educationPurpose || "", curriculum: course.curriculum || "" });
-      }}>과정 기본양식 불러오기</button> : null}
-      {allowedFields.map(([key, label]) => <Field key={key} name={key} label={label}><textarea rows={kind === "detail" ? 5 : 3} maxLength={22000} className={inputClass} value={content[key]} onChange={(event) => setContent({ ...content, [key]: event.target.value })} /></Field>)}
+      <p className="text-sm text-slate-700">{application.studyCourseTitle} · 교재 {workbookLabel || "배정 버전 미확인"} · 문서 서식 {PRISON_OFFICIAL_TEMPLATE}
+        {kind !== "opinion" && (template ? ` · 검토 양식 등록 · ${template.source}` : " · 교재별 검토 양식 등록 필요")}</p>
+      {editing ? allowedFields.map(([key, label]) => <Field key={key} name={key} label={label}>
+        <textarea rows={kind === "detail" ? 5 : 3} maxLength={PRISON_TEMPLATE_FIELDS[key]} className={inputClass} value={content[key]}
+          onChange={(event) => setContent({ ...content, [key]: event.target.value })} />
+      </Field>) : allowedFields.filter(([key]) => content[key]).map(([key, label]) => <div key={key} className="text-sm">
+        <strong>{label}</strong><p className="whitespace-pre-wrap break-words">{content[key]}</p>
+      </div>)}
       <div className="flex flex-wrap gap-2">
-        <button className={buttonClass} disabled={busy} onClick={() => void onSave(content, false)}>임시저장</button>
-        <button className={buttonClass} disabled={busy} onClick={() => void onSave(content, true)}>최종저장</button>
+        <button className={buttonClass} disabled={busy} onClick={() => setEditing(!editing)}>{editing ? "편집 접기" : "내용 확인 및 수정"}</button>
+        {automatic && <button className={buttonClass} disabled={busy} onClick={() => {
+          if ((saved || dirty) && !window.confirm("현재 작성 내용을 교재 양식으로 바꿀까요? 저장 전까지 기존 초안은 보존됩니다.")) return;
+          setContent({ ...blankContent, ...automatic });
+        }}>자동 생성</button>}
+        {editing && <>
+          <button className={buttonClass} disabled={busy} onClick={() => void onSave(content, false)}>임시저장</button>
+          <button className={buttonClass} disabled={busy} onClick={() => void onSave(content, true)}>최종저장</button>
+        </>}
         <button className={buttonClass} disabled={busy} onClick={() => onPreview(content)}>A4 미리보기</button>
         <button className={primaryClass} disabled={busy || !preparable || dirty} onClick={onIssue}>{saved?.currentVersion ? "정정·재발급" : "PDF 발급"}</button>
         {saved?.currentVersion ? <button className={buttonClass} disabled={busy} onClick={onCancel}>발급 취소</button> : null}

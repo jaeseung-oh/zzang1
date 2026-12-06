@@ -15,6 +15,10 @@ type DetailPagesProps = {
   issuer: string;
   issueDate: string;
   contact: string;
+  title?: string;
+  confirmation?: string[];
+  preview?: boolean;
+  verification?: string;
   onReady: (ready: boolean) => void;
 };
 
@@ -41,7 +45,7 @@ function InformationTable({ rows }: { rows: [string, string][] }) {
   </tbody></table>;
 }
 
-export default function DetailPages({ sections, bullets, number, course, person, rows, issuer, issueDate, contact, onReady }: DetailPagesProps) {
+export default function DetailPages({ sections, bullets, number, course, person, rows, issuer, issueDate, contact, title = "교육이수 상세내역서", confirmation, preview, verification, onReady }: DetailPagesProps) {
   const measurements = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<DetailBlock[][]>([]);
 
@@ -90,7 +94,7 @@ export default function DetailPages({ sections, bullets, number, course, person,
     });
 
     return () => { active = false; };
-  }, [sections, bullets, number, course, person, rows, issueDate, issuer, contact, onReady]);
+  }, [sections, bullets, number, course, person, rows, issueDate, issuer, contact, title, confirmation, preview, verification, onReady]);
 
   function renderPage(index: number, last: boolean, blocks: DetailBlock[], measuring = false) {
     const first = index === 0;
@@ -100,10 +104,10 @@ export default function DetailPages({ sections, bullets, number, course, person,
           {!measuring && <img src={centerLogoPath} alt="" aria-hidden="true" className="certificate-flow-watermark" />}
           <div className="certificate-flow-content">
             <div className="certificate-flow-number-row">
-              <p>발급번호: {number}</p>
+              <p>{preview ? "발급 전 미리보기" : "발급번호: " + number}</p>
               {!first && <p className="certificate-flow-course">{course}</p>}
             </div>
-            <h2 className="certificate-flow-title">교육이수 상세내역서</h2>
+            <h2 className="certificate-flow-title">{title}</h2>
             {first && (
               <>
                 <section className="certificate-flow-section">
@@ -132,13 +136,16 @@ export default function DetailPages({ sections, bullets, number, course, person,
                 <section className={"certificate-flow-sign" + (measuring ? " certificate-flow-measure-sign" : "")}>
                   <SectionTitle number={4}>교육 이수 확인</SectionTitle>
                   <div className="certificate-flow-confirmation">
-                    <p><strong>확인</strong> 온라인 동영상 강의 100% 수료</p>
-                    <p><strong>확인</strong> 전체 교육과정 이수 완료</p>
+                    {confirmation ? confirmation.map((line) => <p key={line}>{line}</p>) : <>
+                      <p><strong>확인</strong> 온라인 동영상 강의 100% 수료</p>
+                      <p><strong>확인</strong> 전체 교육과정 이수 완료</p>
+                    </>}
                   </div>
                   <div className="certificate-flow-signature">
                     <p className="certificate-flow-date">{issueDate}</p>
-                    <div className="certificate-flow-issuer"><strong>{issuer}</strong><SealStamp size={87} /></div>
+                    <div className="certificate-flow-issuer"><strong>{issuer}</strong>{preview ? <span aria-hidden="true" style={{ width: "23mm", height: "23mm" }} /> : <SealStamp size={87} />}</div>
                     {contact && <p className="certificate-flow-contact">{contact}</p>}
+                    {verification && <p className="certificate-flow-contact">{verification}</p>}
                   </div>
                 </section>
               )}

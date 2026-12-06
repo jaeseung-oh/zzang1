@@ -311,3 +311,91 @@ test("기본·심화 온라인 주문에서 가족과 변호인 대리 신청을
     assert.equal(store.list("enrollments").length, 0);
   }
 });
+
+test("공식 수용자교육 발급은 배정된 교재의 검토 양식을 사용하고 기존 초안과 발급 이력을 보존한다", async () => {
+  const { admin, verify, store } = createIsolatedWorker();
+  const workbookId = crypto.randomUUID();
+  const id = "official-document-fixture";
+  const content = {
+    purpose: "가상 교재의 학습 목적",
+    curriculum: "가상 교재에서 해당 사건유형의 책임과 행동 예방 방법을 구체적으로 점검하도록 구성하였음.",
+    certificateBody: "가상 교재에 근거한 과정 수료를 확인합니다.",
+    certificateSummary: "가상 교재 과정별 교육내용",
+    criteria: "가상 교재 학습, 지정 활동지 제출 및 기관의 검토",
+  };
+  let application = {
+    ...person, id, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-12345",
+    paymentStatus: "paid", approvedAt: "2024-11-12", educationStart: "2024-11-01", educationEnd: "2024-11-11",
+    studyCourseTitle: "가상 재범방지교육", workbookVersion: workbookId, productId: "prison-education-advanced",
+    materials: [{ id: "file", title: "가상 작성자료", type: "반성문", reviewStatus: "reviewed" }],
+    requiredTypes: ["반성문"], documents: {},
+  };
+  store.write([
+    { collection: "prisonWorkbookVersions", id: workbookId, version: null, data: {
+      courseId: person.studyCourseId, published: true, versionLabel: "가상-v1", files: [{ id: "workbook-file" }],
+    } },
+    { collection: "prisonApplications", id, version: null, data: application },
+  ]);
+  const prepare = (kind, reason) => admin("prepare?id=" + id, { kind, reason, templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
+  assert.equal((await prepare("completion")).status, 409);
+  const register = () => admin("workbook-document-template", { workbookId, reviewed: true, template: { source: "가상 교재 v1 1–4쪽", content } });
+  assert.equal((await register()).status, 200);
+  assert.equal((await register()).status, 409);
+  assert.equal((await prepare("opinion")).status, 409);
+  const patch = (data) => store.write([{ collection: "prisonApplications", id, data, version: store.read("prisonApplications", id).version }]);
+  patch({ approvedAt: null });
+  assert.equal((await prepare("completion")).status, 409);
+  patch({ approvedAt: application.approvedAt, educationStart: "" });
+  assert.equal((await prepare("completion")).status, 409);
+  patch({ educationStart: application.educationStart, materials: [] });
+  assert.equal((await prepare("detail")).status, 409);
+  patch({ materials: application.materials, prisonerNumber: "" });
+  assert.equal((await prepare("completion")).status, 409);
+  patch({ prisonerNumber: application.prisonerNumber, documents: { detail: { content: { purpose: "편집 중인 내용" }, draftStatus: "draft" } } });
+  assert.equal((await prepare("detail")).status, 409);
+  assert.equal(store.read("prisonApplications", id).data.documents.detail.content.purpose, "편집 중인 내용");
+
+  const issue = async (kind, reason) => {
+    const response = await prepare(kind, reason);
+    assert.equal(response.status, 200);
+    const { snapshot } = await payload(response);
+    const form = new FormData();
+    form.set("file", fakePdf());
+    form.set("mode", "issued");
+    form.set("kind", kind);
+    form.set("number", snapshot.number);
+    assert.equal((await admin("file?id=" + id, form)).status, 201);
+    return snapshot;
+  };
+  const snapshot = await issue("completion");
+  assert.equal(snapshot.studentName, person.studentName);
+  assert.equal(snapshot.prisonerNumber, "A-12345");
+  assert.equal(snapshot.facility, "가상 수용기관");
+  assert.equal(snapshot.workbookVersion, workbookId);
+  assert.equal(snapshot.workbookLabel, "가상-v1");
+  assert.equal(snapshot.content.certificateBody, content.certificateBody);
+  assert.deepEqual(await payload(await verify(snapshot.number)), { verified: true });
+  assert.equal((await prepare("completion")).status, 409);
+  patch({ deliveryType: "신청자", prisonerNumber: "" });
+  const corrected = await issue("completion", "가상 정보 정정");
+  assert.equal(corrected.prisonerNumber, "");
+  assert.notEqual(corrected.number, snapshot.number);
+  assert.deepEqual(await payload(await verify(snapshot.number)), { verified: false });
+  assert.equal(store.list("prisonDocumentVersions").length, 2);
+  assert.equal(store.list("prisonDocumentVersions").find((row) => row.number === snapshot.number).snapshot.prisonerNumber, "A-12345");
+});
+
+test("공식 문서 자동 양식은 사건유형이 같아도 다른 교재 버전 또는 미검토 교재를 사용하지 않는다", () => {
+  for (const studyCourseId of ["property-crime-prevention", "sexual-offense-prevention", "drug-addiction-relapse-prevention", "fraud-prevention", "violence-prevention"]) {
+    const content = { purpose: "가상 목적", curriculum: "가상 교재 문단", certificateBody: "가상 본문", certificateSummary: "가상 요약", criteria: "가상 승인 기준" };
+    const template = workflow.normalizePrisonDocumentTemplate({ source: studyCourseId + " 가상 교재 1쪽", content });
+    const application = { studyCourseId, workbookVersion: "exact" };
+    const workbook = { id: "exact", courseId: studyCourseId, published: true, documentTemplate: template };
+    assert.equal(workflow.getAssignedPrisonDocumentTemplate(application, { ...workbook, id: "new" }), null);
+    assert.equal(workflow.getAssignedPrisonDocumentTemplate(application, { ...workbook, published: false }), null);
+    assert.equal(workflow.getAssignedPrisonDocumentTemplate(application, { ...workbook, courseId: "other" }), null);
+    const assigned = workflow.getAssignedPrisonDocumentTemplate(application, workbook);
+    assert.equal(assigned.source, template.source);
+    assert.equal(workflow.hasOfficialPrisonDraft("detail", workflow.getOfficialPrisonDraft("detail", undefined, assigned)), true);
+  }
+});

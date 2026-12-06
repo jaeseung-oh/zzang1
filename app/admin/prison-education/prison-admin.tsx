@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw, prisonEducationProducts } from "@/lib/course/application-products";
-import { PRISON_DOCUMENTS, PRISON_PAYMENT_METHODS } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_PAYMENT_METHODS, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import {
   callPrisonApi, downloadPrisonBlob, exportPrisonRows, type Application, type PrisonCourseSettings, type WorkbookVersion,
 } from "./admin-service";
 import PrisonAdminDetail from "./prison-admin-detail";
+import { prisonDocumentFields } from "@/lib/prison/pdf";
 
 export const inputClass = "min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm";
 export const buttonClass = "inline-flex min-h-10 items-center justify-center rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-[#173968] hover:bg-slate-50 disabled:opacity-50";
@@ -215,6 +216,29 @@ function CourseManager({ courses, onSaved }: { courses: PrisonCourseSettings[]; 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [courseId]);
 
+  async function saveWorkbookTemplate(event: FormEvent<HTMLFormElement>, workbookId: string) {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    setBusy(true);
+    try {
+      await callPrisonApi("workbook-document-template", {
+        workbookId,
+        reviewed: data.get("reviewed") === "on",
+        template: {
+          source: data.get("source"),
+          content: Object.fromEntries(prisonDocumentFields.map(([key]) => [key, String(data.get(key) || "")])),
+        },
+      });
+      await listVersions();
+      setMessage("검토한 교재 기반 문서 양식을 등록했습니다.");
+    } catch (error) {
+      setMessage((error as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveCourse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -281,6 +305,21 @@ function CourseManager({ courses, onSaved }: { courses: PrisonCourseSettings[]; 
           try { const response = await callPrisonApi(`workbook-file?id=${version.id}&fileId=${file.id}`); downloadPrisonBlob(await response.blob(), file.name); }
           catch (error) { setMessage((error as Error).message); }
         }}>{file.type || "자료"} · {file.name}</button></li>)}</ul>
+        {version.documentTemplate ? <p className="mt-3 text-sm">문서 양식 {version.documentTemplate.version} · {version.documentTemplate.source}</p>
+          : version.published && <details className="mt-3">
+            <summary className="cursor-pointer font-bold">검토된 문서 양식 등록</summary>
+            <form className="mt-3 grid gap-3" onSubmit={(event) => void saveWorkbookTemplate(event, version.id)}>
+              <Field name="source" label="교재명·버전·근거 페이지" required />
+              {prisonDocumentFields.map(([key, label]) => <Field key={key} name={key} label={label}>
+                <textarea name={key} rows={3} maxLength={PRISON_TEMPLATE_FIELDS[key]} className={inputClass}
+                  required={["purpose", "curriculum", "certificateBody", "certificateSummary", "criteria"].includes(key)} />
+              </Field>)}
+              <label className="flex items-center gap-2 text-sm"><input name="reviewed" required type="checkbox" />
+                이 교재 원문에 근거한 교육내용과 교육 이수기준을 검토했습니다.</label>
+              <button className={primaryClass} disabled={busy}>교재 버전 양식 저장</button>
+            </form>
+          </details>}
+
       </div>)}</div>
     </> : null}
     {message ? <p role="status" className="text-sm text-[#173968]">{message}</p> : null}

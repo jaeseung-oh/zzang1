@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getAssignedPrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft } from "./lib/prison/workflow.js";
 
 const googleAccessTokenCache = new Map();
 const pendingGoogleAccessTokens = Symbol('pendingGoogleAccessTokens');
@@ -5325,6 +5325,23 @@ async function handlePrisonAdmin(request, env, headers, url) {
             await commitPrisonRecords(env, [prisonAudit('export', actor, '신청 목록 엑셀 다운로드', null, { count: rows.length }, reason)]);
             return json({ rows: [['신청번호', '신청일', '교육생', '신청자', '연락처', '교육과정', '상품', '결제금액', '결제상태', '수용시설', '교육 진행상태', '제출 희망일', '담당자'], ...rows] }, 200, headers);
         }
+        if (action === 'workbook-document-template') {
+            const workbookId = prisonText(body?.workbookId, 40);
+            const template = normalizePrisonDocumentTemplate(body?.template);
+            if (!template || body?.reviewed !== true || !/^[a-f0-9-]{36}$/i.test(workbookId)) {
+                return json({ message: '교재를 확인한 문서 양식과 근거를 입력해 주세요.' }, 400, headers);
+            }
+            const workbook = await readPrisonRecord(env, 'prisonWorkbookVersions', workbookId);
+            if (!workbook?.data.published || !workbook.data.files?.length || workbook.data.documentTemplate) {
+                return json({ message: '확정된 교재의 미등록 양식만 등록할 수 있습니다. 개정 시 새 교재 버전을 사용해 주세요.' }, 409, headers);
+            }
+            await commitPrisonRecords(env, [
+                { collection: 'prisonWorkbookVersions', id: workbookId, version: workbook.version,
+                    data: { documentTemplate: { ...template, reviewedAt: now, reviewedBy: actor } } },
+                prisonAudit(workbook.data.courseId, actor, '교재 문서 양식 등록', null, { workbookId, version: template.version }),
+            ]);
+            return json({ ok: true }, 200, headers);
+        }
         if (action === 'course') {
             const courseId = prisonText(body?.id);
             if (!/^[a-z0-9][a-z0-9-]{1,90}$/.test(courseId) || !prisonText(body?.title)) return json({ message: '교육과정을 확인해 주세요.' }, 400, headers);
@@ -5346,7 +5363,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
         let before;
         let after;
         switch (action) {
-            case 'prepare': return await preparePrisonDocument(env, headers, record, body?.kind, reason, actor);
+            case 'prepare': return await preparePrisonDocument(env, headers, record, body?.kind, reason, actor, body?.templateVersion);
             case 'cancel-document': {
                 const kind = body?.kind;
                 const current = getPrisonDocumentKinds(old.productId).includes(kind) && old.documents[kind];
@@ -5438,7 +5455,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 const kind = body?.kind;
                 if (!getPrisonDocumentKinds(old.productId).includes(kind)) return json({ message: '지원하지 않는 문서입니다.' }, 400, headers);
                 const prior = old.documents[kind] || {};
-                const content = Object.fromEntries(['purpose', 'curriculum', 'cbt', 'reflection', 'completion', 'extra'].map((key) => [key, prisonText(body.content?.[key], 22000)]));
+                const content = Object.fromEntries(Object.keys(PRISON_TEMPLATE_FIELDS).map((key) => [key, prisonText(body.content?.[key], 22000)]));
                 patch = { documents: { ...old.documents, [kind]: { ...prior, content, draftStatus: body.final === true ? 'ready' : 'draft', updatedAt: now, updatedBy: actor,
                     createdAt: prior.createdAt || now, createdBy: prior.createdBy || actor } } };
                 before = prior.draftStatus || null;
@@ -5527,7 +5544,9 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
         const reservation = /^RESET-PRISON-[0-9]{8}-[0-9]{12}$/.test(number)
             ? await readPrisonRecord(env, 'prisonDocumentNumbers', number) : null;
         const old = record.data;
-        const draft = old.documents[kind];
+        const draft = old.documents[kind] || (reservation?.data.automatic === true ? {
+            draftStatus: 'ready', content: reservation.data.snapshot.content,
+        } : null);
         if (!getPrisonDocumentKinds(old.productId).includes(kind) || !old.approvedAt || !await isPrisonPaymentCurrent(env, old) ||
             !reservation || reservation.data.applicationId !== id || reservation.data.kind !== kind ||
             reservation.data.status !== 'reserved' || reservation.data.recordVersion !== record.version || !draft || draft.draftStatus !== 'ready') {
@@ -5627,13 +5646,20 @@ async function isPrisonPaymentCurrent(env, application) {
         && !(Number(verified.amount?.cancelled) > 0);
 }
 
-async function preparePrisonDocument(env, headers, record, kind, reason, actor) {
+async function preparePrisonDocument(env, headers, record, kind, reason, actor, templateVersion) {
     const application = record.data;
     if (!await isPrisonPaymentCurrent(env, application)) return json({ message: '연결된 결제 상태를 확인해 주세요.' }, 409, headers);
-    const draft = application.documents[kind];
+    const official = templateVersion === PRISON_OFFICIAL_TEMPLATE;
+    const previous = Object.hasOwn(application.documents || {}, kind) ? application.documents[kind] : null;
+    const workbook = official && application.workbookVersion
+        ? await readPrisonRecord(env, 'prisonWorkbookVersions', application.workbookVersion) : null;
+    const template = getAssignedPrisonDocumentTemplate(application, workbook?.data);
+    const draft = official ? getOfficialPrisonDraft(kind, previous || undefined, template) : previous;
+    const missingFacilityInfo = official && application.deliveryType === '교정시설' && (!application.prisonerNumber || !application.facility);
+    const contentReady = official ? hasOfficialPrisonDraft(kind, draft) : hasPrisonDocumentContent(kind, draft?.content);
     if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' || !application.approvedAt ||
         !canApprovePrisonEducation(application, application.materials, application.requiredTypes) ||
-        (draft.currentNumber && !reason) || !hasPrisonDocumentContent(kind, draft.content)) {
+        (draft.currentNumber && !reason) || missingFacilityInfo || !contentReady) {
         return json({ message: '이수 승인과 최종 저장된 문서 내용을 확인해 주세요. 재발급에는 사유가 필요합니다.' }, 409, headers);
     }
     const issuedAt = new Date().toISOString().slice(0, 10);
@@ -5644,12 +5670,19 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor) 
         number, issuedAt, title: PRISON_DOCUMENTS[kind], kind,
         studentName: application.studentName, studentBirthDate: application.studentBirthDate,
         course: application.studyCourseTitle, educationStart: application.educationStart, educationEnd: application.educationEnd,
-        productId: application.productId, workbookVersion: application.workbookVersion || '', templateVersion: 'reset-correspondence-1',
+        productId: application.productId, workbookVersion: application.workbookVersion || '', templateVersion: official ? PRISON_OFFICIAL_TEMPLATE : 'reset-correspondence-1',
         content: draft.content,
+        ...(official ? {
+            prisonerNumber: application.prisonerNumber || '', facility: application.facility || '',
+            workbookLabel: workbook?.data.versionLabel || '', contentSource: previous ? '' : template?.source || '',
+            confirmed: true, requiredMaterialsReviewed: application.requiredTypes.length > 0,
+            submittedMaterials: application.materials.filter((file) => file.active !== false && file.reviewStatus === 'reviewed')
+                .map((file) => file.title || file.type || file.name),
+        } : {}),
     };
     await commitPrisonRecords(env, [{
         collection: 'prisonDocumentNumbers', id: number, version: null,
-        data: { status: 'reserved', applicationId: application.id, kind, recordVersion: record.version, snapshot, actor, reason },
+        data: { status: 'reserved', applicationId: application.id, kind, recordVersion: record.version, snapshot, actor, reason, automatic: official && !previous },
     }]);
     return json({ snapshot }, 200, headers);
 }

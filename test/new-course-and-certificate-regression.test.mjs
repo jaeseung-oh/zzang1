@@ -42,8 +42,8 @@ test("certificate body layout keeps Korean words intact for preview and PDF sour
   assert.ok(certificatePageSource.includes("word-break: keep-all !important"));
   assert.ok(certificatePageSource.includes("overflow-wrap: normal !important"));
   assert.ok(certificatePageSource.includes("line-break: strict !important"));
-  assert.ok(certificatePageSource.includes("[word-break:keep-all]"));
-  assert.ok(certificatePageSource.includes("[overflow-wrap:normal]"));
+  assert.ok(read("app/certificate/certificate-paper.tsx").includes("[word-break:keep-all]"));
+  assert.ok(read("app/certificate/certificate-paper.tsx").includes("[overflow-wrap:normal]"));
   assert.ok(certificatePageSource.includes("downloadPdfFromJpeg"));
 });
 

@@ -79,3 +79,4 @@
 | 2026-12-06 | Claude Code | Codex·Claude Code 자동 협업 환경 구축 (scripts/ai-collab, Hook, bubblewrap 복구) | 정상 완료 |
 | 2026-12-06 | Codex | 공개 SEO 및 협업 재검증 | 격리 브랜치에 기록. 운영 칼럼 API 503으로 배포 보류 |
 | 2026-12-06 | Codex | 공개 SEO dec06seo 운영 승격, 칼럼 저장소 진단 | SEO 운영 반영. 칼럼 저장소 식별 대기 |
+| 2026-12-06 | Codex | 수용자교육 공식 문서 및 교재 양식 | 사용자 요청으로 중단, 브라우저 PDF 및 운영 배포 미실행 |

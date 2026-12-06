@@ -1,0 +1,122 @@
+"use client";
+
+import { createRoot } from "react-dom/client";
+import { useLayoutEffect } from "react";
+import CertificatePaper from "@/app/certificate/certificate-paper";
+import DetailPages from "@/app/certificate/detail-pages";
+import { captureCertificatePaper, renderDetailPageImages } from "@/app/certificate/detail-output";
+import { detailPaperStyles } from "@/app/certificate/detail-styles";
+import { siteInfo } from "@/lib/site-info";
+import { prisonDocumentFields, prisonOpinionFields, type PrisonPdfSnapshot } from "./pdf";
+
+const issuer = "리셋재범방지교육센터";
+const method = "전문교재 기반 수용자 서면 재범방지교육";
+const contact = `사업자등록번호 ${siteInfo.businessNumber} · 연락처 ${siteInfo.supportPhone} · 이메일 ${siteInfo.supportEmail}`;
+const verification = "문서 진위확인 · https://resetedu.kr/verify-document/";
+
+function koreanDate(value: string) {
+  const date = value.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  return date ? `${date[1]}년 ${Number(date[2])}월 ${Number(date[3])}일` : value;
+}
+
+function PrisonPaper({ snapshot, preview, onReady }: {
+  snapshot: PrisonPdfSnapshot;
+  preview: boolean;
+  onReady: (ready: boolean) => void;
+}) {
+  useLayoutEffect(() => {
+    if (snapshot.kind === "completion") onReady(true);
+  }, [snapshot.kind, onReady]);
+
+  const person: [string, string][] = [["성명", snapshot.studentName], ["생년월일", koreanDate(snapshot.studentBirthDate)]];
+  if (snapshot.prisonerNumber) person.push(["수용번호", snapshot.prisonerNumber]);
+  if (snapshot.facility) person.push(["수용기관", snapshot.facility]);
+  const period = `${koreanDate(snapshot.educationStart)} ~ ${koreanDate(snapshot.educationEnd)}`;
+  const { content } = snapshot;
+  if (snapshot.kind === "completion") {
+    const rows: [string, string][] = [["교육과정명", snapshot.course], ["교육방법", method], ["교육기간", period]];
+    const summary = content.certificateSummary || [content.cbt, content.extra].filter(Boolean).join(" · ");
+    if (summary) rows.push(["주요 교육내용", summary]);
+    rows.push(["교육 이수 여부", snapshot.confirmed ? "기관 교육 이수 승인" : "교육 이수 승인 확인 전"]);
+    return <CertificatePaper number={snapshot.number} englishTitle="CERTIFICATE OF COMPLETION" title={snapshot.title}
+      person={person} body={content.certificateBody || ""} rows={rows} issueDate={koreanDate(snapshot.issuedAt)} issuer={issuer}
+      contact={<p className="mt-4 text-xs text-slate-600">{contact}</p>} fitA4 preview={preview} verification={preview ? undefined : verification} />;
+  }
+
+  const opinion = snapshot.kind === "opinion";
+  const rows: [string, string][] = [
+    ["교육기관", issuer], ["교육과정", snapshot.course], ["교육방법", method], ["교육기간", period],
+  ];
+  if (!opinion && content.purpose) rows.splice(2, 0, ["교육목적", content.purpose]);
+  if (!opinion && content.criteria) rows.push(["교육 이수기준", content.criteria]);
+  if (opinion && snapshot.submittedMaterials?.length) rows.push(["실제 제출자료", snapshot.submittedMaterials.join(", ")]);
+  const fields = opinion ? prisonOpinionFields : prisonDocumentFields.filter(([key]) =>
+    key === "curriculum" || key === "cbt" || key === "reflection" || key === "compliance" || key === "extra");
+  const sections = fields.flatMap(([key, heading]) => {
+    const paragraphs = (content[key] || "").split(/\n+/).map((text) => text.trim()).filter(Boolean);
+    return paragraphs.length ? [{ heading, paragraphs }] : [];
+  });
+  const confirmation = [
+    ...(snapshot.confirmed ? ["전문교재 기반 서면교육 참여 및 기관 교육 이수 승인 확인"] : ["기관 교육 이수 승인 확인 전"]),
+    ...(snapshot.requiredMaterialsReviewed ? ["과정별 필수 작성자료 제출 및 검토 완료 확인"] : []),
+    ...(!opinion && content.completion ? [content.completion] : []),
+  ];
+  return <DetailPages title={opinion ? snapshot.title : undefined} sections={sections} bullets={false}
+    number={snapshot.number} course={snapshot.course} person={person} rows={rows} issuer={issuer} issueDate={koreanDate(snapshot.issuedAt)}
+    contact={contact} confirmation={confirmation} preview={preview} verification={preview ? undefined : verification} onReady={onReady} />;
+}
+
+export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: boolean) {
+  const host = document.createElement("div");
+  Object.assign(host.style, { position: "fixed", top: "0", left: "-16000px", width: "210mm", background: "white" });
+  host.className = "prison-official-paper";
+  host.setAttribute("aria-hidden", "true");
+  document.body.appendChild(host);
+  const styles = document.createElement("style");
+  styles.textContent = detailPaperStyles + `
+    .prison-official-completion { width: 210mm; height: 297mm; }
+    .prison-official-completion .certificate-inner { overflow: visible; }
+    .prison-official-completion .certificate-title { margin-top: 6mm; }
+    .prison-official-completion .certificate-person,
+    .prison-official-completion .certificate-body,
+    .prison-official-completion .certificate-table { margin-top: 5mm; overflow-wrap: anywhere; }
+    .prison-official-completion .certificate-table-cell { padding-top: 2mm; padding-bottom: 2mm; }
+    .prison-official-completion .certificate-sign { padding-top: 5mm; overflow-wrap: anywhere; }
+  `;
+  document.head.appendChild(styles);
+  const root = createRoot(host);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    await new Promise<void>((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error("공식 문서 페이지를 구성하지 못했습니다.")), 10000);
+      root.render(<PrisonPaper snapshot={snapshot} preview={preview} onReady={(ready) => {
+        if (ready) requestAnimationFrame(() => resolve());
+      }} />);
+    });
+    let images;
+    if (snapshot.kind === "completion") {
+      const paper = host.querySelector<HTMLElement>(".certificate-print-root");
+      const frame = paper?.querySelector(".certificate-inner");
+      const signature = paper?.querySelector(".certificate-sign");
+      if (!paper || !frame || !signature || signature.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom - 2) throw new Error("수료증 본문이 A4 한 페이지를 넘습니다. 문구 길이를 확인해 주세요.");
+      images = [await captureCertificatePaper(paper)];
+    } else {
+      images = await renderDetailPageImages(host);
+    }
+    const { PDFDocument } = await import("pdf-lib");
+    const pdf = await PDFDocument.create();
+    pdf.setTitle(snapshot.title);
+    for (const { bytes } of images) {
+      const image = await pdf.embedJpg(bytes);
+      const page = pdf.addPage([210 * 72 / 25.4, 297 * 72 / 25.4]);
+      const { width, height } = image.scaleToFit(page.getWidth(), page.getHeight());
+      page.drawImage(image, { x: (page.getWidth() - width) / 2, y: (page.getHeight() - height) / 2, width, height });
+    }
+    return new Blob([new Uint8Array(await pdf.save())], { type: "application/pdf" });
+  } finally {
+    clearTimeout(timer);
+    root.unmount();
+    host.remove();
+    styles.remove();
+  }
+}
