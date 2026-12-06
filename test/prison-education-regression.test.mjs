@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
 import * as workflow from "../lib/prison/workflow.js";
+import * as attributionModel from "../lib/marketing/attribution-model.js";
 
 const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8")
   .replace(/^import .*;$/gm, "")
@@ -17,7 +18,7 @@ function createIsolatedWorker() {
   const clone = (value) => structuredClone(value);
   const idOf = (collection, id) => collection + "/" + id;
   const isolated = vm.createContext({
-    ...workflow, console, crypto, Request, Response, Headers, File, FormData, URL, URLSearchParams, TextDecoder, TextEncoder, TransformStream,
+    ...workflow, ...attributionModel, console, crypto, Request, Response, Headers, File, FormData, URL, URLSearchParams, TextDecoder, TextEncoder, TransformStream,
     store: {
       read(collection, id) { const row = records.get(idOf(collection, id)); return row ? clone(row) : null; },
       list(collection) { return [...records.entries()].filter(([key]) => key.startsWith(collection + "/")).map(([, row]) => clone(row.data)); },

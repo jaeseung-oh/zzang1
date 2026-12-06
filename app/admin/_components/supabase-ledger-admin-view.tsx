@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
 import { paymentConfig } from "@/lib/payment/config";
+import { PaymentAttributionLedger } from "@/app/admin/_components/payment-attribution-ledger";
 
 type AnyRecord = Record<string, any>;
 
@@ -13,15 +14,6 @@ const sortOptions = [
   { value: "payment_desc", label: "결제일 최신순" },
   { value: "name_asc", label: "이름 가나다순" },
 ];
-const trafficSourceOptions = ["전체", "Google", "Naver", "Direct", "Referral"];
-const paymentCourseOptions = ["전체", "기본 수료과정", "심화이수과정", "심리상담 종합과정"];
-
-const emptyAttributionSummary = {
-  Google: { count: 0, revenue: 0 },
-  Naver: { count: 0, revenue: 0 },
-  Direct: { count: 0, revenue: 0 },
-  total: { count: 0, revenue: 0 },
-};
 
 function toDate(value: any) {
   if (!value) return null;
@@ -139,50 +131,7 @@ export function SupabaseLedgerAdminView() {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("전체");
   const [sort, setSort] = useState("joined_desc");
-  const [paymentRows, setPaymentRows] = useState<AnyRecord[]>([]);
-  const [paymentSummary, setPaymentSummary] = useState<AnyRecord>(emptyAttributionSummary);
-  const [paymentOffset, setPaymentOffset] = useState(0);
-  const [paymentNextOffset, setPaymentNextOffset] = useState<number | null>(null);
-  const [paymentLoading, setPaymentLoading] = useState(false);
-  const [paymentError, setPaymentError] = useState("");
-  const [paymentLoaded, setPaymentLoaded] = useState(false);
-  const [paymentSearch, setPaymentSearch] = useState("");
-  const [trafficSource, setTrafficSource] = useState("전체");
-  const [paymentCourse, setPaymentCourse] = useState("전체");
-  const [amountMin, setAmountMin] = useState("");
-  const [amountMax, setAmountMax] = useState("");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
-
   const params = useMemo(() => ({ search: search.trim(), filter, sort }), [search, filter, sort]);
-  const paymentParams = useMemo(() => ({ search: paymentSearch.trim(), trafficSource, paymentCourse, amountMin: amountMin.trim(), amountMax: amountMax.trim(), dateFrom, dateTo }), [paymentSearch, trafficSource, paymentCourse, amountMin, amountMax, dateFrom, dateTo]);
-
-  const loadPaymentAttribution = async (next = 0) => {
-    if (paymentLoading) return;
-    setPaymentLoading(true);
-    setPaymentError("");
-    try {
-      const query = new URLSearchParams({ limit: "50", offset: String(next) });
-      if (paymentParams.search) query.set("search", paymentParams.search);
-      if (paymentParams.trafficSource !== "전체") query.set("traffic_source", paymentParams.trafficSource);
-      if (paymentParams.paymentCourse !== "전체") query.set("course", paymentParams.paymentCourse);
-      if (paymentParams.amountMin) query.set("amount_min", paymentParams.amountMin);
-      if (paymentParams.amountMax) query.set("amount_max", paymentParams.amountMax);
-      if (paymentParams.dateFrom) query.set("date_from", paymentParams.dateFrom);
-      if (paymentParams.dateTo) query.set("date_to", paymentParams.dateTo);
-      const payload = await fetchAdminJson("/api/admin/supabase/payment-attribution?" + query.toString());
-      setPaymentRows(payload.payments || []);
-      setPaymentSummary(payload.summary || emptyAttributionSummary);
-      setPaymentOffset(next);
-      setPaymentNextOffset(payload.nextOffset ?? null);
-      setPaymentLoaded(true);
-    } catch (loadError) {
-      console.error(loadError);
-      setPaymentError(loadError instanceof Error ? loadError.message : String(loadError));
-    } finally {
-      setPaymentLoading(false);
-    }
-  };
 
   const loadMembers = async (next = 0) => {
     if (loading) return;
@@ -287,56 +236,7 @@ export function SupabaseLedgerAdminView() {
     </div>
 
 
-    <details className="rounded-lg border border-[#d7deea] bg-white p-3 sm:p-4">
-      <summary className="cursor-pointer font-bold text-slate-950">광고 결제 원장</summary>
-      <section className="mt-3 space-y-3">
-      <div className="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="mt-1 text-sm font-semibold text-slate-600">실제 결제 승인 완료 건을 광고 유입정보와 연결해 확인합니다.</p>
-        </div>
-        <button type="button" onClick={() => void loadPaymentAttribution(0)} disabled={paymentLoading} className="min-h-10 rounded-lg bg-[#173968] px-4 text-sm font-black text-white disabled:bg-slate-300">{paymentLoading ? "조회 중" : paymentLoaded ? "광고 원장 새로고침" : "광고 원장 조회"}</button>
-      </div>
-
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-[1.3fr_140px_180px_120px_120px_140px_140px_96px]">
-        <input value={paymentSearch} onChange={(event) => setPaymentSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void loadPaymentAttribution(0); }} placeholder="광고키워드, 주문번호, 회원ID, 이메일 검색" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />
-        <select value={trafficSource} onChange={(event) => setTrafficSource(event.target.value)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]">{trafficSourceOptions.map((item) => <option key={item} value={item}>{item === "Direct" ? "Direct / 직접유입" : item === "Referral" ? "Referral / 외부유입" : item}</option>)}</select>
-        <select value={paymentCourse} onChange={(event) => setPaymentCourse(event.target.value)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]">{paymentCourseOptions.map((item) => <option key={item} value={item}>{item}</option>)}</select>
-        <input value={amountMin} onChange={(event) => setAmountMin(event.target.value.replace(/[^0-9]/g, ""))} placeholder="최소금액" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />
-        <input value={amountMax} onChange={(event) => setAmountMax(event.target.value.replace(/[^0-9]/g, ""))} placeholder="최대금액" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />
-        <input type="date" value={dateFrom} onChange={(event) => setDateFrom(event.target.value)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />
-        <input type="date" value={dateTo} onChange={(event) => setDateTo(event.target.value)} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />
-        <button type="button" onClick={() => void loadPaymentAttribution(0)} disabled={paymentLoading} className="min-h-10 rounded-lg bg-[#173968] px-4 text-sm font-black text-white disabled:bg-slate-300">검색</button>
-      </div>
-
-      {paymentError ? <div role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-bold text-rose-800">{paymentError}</div> : null}
-      {paymentLoaded ? <>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-        {[{ label: "Google", stat: paymentSummary.Google }, { label: "Naver", stat: paymentSummary.Naver }, { label: "직접유입", stat: paymentSummary.Direct }, { label: "전체", stat: paymentSummary.total }].map((item) => <div key={item.label} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2"><p className="text-xs font-black text-slate-500">{item.label}</p><p className="mt-1 text-sm font-black text-slate-950">{Number(item.stat?.count || 0).toLocaleString("ko-KR")}건 · {formatKrw(item.stat?.revenue)}</p></div>)}
-      </div>
-
-      <div className="overflow-x-auto rounded-lg border border-[#d7deea]">
-        <table className="min-w-[980px] table-fixed border-separate border-spacing-0 text-left text-sm">
-          <thead><tr>{["광고매체", "광고키워드", "광고캠페인", "결제과정", "결제금액", "결제일", "주문번호"].map((label) => <th key={label} className="border-b border-slate-200 px-3 py-3 text-xs font-black text-slate-500">{label}</th>)}</tr></thead>
-          <tbody>{paymentRows.length ? paymentRows.map((row) => <tr key={row.id || row.order_id} className="hover:bg-slate-50">
-            <td className="border-b border-slate-100 px-3 py-3"><Badge label={row.traffic_source_label || row.traffic_source || "기타"} /></td>
-            <td className="truncate border-b border-slate-100 px-3 py-3 font-bold text-slate-950" title={row.traffic_keyword || "-"}>{row.traffic_keyword || "-"}</td>
-            <td className="truncate border-b border-slate-100 px-3 py-3" title={row.traffic_campaign || "-"}>{row.traffic_campaign || "-"}</td>
-            <td className="truncate border-b border-slate-100 px-3 py-3" title={row.course_name || "-"}>{row.course_name || "-"}</td>
-            <td className="border-b border-slate-100 px-3 py-3 font-black text-slate-950">{formatKrw(row.amount)}</td>
-            <td className="border-b border-slate-100 px-3 py-3 font-semibold text-slate-700">{formatDate(row.paid_at)}</td>
-            <td className="border-b border-slate-100 px-3 py-3 font-mono text-xs" title={row.order_id || ""}>{row.order_id || "-"}</td>
-          </tr>) : <tr><td colSpan={7} className="px-4 py-8 text-center text-sm font-semibold text-slate-500">조회된 결제 원장이 없습니다.</td></tr>}</tbody>
-        </table>
-      </div>
-
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
-        <button type="button" onClick={() => void loadPaymentAttribution(Math.max(0, paymentOffset - 50))} disabled={paymentLoading || paymentOffset === 0} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">이전 50건</button>
-        <span className="text-xs font-bold text-slate-500">{paymentRows.length ? paymentOffset + 1 : 0} - {paymentOffset + paymentRows.length}</span>
-        <button type="button" onClick={() => void loadPaymentAttribution(paymentNextOffset || 0)} disabled={paymentLoading || paymentNextOffset === null} className="rounded-lg border border-[#d7deea] bg-white px-3 py-2 text-sm font-bold text-slate-700 disabled:text-slate-300 sm:px-4">다음 50건</button>
-      </div>
-      </> : null}
-      </section>
-    </details>
+    <PaymentAttributionLedger fetchAdminJson={fetchAdminJson} />
 
     <div className="grid gap-2 rounded-lg border border-[#d7deea] bg-white p-3 sm:grid-cols-2 lg:grid-cols-[1fr_190px_190px_110px]">
       <input value={search} onChange={(event) => setSearch(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") void loadMembers(0); }} placeholder="회원 ID, 이메일, 이름, 과정명, 주문번호 검색" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm outline-none focus:border-[#173968]" />

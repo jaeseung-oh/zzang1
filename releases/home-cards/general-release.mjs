@@ -5,6 +5,18 @@ function isPaymentPath(path) {
     return /^\/(?:checkout|payment)(?:\/|$)/.test(path);
 }
 
+// Admin pages listed here are served by the current general release instead of the prison original.
+// Every other admin page, including prison education admin, stays where it was.
+function generalAdminPages(env) {
+    try {
+        const pages = JSON.parse(env.GENERAL_ADMIN_PAGES || "[]");
+        return new Set((Array.isArray(pages) ? pages : [])
+            .filter((page) => typeof page === "string" && /^\/admin\/[a-z0-9-]+\/$/.test(page)));
+    } catch {
+        return new Set();
+    }
+}
+
 export function generalReleaseRoute(request, env, prisonPages) {
     if (!["GET", "HEAD"].includes(request.method)) return null;
     const url = new URL(request.url);
@@ -29,8 +41,9 @@ export function generalReleaseRoute(request, env, prisonPages) {
     const page = path.replace(/\/index\.(?:html|txt)$/, "/").replace(/\.txt$/, "/").replace(/\/?$/, "/");
     const prison = prisonPages.has(page) && page !== "/verify-document/";
     const admin = /^\/admin(?:\/|$)/.test(page);
+    const generalAdmin = admin && !prison && releaseIdPattern.test(env.GENERAL_RELEASE_ID) && generalAdminPages(env).has(page);
     const legacy = isPaymentPath(page) || /^\/api(?:\/|$)/.test(page) || page === "/verify-document/" || page === "/naver-tracking/";
-    const isolated = prison || admin || legacy;
+    const isolated = prison || (admin && !generalAdmin) || legacy;
     const expected = isolated ? null : env.GENERAL_RELEASE_ID;
     if (flight && (request.headers.get("x-deployment-id") !== expected || prison)) {
         url.pathname = page;
@@ -38,7 +51,7 @@ export function generalReleaseRoute(request, env, prisonPages) {
         return { redirect: url.href };
     }
     if (prison) return null;
-    if (admin) return { origin: env.PRISON_PAGES_ORIGIN, admin };
+    if (admin) return { origin: generalAdmin ? env.GENERAL_PAGES_ORIGIN : env.PRISON_PAGES_ORIGIN, admin };
     if (legacy) return { origin: env.COURSE_GUIDE_PAGES_ORIGIN };
     if (!releaseIdPattern.test(env.GENERAL_RELEASE_ID)) return { origin: null };
     return { origin: env.GENERAL_PAGES_ORIGIN, general: true };

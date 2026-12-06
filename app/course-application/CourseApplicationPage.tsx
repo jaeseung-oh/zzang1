@@ -16,36 +16,8 @@ import {
   type ApplicationIconName,
   type ApplicationProduct,
 } from "@/lib/course/application-products";
-import {
-  attributionParamKeys,
-  attributionStorageKey,
-  type AttributionParams,
-} from "@/lib/marketing/attribution";
 import { trackEvent } from "@/lib/analytics/ga";
 import { buttonClass } from "@/app/components/ui/button-styles";
-
-function getStoredAttribution() {
-  if (typeof window === "undefined") return {};
-  try {
-    return JSON.parse(
-      window.sessionStorage.getItem(attributionStorageKey) || "{}",
-    ) as AttributionParams;
-  } catch {
-    return {};
-  }
-}
-
-function appendAttributionParams(href: string) {
-  if (typeof window === "undefined") return href;
-  const url = new URL(href, window.location.origin);
-  const stored = getStoredAttribution();
-  attributionParamKeys.forEach((key) => {
-    const liveValue = new URLSearchParams(window.location.search).get(key);
-    const value = liveValue || stored[key];
-    if (value && !url.searchParams.has(key)) url.searchParams.set(key, value);
-  });
-  return url.pathname + url.search;
-}
 
 function CourseIcon({
   name,
@@ -700,10 +672,10 @@ export default function CourseApplicationPage() {
       productId: selectedProduct.id,
       price: selectedProduct.price,
     });
+    // The visit source stays in local storage; copying ad parameters into the checkout URL made the
+    // checkout page record itself as a new landing and replace the stored visit history.
     router.push(
-      appendAttributionParams(
-        `/checkout/order?categoryId=${selectedCategory.id}&productId=${selectedProduct.id}`,
-      ),
+      `/checkout/order?categoryId=${selectedCategory.id}&productId=${selectedProduct.id}`,
     );
   };
 

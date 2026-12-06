@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { runInNewContext } from "node:vm";
+import * as attributionModel from "../lib/marketing/attribution-model.js";
 
 const source = readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 
 function loadWorker(overrides) {
-  const context = { PRISON_CATEGORY: "prison-education", URL, Headers, Response, console, ...overrides };
+  const context = { ...attributionModel, PRISON_CATEGORY: "prison-education", URL, Headers, Response, console, ...overrides };
   runInNewContext(source.replace(/^import .*;$/gm, "").replace("export default {", "const worker = {").replace(/^export \{[^\n]*\};$/gm, ""), context);
   Object.assign(context, overrides);
   return context;

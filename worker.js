@@ -1,4 +1,5 @@
 import { initialColumn } from "./lib/columns/initial";
+import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
 import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation } from "./lib/prison/workflow.js";
 
 const googleAccessTokenCache = new Map();
@@ -1312,7 +1313,7 @@ function normalizePaymentAttribution(input) {
         }
         return null;
     };
-    const naverHasParam = Boolean(get('naverKeyword', 'naver_keyword', 'n_keyword') || get('naverQuery', 'naver_query', 'n_query') || get('naverCampaign', 'naver_campaign', 'n_campaign') || get('naverAdGroup', 'naver_ad_group', 'n_ad_group') || get('naverAd', 'naver_ad', 'n_ad') || get('naverMedia', 'naver_media', 'n_media'));
+    const naverHasParam = Boolean(get('naverKeyword', 'naver_keyword', 'n_keyword') || get('naverQuery', 'naver_query', 'n_query') || get('naverCampaign', 'naver_campaign', 'n_campaign') || get('naverAdGroup', 'naver_ad_group', 'n_ad_group') || get('naverAd', 'naver_ad', 'n_ad') || get('naverMedia', 'naver_media', 'n_media') || get('NaPm'));
     const utmSource = String(get('utm_source') || '').toLowerCase();
     const explicitSource = normalizeTrafficSourceValue(source.trafficSource || source.traffic_source);
     const trafficSource = get('googleGclid', 'google_gclid', 'gclid') || utmSource === 'google' ? 'Google'
@@ -1341,7 +1342,21 @@ function normalizePaymentAttribution(input) {
         landing_page: get('landingPage', 'landing_page'),
         referrer: get('referrer')
     };
+    // Visit history (first, latest, latest ad) from browsers on the v2 capture. Stored beside, never instead of, the columns above.
+    const touches = sanitizePackedState(source.touches || source.attribution_touches);
+    if (touches) {
+        output.attribution_touches = touches;
+        output.attribution_consent = sanitizeConsent(source.consent || source.attribution_consent);
+    }
     return output;
+}
+
+function getPaymentAttributionActivityMetadata(paymentRecord) {
+    const source = paymentRecord?.attribution && typeof paymentRecord.attribution === 'object' ? paymentRecord.attribution : null;
+    if (!source) return null;
+    const normalized = normalizePaymentAttribution(source);
+    if (!normalized.attribution_touches) return null;
+    return { v: 2, touches: normalized.attribution_touches, consent: normalized.attribution_consent || null };
 }
 
 function pickPaymentAttributionFields(paymentRecord) {
@@ -1433,7 +1448,7 @@ async function supabaseLedgerRecordPayment(env, paymentRecord, options = {}) {
         course_name: payload.course_name,
         order_id: orderId,
         description: `${payload.course_name || '과정'} ${payload.amount.toLocaleString('ko-KR')}원`,
-        metadata: { payment_id: payload.payment_id, payment_method: payload.payment_method, payment_status: payload.payment_status, inserted: !existing, source_collection: paymentRecord.sourceCollection || null },
+        metadata: { payment_id: payload.payment_id, payment_method: payload.payment_method, payment_status: payload.payment_status, inserted: !existing, source_collection: paymentRecord.sourceCollection || null, attribution: getPaymentAttributionActivityMetadata(paymentRecord) },
         event_at: payload.paid_at || new Date().toISOString(),
         event_key: (String(payload.payment_status).toLowerCase().includes('fail') ? 'payment_failed:' : 'payment_completed:') + orderId
     });
@@ -10304,9 +10319,10 @@ function getPaymentAttributionDisplaySource(value) {
     return source;
 }
 
-function paymentAttributionMatchesSearch(row, term) {
+function paymentAttributionMatchesSearch(row, term, view) {
     if (!term) return true;
-    const haystack = [row.traffic_keyword, row.order_id, row.firebase_uid, row.email, row.login_id, row.course_name, row.traffic_campaign].map((value) => String(value || '').toLowerCase()).join(' ');
+    const touchText = view ? [view.first, view.recent, view.lastAd, view.single].filter(Boolean).map((touch) => [touch.referrerHost, touch.landingPage, touch.utm?.source, touch.utm?.medium, touch.utm?.campaign, touch.utm?.term, touch.naver?.keyword, touch.naver?.query].join(' ')).join(' ') : '';
+    const haystack = [row.traffic_keyword, row.order_id, row.firebase_uid, row.email, row.login_id, row.course_name, row.traffic_campaign, row.traffic_medium, row.referrer, row.landing_page, touchText].map((value) => String(value || '').toLowerCase()).join(' ');
     return haystack.includes(String(term || '').toLowerCase());
 }
 
@@ -10331,6 +10347,42 @@ function summarizePaymentAttributionRows(rows) {
     return base;
 }
 
+const PAYMENT_ATTRIBUTION_SCAN_LIMIT = 1000;
+
+async function loadPaymentAttributionActivityMetadata(env, dateFrom, dateTo) {
+    // v2 visit history is written once into the payment_completed activity row (insert-only, never overwritten).
+    const build = (withJsonFilter) => {
+        const url = new URL(getSupabaseUrl(env, 'activity_logs'));
+        url.searchParams.set('select', 'order_id,metadata');
+        url.searchParams.set('event_type', 'eq.payment_completed');
+        if (withJsonFilter) url.searchParams.set('metadata->attribution->>v', 'eq.2');
+        url.searchParams.set('order', 'event_at.desc');
+        url.searchParams.set('limit', String(PAYMENT_ATTRIBUTION_SCAN_LIMIT));
+        appendSupabaseDateFilter(url, 'event_at', dateFrom, dateTo);
+        const base = String(env.SUPABASE_URL || '').replace(/\/$/, '') + '/rest/v1/';
+        return url.toString().replace(base, '');
+    };
+    let rows;
+    try {
+        rows = await supabaseLedgerRequest(env, build(true));
+    } catch (error) {
+        console.warn('[admin-payment-attribution:metadata-json-filter-failed]', { message: error instanceof Error ? error.message : String(error) });
+        rows = await supabaseLedgerRequest(env, build(false)).catch(() => []);
+    }
+    const map = new Map();
+    for (const row of Array.isArray(rows) ? rows : []) {
+        const meta = row?.metadata?.attribution;
+        if (row?.order_id && meta && Number(meta.v) === 2 && !map.has(row.order_id)) map.set(row.order_id, meta);
+    }
+    return map;
+}
+
+function matchesAttributionChannelFilter(view, basis, channelFilter, legacySourceFilter, row) {
+    if (legacySourceFilter && legacySourceFilter !== '전체' && normalizeTrafficSourceValue(row.traffic_source) !== legacySourceFilter) return false;
+    if (!channelFilter || channelFilter === '전체') return true;
+    return basisChannel(view, basis) === channelFilter;
+}
+
 async function handleAdminSupabasePaymentAttribution(request, env, corsHeaders) {
     let admin;
     try { admin = await requireFirebaseAdmin(request, env); requireSupabaseLedgerConfigured(env); }
@@ -10339,6 +10391,10 @@ async function handleAdminSupabasePaymentAttribution(request, env, corsHeaders) 
     const limit = getSupabaseAdminLimit(requestUrl);
     const offset = Math.max(0, Number(requestUrl.searchParams.get('offset') || 0));
     const sourceFilter = String(requestUrl.searchParams.get('traffic_source') || '').trim();
+    const basisParam = String(requestUrl.searchParams.get('basis') || '').trim();
+    const basis = ['lastAd', 'first', 'recent'].includes(basisParam) ? basisParam : 'lastAd';
+    const channelParam = String(requestUrl.searchParams.get('channel') || '').trim();
+    const channelFilter = ATTRIBUTION_CHANNEL_ORDER.includes(channelParam) ? channelParam : '';
     const courseFilter = sanitizeSupabaseSearchTerm(requestUrl.searchParams.get('course') || '');
     const search = sanitizeSupabaseSearchTerm(requestUrl.searchParams.get('search') || '');
     const amountMin = Number(requestUrl.searchParams.get('amount_min') || '');
@@ -10349,24 +10405,47 @@ async function handleAdminSupabasePaymentAttribution(request, env, corsHeaders) 
         const url = new URL(getSupabaseUrl(env, 'payments'));
         url.searchParams.set('select', '*');
         url.searchParams.set('order', 'paid_at.desc.nullslast,created_at.desc');
-        url.searchParams.set('limit', String(Math.max(limit + offset, 200)));
+        url.searchParams.set('limit', String(Math.max(limit + offset, PAYMENT_ATTRIBUTION_SCAN_LIMIT)));
         if (courseFilter) url.searchParams.set('course_name', 'ilike.*' + courseFilter + '*');
         if (Number.isFinite(amountMin) && amountMin > 0) url.searchParams.set('amount', 'gte.' + amountMin);
         if (Number.isFinite(amountMax) && amountMax > 0) url.searchParams.append('amount', 'lte.' + amountMax);
         appendSupabaseDateFilter(url, 'paid_at', dateFrom, dateTo);
         const base = String(env.SUPABASE_URL || '').replace(/\/$/, '') + '/rest/v1/';
-        const rows = await supabaseLedgerRequest(env, url.toString().replace(base, ''));
-        const allRows = (Array.isArray(rows) ? rows : [])
-            .filter((row) => !sourceFilter || sourceFilter === '전체' || normalizeTrafficSourceValue(row.traffic_source) === sourceFilter)
-            .filter((row) => paymentAttributionMatchesSearch(row, search));
-        const pageRows = allRows.slice(offset, offset + limit).map((row) => ({
+        const [rows, metadataByOrder] = await Promise.all([
+            supabaseLedgerRequest(env, url.toString().replace(base, '')),
+            loadPaymentAttributionActivityMetadata(env, dateFrom, dateTo).catch((error) => {
+                console.warn('[admin-payment-attribution:metadata-failed]', { message: error instanceof Error ? error.message : String(error) });
+                return new Map();
+            })
+        ]);
+        const scanned = Array.isArray(rows) ? rows : [];
+        // Views are computed on read; stored payment rows and their original attribution columns are never modified.
+        const withViews = scanned
+            .map((row) => ({ row, view: buildPaymentAttributionView(row, metadataByOrder.get(row.order_id) || null) }))
+            .filter(({ row, view }) => paymentAttributionMatchesSearch(row, search, view));
+        const summaryItems = withViews
+            .filter(({ row }) => (!sourceFilter || sourceFilter === '전체' || normalizeTrafficSourceValue(row.traffic_source) === sourceFilter) && isSupabasePaidPayment(row))
+            .map(({ row, view }) => ({ view, amount: Number(row.amount || 0) }));
+        const filtered = withViews.filter(({ row, view }) => matchesAttributionChannelFilter(view, basis, channelFilter, sourceFilter, row));
+        const pageRows = filtered.slice(offset, offset + limit).map(({ row, view }) => ({
             ...row,
             traffic_source_label: getPaymentAttributionDisplaySource(row.traffic_source),
             traffic_keyword: row.traffic_keyword || '-',
             traffic_campaign: row.traffic_campaign || '-',
-            paid_date: formatSupabaseLedgerDateOnly(row.paid_at)
+            paid_date: formatSupabaseLedgerDateOnly(row.paid_at),
+            attribution_view: view,
+            attribution_channels: { first: basisChannel(view, 'first'), recent: basisChannel(view, 'recent'), lastAd: basisChannel(view, 'lastAd') }
         }));
-        return json({ ok: true, payments: pageRows, summary: summarizePaymentAttributionRows(allRows), limit, offset, nextOffset: allRows.length > offset + limit ? offset + limit : null, admin: { uid: admin.uid, email: admin.email } }, 200, corsHeaders);
+        return json({
+            ok: true,
+            payments: pageRows,
+            summary: summarizePaymentAttributionRows(filtered.map(({ row }) => row)),
+            attribution_summary: summarizeAttributionViews(summaryItems),
+            attribution_scope: { basis, channel: channelFilter || null, scanned: scanned.length, capped: scanned.length >= PAYMENT_ATTRIBUTION_SCAN_LIMIT, v2Records: metadataByOrder.size },
+            channel_labels: ATTRIBUTION_CHANNELS,
+            limit, offset, nextOffset: filtered.length > offset + limit ? offset + limit : null,
+            admin: { uid: admin.uid, email: admin.email }
+        }, 200, corsHeaders);
     } catch (error) {
         console.error('[admin-supabase-payment-attribution:failed]', { message: error instanceof Error ? error.message : String(error) });
         return json({ ok: false, message: error instanceof Error ? error.message : 'Supabase 광고 결제 원장 조회 실패', code: 'SUPABASE_PAYMENT_ATTRIBUTION_FAILED' }, 500, corsHeaders);
