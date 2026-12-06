@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 General Pages dec06b: Google search ads shown in blue in the admin ledger
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-06 05:25:56 UTC (Claude Code) |
+| Source | Pages `67568d6` (`main`). Router `bedf1c0` (`main`). Clean worktree. |
+| Scope | `payment-attribution-ledger.tsx`: "구글 검색광고" badge and summary card use a blue tone (`border-blue-300 bg-blue-100 text-blue-900`); Naver PowerLink stays green. No other change. API Worker unchanged (`c4d5914b`). |
+| Build | `prepare-pages --general-release-id dec06b`. Artifact SHA-256 `5325a74015b95a280b59c70b8cd0ab17617781b008b0e21bdca2a60a24e08419`, receipt `~/.local/state/resetedu/release-evidence/general-dec06b/build.json`. Browser regression 84 expected, 0 unexpected, 0 skipped. |
+| Pages | `zzang1` preview `d9ee4241-38fe-4498-99e7-05e2fa870b66`. Production alias `4c92e156` unchanged; earlier fixed deployments retained. |
+| Workers | `resetedu-home-card-release` `cbd08d38-f8e8-4af5-b804-4c21bb0b0344` 100% (deployment `85ae3ef6`), alias `dec06b`, promoted with `--promote-version`. `GENERAL_ASSET_ORIGINS` maps dec05b–dec06b. |
+| Tests | `npm test` 367/367. Dedicated preview: verifier 9 documents / 83 assets identical, ledger page dec06b, other admin on prison, dec06a live assets 21/21 identical. Live: routes 200 with expected fingerprints, admin menu injected, blue style in ledger CSS, Ads label in 2 dec06b chunks. |
+| Rollback | `--promote-version c48a72d6-a1b9-437f-8317-24de53e34883` (alias `dec06b-back`: dec06a documents, all assets kept) or `251200e2-8538-49e4-8176-46da91a89492`. |
+| Production verification | 2026-12-06 ~05:27 UTC: general and `/admin/supabase-ledger/` `webpack-bdb1ee200280b129.js?dpl=dec06b`; checkout/payment `667c4189145f785a`; prison/admin `3f37fbc72c5aba0d`. Serving production traffic. |
+
 ## 2026-12-06 Ad payment ledger visit sources: API Worker, general Pages dec06a, router
 
 | Field | Record |
