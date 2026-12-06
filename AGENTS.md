@@ -4,36 +4,51 @@ This project is developed using both Claude Code and OpenAI Codex across differe
 
 ## Session start mandatory checklist
 
+The hooks in `.claude/settings.json` (Claude Code) and `.codex/hooks.json` (Codex) run `scripts/ai-collab/collab.mjs` automatically at session start, on each user request, around tool calls and at the end of each turn. At session start they fetch, fast-forward when it is safe, and inject a status briefing: owner of the checkout, branch, HEAD, ahead/behind, uncommitted files, the other AI's last checkpoint, the latest user request, recent delegations and the newest `docs/HANDOFF.md` entry.
+
 Before any work begins:
 1. Read this file (AGENTS.md) in full.
-2. Read `docs/SESSION_LOCK.md` — if locked by another session, report to the user and do NOT modify source files or deploy without explicit approval.
-3. Read `docs/HANDOFF.md` to understand what the previous session did and what remains. If the previous session left incomplete work, read the incomplete state before writing any new code.
+2. Read the injected `[ai-collab 자동 상태 확인]` briefing. If it is missing (hooks not trusted yet, or a hook failed), run `node scripts/ai-collab/collab.mjs status` yourself.
+3. Read `docs/HANDOFF.md` to understand what the previous session did and what remains. If the previous session left incomplete work, or the briefing reports that it ended mid-work, read the incomplete state and the uncommitted files before writing any new code.
 4. Read `docs/ARCHITECTURE.md` to understand the system before modifying it.
-5. Run `git status` and `git log --oneline -10` to confirm current branch, HEAD commit, and uncommitted changes.
-6. Run `git fetch origin && git status -sb` to determine whether local commits are ahead of or behind the remote. Report the ahead/behind count. Do NOT push without explicit user approval.
-7. Identify uncommitted working-tree changes and do NOT discard, overwrite, or reset them without explicit user approval.
-8. Confirm the exact scope of the user's current request before writing any code.
-9. Identify which protected features (see below) might be affected by the requested change.
-10. Acquire the session lock: update `docs/SESSION_LOCK.md` to record the current AI, start time, and task. Commit the lock file before making any source code changes.
-
-Do not auto-merge remote changes with local uncommitted work. If a conflict exists, report it to the user.
+5. Confirm the branch, HEAD and ahead/behind count from the briefing (or `git status -sb` and `git log --oneline -10`) and report them.
+6. Do NOT discard, overwrite, or reset uncommitted working-tree changes without explicit user approval. They may be the other AI's unfinished work.
+7. Confirm the exact scope of the user's current request before writing any code.
+8. Identify which protected features (see below) might be affected by the requested change.
+9. Ownership of the checkout is taken automatically by the hooks on the first edit (see "Session lock protocol"). For a task that changes source files, also record the task in `docs/SESSION_LOCK.md` and commit it with your first commit (Codex may commit it together with the work if `.git` is not writable in its sandbox).
 
 ## Remote sync policy
 
-- Run `git fetch origin` at session start and report the ahead/behind status.
-- **Never push to the remote without explicit user approval.** Confirm the user's intent before every `git push`.
+- The session-start hook runs `git fetch origin` (8 s limit) and reports ahead/behind. It fast-forwards (`git merge --ff-only`) only when local has no unpushed commits, no other live session owns the checkout, and no uncommitted file is touched by the incoming commits. Otherwise it changes nothing and reports `diverged` or `blocked`: report that to the user and do not merge, rebase or reset on your own. `node scripts/ai-collab/collab.mjs sync` runs the same check by hand.
+- Push only within the user's request and the Delivery principle below (routine homepage work is carried through push). Never force push. Confirm intent before pushing anything outside that scope.
 - If local is ahead by commits that include source sync or deployment changes, record the gap in the session report and remind the user to approve a push.
-- If local is behind (remote has commits not in local), do NOT auto-merge. Report the state to the user and wait for instructions.
 - Treat GitHub as the source of truth for collaboration with other sessions; keeping it in sync prevents divergence.
 
 ## Session lock protocol
 
-The lock file `docs/SESSION_LOCK.md` records which AI session is currently active.
+The live lock is `.ai-collab/lock.json` in each worktree (gitignored, written by the hooks). It records the AI, session ID, agent process ID and a heartbeat, so a dead or idle owner is detected instead of blocking forever. `docs/SESSION_LOCK.md` remains the committed history of sessions.
 
-- **On session start**: Update the "현재 상태" line to "잠금 중 — [AI name] / [UTC datetime] / [task summary]" and commit.
-- **On session end**: Revert to "잠금 없음 (UNLOCKED)", update `docs/HANDOFF.md`, and commit both.
-- **If lock is stale** (session ended without cleanup): The user may delete or overwrite the lock. The new session must check `docs/HANDOFF.md` for incomplete work before proceeding.
-- The lock is a social convention, not a filesystem mutex. It cannot prevent true simultaneous access. The user must not run two AI sessions on the same workspace simultaneously.
+- **Taking ownership**: the first edit (Claude `Edit`/`Write`, Codex `apply_patch`, or a writing shell command such as `git commit`, `sed -i`, `npm install`) takes ownership automatically when the checkout is free, released, idle for 15 minutes or more, or owned by a process that no longer exists. Reading and analysis never need ownership.
+- **Conflicts**: while another live session has been active within 15 minutes, edits are refused with a message. Tell the user. Do not take over yourself: only the user runs `! node scripts/ai-collab/collab.mjs lock takeover --yes`. For real parallel work use `node scripts/ai-collab/collab.mjs worktree add <name>`, which creates a sibling worktree on branch `collab/<name>` with its own lock.
+- **Abnormal end**: if the previous owner died mid-turn (usage limit, crash, closed terminal), the next session is told so with its last checkpoint and uncommitted files. Inspect them, keep them, and continue or report.
+- **On session end**: Claude Code releases the lock in its `SessionEnd` hook. Codex has no end hook; its lock is treated as released once its process exits. In both cases update `docs/HANDOFF.md`, set `docs/SESSION_LOCK.md` back to "잠금 없음 (UNLOCKED)" if you set it, and commit.
+- **Checkpoints**: hooks write `.ai-collab/checkpoints.jsonl` on each request, edit (throttled), turn end and delegation. At each major step (plan agreed, implementation done, tests passed, deploy done, blocked) also run `node scripts/ai-collab/collab.mjs checkpoint --status in_progress|done|blocked "<one-line summary>"` so the other AI can resume if this session stops unexpectedly.
+- Local state (`.ai-collab/`) holds redacted request summaries and checkpoints only, never full conversations, credentials or customer data, and is never committed.
+
+## Cross-AI delegation and verification
+
+Use the other AI through `node scripts/ai-collab/collab.mjs delegate --to codex|claude --mode analyze|review|implement "<task>"` (Claude Code may also use the `codex:rescue` skill from the official `codex-plugin-cc` plugin). Write the task so it stands alone: goal, files, error output, what was already tried.
+
+- **Check whether delegation helps, instead of asking the user to repeat the request, when**: this AI's execution environment fails (sandbox, permissions, missing tool); the same build or test fails three times in a row (the hooks will suggest it); repeated code fixes do not work; a test failure's cause is unclear; a design problem is complex; or the current AI reports a usage limit or a temporary service outage.
+- **Cross-verify with `--mode review`** after changing payments, entitlements, ad conversion tracking, authentication, database access or deployment routing, before deploying. Do not delegate wording changes, small UI tweaks or other routine work.
+- **Limits** (`scripts/ai-collab/config.json`): depth 1 (a delegated run cannot delegate again), 4 calls per 6 hours and 12 per day per calling AI, one delegation at a time, timeouts of 15 minutes (analyze, review) and 30 minutes (implement), one retry only for transient service errors, no retry for usage limits.
+- **Safety**: `analyze` and `review` run read-only (Codex `-s read-only`, Claude without edit tools). `implement` runs in the same checkout under the caller's ownership (Codex `-s workspace-write`, Claude `acceptEdits`) and never commits. Delegated runs may not push, deploy, change the lock or delegate again; the hooks enforce this. The caller reviews `git diff`, reruns tests and commits. Production deployment stays with one AI, the one the user is working with.
+- When the delegated AI is unavailable (usage limit, not logged in, sandbox error), the command says so. Continue with the current AI where possible and report the limitation. If the current environment cannot run commands at all, the user can run `node scripts/ai-collab/collab.mjs status` in a normal terminal and resume in the other AI.
+- `node scripts/ai-collab/collab.mjs doctor` checks both CLIs, logins, bubblewrap, the Codex sandbox, both hook configurations and Codex hook trust.
+
+## Commands the hooks refuse
+
+The `PreToolUse` hook blocks these for both AIs (data loss or credential exposure): `git reset --hard`, any force push, `git clean -f…`, discarding all working-tree changes (`git checkout -- .`, `git restore .`), `git stash drop|clear`, `git branch -D`, recursive deletion of the checkout or home directory, Firestore/RTDB deletion commands, printing Cloudflare, Codex, Claude or gcloud credential files, and `--dangerously-*` permission or sandbox bypass flags. If one is truly needed, explain why to the user and let the user run it.
 
 ## HANDOFF.md update requirements
 
@@ -72,6 +87,10 @@ The following features are designated critical. Any change that could affect the
 - Daily check-in and daily reflection features
 - Document verification (`/verify-document/`)
 - Account find-ID feature
+- Existing member information, Firebase Authentication as it is (no new Firebase integrations), enrollments and completion records, and Supabase data
+- Ad conversion de-duplication (one Google Ads and one Naver conversion per order)
+- Sentencing-material (양형자료) document issuance
+- No feature change the user did not request
 
 ## Delivery principle (user directive, 2026-12-05)
 
@@ -88,7 +107,7 @@ After completing any work session:
 2. Run `npm test` — do not proceed if any test fails.
 3. Update `docs/HANDOFF.md` with the actual result of this session (not intended result).
 4. If significant new features, decisions, or architectural changes were made, update `docs/CHANGELOG.md` and `docs/DECISIONS.md`.
-5. Release the session lock: update `docs/SESSION_LOCK.md` to "잠금 없음 (UNLOCKED)".
+5. Release the session lock: update `docs/SESSION_LOCK.md` to "잠금 없음 (UNLOCKED)" if you set it, and run `node scripts/ai-collab/collab.mjs checkpoint --status done "<summary>"`. Claude Code's `SessionEnd` hook releases `.ai-collab/lock.json`; Codex can run `node scripts/ai-collab/collab.mjs lock release`.
 6. Commit with a clear message. Do not bundle unrelated changes in one commit.
 7. Report the commit hash and test result to the user.
 8. If the session ends before work is complete, record the incomplete state and next steps in `docs/HANDOFF.md`.
@@ -105,7 +124,13 @@ Run `npm test` as a minimum before every commit. Run `npm run test:browser` befo
 
 ## Simultaneous work prevention
 
-Do not modify source files or deploy to production if `docs/HANDOFF.md` indicates another AI session is currently active. Report the conflict to the user instead.
+Do not modify source files or deploy to production while the briefing or `node scripts/ai-collab/collab.mjs lock status` shows another live session actively owning this checkout. Report the conflict to the user instead. Sequential use (finish in one AI, continue in the other) needs no extra step: ownership passes automatically once the previous session has ended or has been idle for 15 minutes.
+
+## Execution environment fallback
+
+- Codex sandbox (Linux): Firebase Studio gives the workspace user ambient capabilities, and bubblewrap refuses to run with them ("Unexpected capabilities but not setuid"). `~/.local/bin/bwrap` clears the ambient set and runs the Nix bubblewrap (`nix-env -iA nixpkgs.bubblewrap`, persisted through `pkgs.bubblewrap` in `.idx/dev.nix`). Do not switch Codex to `danger-full-access` or bypass flags to work around sandbox errors; run `node scripts/ai-collab/collab.mjs doctor` and report.
+- In the Codex `workspace-write` sandbox `.git` is read-only, so Codex cannot commit or fetch without the user's approval. Hand the commit to the user or to Claude Code, or ask for approval.
+- If one AI hits a usage limit or outage mid-task, its last checkpoint and uncommitted files remain; the other AI picks them up from the session-start briefing.
 
 # Production data safety
 

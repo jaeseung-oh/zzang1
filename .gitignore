@@ -22,3 +22,9 @@ resetedu-main-check.png
 "+label*"
 "+label, text-[16px]"
 tests/browser/results.json
+
+# AI 협업 로컬 상태(세션 소유권, 체크포인트, 위임 결과). 커밋하지 않는다.
+.ai-collab/
+
+# Claude Code 개인 권한 설정(공유 Hook은 .claude/settings.json)
+.claude/settings.local.json

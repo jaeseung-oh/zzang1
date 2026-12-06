@@ -1,0 +1,59 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/ai-collab/collab.mjs\" hook codex SessionStart'",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/ai-collab/collab.mjs\" hook codex UserPromptSubmit'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/ai-collab/collab.mjs\" hook codex PreToolUse'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/ai-collab/collab.mjs\" hook codex PostToolUse'",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh -c 'node \"$(git rev-parse --show-toplevel 2>/dev/null || pwd)/scripts/ai-collab/collab.mjs\" hook codex Stop'",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

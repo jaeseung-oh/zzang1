@@ -8,6 +8,9 @@
     pkgs.nodejs_22
     pkgs.python3
     pkgs.gh
+    # Codex Linux sandbox; ~/.local/bin/bwrap (scripts/ai-collab/install-bwrap.sh) clears the
+    # workspace's ambient capabilities before running it.
+    pkgs.bubblewrap
   ];
   # Sets environment variables in the workspace
   env = {};

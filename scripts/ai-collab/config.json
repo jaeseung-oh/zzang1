@@ -1,0 +1,22 @@
+{
+  "idleTakeoverMinutes": 15,
+  "abandonAfterHoursWithoutPid": 6,
+  "checkpointThrottleSeconds": 60,
+  "maxCheckpointLines": 400,
+  "fetchTimeoutSeconds": 8,
+  "fetchMinIntervalSeconds": 120,
+  "requestMaxChars": 1200,
+  "handoffExcerptLines": 18,
+  "repeatedFailureThreshold": 3,
+  "delegation": {
+    "maxDepth": 1,
+    "maxCallsPerWindow": 4,
+    "windowHours": 6,
+    "maxCallsPerDay": 12,
+    "maxRetries": 1,
+    "retryDelaySeconds": 30,
+    "timeoutSeconds": { "analyze": 900, "review": 900, "implement": 1800 },
+    "claudeMaxTurns": { "analyze": 40, "review": 40, "implement": 80 },
+    "resultMaxChars": 20000
+  }
+}
