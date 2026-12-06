@@ -8,6 +8,7 @@ export const PRISON_DELIVERY_TYPES: readonly string[];
 export const PRISON_RECIPIENT_TYPES: readonly string[];
 export function prisonText(value: unknown, limit?: number): string;
 export function normalizePrisonApplication(input: unknown): (Record<string, string | boolean> & { studyCourseId: string; studentName: string }) | null;
+export function normalizeAdminPrisonApplication(input: unknown): (Record<string, string | boolean> & { studyCourseId: string; studentName: string }) | null;
 export function normalizePrisonApplicationRecord<T>(application: T): T;
 export function isManualPrisonRegistration(application: { registration?: string; paymentId?: string | null; source?: string } | null | undefined): boolean;
 export function isPrisonEducationApproved(

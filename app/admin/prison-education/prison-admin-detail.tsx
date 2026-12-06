@@ -104,7 +104,8 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const manual = isManualPrisonRegistration(record);
   const approved = isPrisonEducationApproved(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes);
   const paid = record.paymentStatus === "paid";
-  const facilityChecked = record.deliveryType !== "교정시설" || Boolean(record.facility && record.prisonerNumber);
+  // Documents print name and birth date; facility and prisoner number only when entered.
+  const facilityChecked = Boolean(record.studentName && /^\d{4}-\d{2}-\d{2}$/.test(record.studentBirthDate || ""));
   const periodComplete = prisonEducationPeriodComplete(record);
   const preparable = (kind: PrisonDocumentKind) => approved && paid && facilityChecked && periodComplete &&
     hasOfficialPrisonDraft(kind, getOfficialPrisonDraft(kind, record.documents[kind], template));
@@ -174,7 +175,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
     </div>
     {message ? <p role="status" className="break-keep rounded-lg bg-[#EEF4FB] p-3 text-sm text-[#173968]">{message}</p> : null}
     <div role="tabpanel" className="min-w-0 rounded-lg border border-slate-200 bg-white p-5">
-      {tab === 0 ? <form className="grid max-w-4xl gap-4" onSubmit={(event) => void mutate("info", { ...fieldsFrom(event), application: fields })}>
+      {tab === 0 ? <form noValidate className="grid max-w-4xl gap-4" onSubmit={(event) => void mutate("info", { ...fieldsFrom(event), application: fields })}>
         <PrisonApplicationFields value={fields} onChange={setFields} courses={courses} lockCourse />
         <div className="grid gap-3 sm:grid-cols-2">
           <Field name="educationStart" label="교육 시작일" type="date" initial={record.educationStart} />
@@ -277,7 +278,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
         <div className="grid gap-1 text-sm text-slate-700">
           <p>{record.studentName} · {dateOnly(record.studentBirthDate)} · {record.facility || "수용기관 미등록"} · {record.prisonerNumber || "수용번호 없음"}</p>
           <p>{record.studyCourseTitle} · {record.productTitle} · {dateOnly(record.educationStart)} ~ {dateOnly(record.educationEnd)}</p>
-          {!facilityChecked && <p role="status">교정시설 신청 건은 수용기관과 수용번호를 확인해 주세요.</p>}
+          {!facilityChecked && <p role="status">교육생 성명과 생년월일을 입력해 주세요. 문서에 출력되는 항목입니다.</p>}
           {!paid && <p role="status">결제상태가 결제 완료여야 발급할 수 있습니다. 결제정보 탭에서 입금 확인 후 결제 완료로 바꿔 주세요.</p>}
           {!periodComplete && <p role="status">교육기간({record.educationStart || "시작일 없음"} ~ {record.educationEnd || "종료일 없음"})이 끝난 뒤에 정식 발급할 수 있습니다. 미리보기는 가능합니다.</p>}
         </div>

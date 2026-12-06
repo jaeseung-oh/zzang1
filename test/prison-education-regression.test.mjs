@@ -358,9 +358,10 @@ test("공식 수용자교육 발급은 배정된 교재의 검토 양식을 사�
   assert.equal((await prepare("completion")).status, 409);
   patch({ educationStart: application.educationStart, materials: [] });
   assert.equal((await prepare("detail")).status, 409);
-  patch({ materials: application.materials, prisonerNumber: "" });
+  // A blank birth date blocks issuance; a blank prisoner number no longer does (it prints only when entered).
+  patch({ materials: application.materials, studentBirthDate: "" });
   assert.equal((await prepare("completion")).status, 409);
-  patch({ prisonerNumber: application.prisonerNumber, documents: { detail: { content: { purpose: "편집 중인 내용" }, draftStatus: "draft" } } });
+  patch({ studentBirthDate: application.studentBirthDate, documents: { detail: { content: { purpose: "편집 중인 내용" }, draftStatus: "draft" } } });
   assert.equal((await prepare("detail")).status, 409);
   assert.equal(store.read("prisonApplications", id).data.documents.detail.content.purpose, "편집 중인 내용");
 
@@ -768,4 +769,47 @@ test("문서·자료 항목이 없는 기존 신청 기록도 관리자 목록·
   assert.deepEqual((await payload(detail)).application.documents, {});
   assert.equal(store.read("prisonApplications", "legacy-bare").data.documents, undefined, "the stored record is not rewritten on read");
   assert.notEqual((await admin("prepare?id=legacy-bare", { kind: "completion", templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE })).status, 500);
+});
+
+test("관리자 직접 등록은 교육과정과 교육생 성명만 있으면 저장되고, 공개 결제 신청은 그대로 엄격하게 검사한다", () => {
+  // The application an administrator could not save on 2026-12-06 ("모름" in the email field).
+  const entered = {
+    studyCourseId: "property-crime-prevention", applicantName: "김가상", applicantPhone: "01000000000", applicantEmail: "모름",
+    relation: "가족", studentName: "김가상교육생", studentBirthDate: "2002-07-29", facility: "가상구치소", prisonerNumber: "1560",
+    courtDate: "", dueDate: "", notes: "없음", deliveryType: "교정시설", deliveryName: "김가상교육생", deliveryAddress: "가상구치소",
+    deliveryPhone: "가상구치소", deliveryNotes: "없음", recipientType: "법률사무소", recipientEmail: "office@example.invalid",
+    recipientPhone: "01000000001", recipientMethod: "이메일", authorized: true,
+  };
+  assert.equal(workflow.normalizePrisonApplication(entered), null, "public checkout still rejects a malformed email");
+  const saved = workflow.normalizeAdminPrisonApplication(entered);
+  assert.ok(saved);
+  assert.equal(saved.applicantEmail, "");
+  assert.match(saved.notes, /^없음\n\[입력 그대로 보관\] 신청자 이메일: 모름$/);
+  assert.equal(saved.studentBirthDate, "2002-07-29");
+  assert.equal(saved.facility, "가상구치소");
+
+  const minimal = workflow.normalizeAdminPrisonApplication({ studyCourseId: "dui-prevention", studentName: "홍가상" });
+  assert.ok(minimal, "course and student name are enough");
+  assert.equal(minimal.relation, "");
+  assert.equal(workflow.normalizeAdminPrisonApplication({ studyCourseId: "dui-prevention", studentName: "" }), null);
+  assert.equal(workflow.normalizeAdminPrisonApplication({ studyCourseId: "", studentName: "홍가상" }), null);
+  const badDate = workflow.normalizeAdminPrisonApplication({ studyCourseId: "dui-prevention", studentName: "홍가상", studentBirthDate: "2002-13-45" });
+  assert.equal(badDate.studentBirthDate, "");
+  assert.match(badDate.notes, /교육생 생년월일: 2002-13-45/);
+
+  assert.match(workerSource, /if \(action === 'create'\) \{[\s\S]{0,200}normalizeAdminPrisonApplication\(body\?\.application\)/);
+  assert.match(workerSource, /case 'info': \{\s*const info = normalizeAdminPrisonApplication\(/);
+  assert.match(workerSource, /const prisonInfo = normalizePrisonApplication\(body\?\.prisonInfo\)/, "checkout keeps the strict check");
+  const admin = readFileSync(new URL("../app/admin/prison-education/prison-admin.tsx", import.meta.url), "utf8");
+  assert.match(admin, /<form onSubmit=\{submit\} noValidate/);
+});
+
+test("직접 등록과 발급은 문서에 출력되는 항목(과정·성명·생년월일·교육기간)만 확인한다", () => {
+  assert.match(workerSource, /if \(!info\.studentBirthDate\) return json\(\{ message: '교육생 생년월일을 입력해 주세요\./);
+  assert.match(workerSource, /educationStart > educationEnd\) \{\s*return json\(\{ message: '교육 시작일과 종료일을 입력해 주세요\./);
+  assert.match(workerSource, /const missingPersonInfo = !application\.studentName \|\| !\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(application\.studentBirthDate/);
+  assert.doesNotMatch(workerSource, /missingFacilityInfo/, "blank facility or prisoner number does not block issuance");
+  const paper = readFileSync(new URL("../lib/prison/document-paper.tsx", import.meta.url), "utf8");
+  assert.match(paper, /if \(snapshot\.prisonerNumber\) person\.push/);
+  assert.match(paper, /if \(snapshot\.facility\) person\.push/);
 });

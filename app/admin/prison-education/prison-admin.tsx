@@ -166,8 +166,10 @@ function DirectRegistration({ courses, onSaved }: { courses: PrisonCourseSetting
       setError(failure instanceof Error ? failure.message : "등록할 수 없습니다.");
     } finally { setBusy(false); }
   }
-  return <form onSubmit={submit} className="grid max-w-4xl gap-5 rounded-xl border border-slate-200 p-5 sm:p-7">
+  // noValidate: entries such as "모름" in an email field must not block registration; the server keeps them in the notes.
+  return <form onSubmit={submit} noValidate className="grid max-w-4xl gap-5 rounded-xl border border-slate-200 p-5 sm:p-7">
     <h2 className="text-xl font-black text-[#173968]">수용자교육 직접 등록</h2>
+    <p className="text-sm text-slate-600">교육과정, 교육생 성명·생년월일, 교육 시작일·종료일만 있으면 등록됩니다(수료증에 출력되는 항목). 나머지는 비워 두어도 됩니다.</p>
     <Field name="productId" label="신청 상품"><select value={productId} className={inputClass} onChange={(event) => {
       const next = prisonEducationProducts.find((item) => item.id === event.target.value);
       if (next) { setProductId(next.id); setAmount(next.price); }

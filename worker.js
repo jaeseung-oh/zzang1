@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5270,16 +5270,24 @@ async function handlePrisonAdmin(request, env, headers, url) {
         const reason = prisonText(body?.reason, 500);
         const now = new Date().toISOString();
         if (action === 'create') {
-            const info = normalizePrisonApplication(body?.application);
-            const course = info && (await listPrisonCourses(env)).find((item) => item.id === info.studyCourseId);
-            const product = getApplicationProductForPayment(prisonText(body?.productId));
-            const source = prisonText(body?.source);
-            const amount = body?.paidAmount;
-            const linkedPaymentId = prisonText(body?.paymentId);
-            if (!course || product?.categoryId !== PRISON_CATEGORY || !PRISON_PAYMENT_METHODS.includes(source) ||
-                !Number.isSafeInteger(amount) || amount < 0 || (linkedPaymentId && !/^[a-zA-Z0-9_-]{1,150}$/.test(linkedPaymentId))) {
-                return json({ message: '신청 정보와 결제금액을 확인해 주세요.' }, 400, headers);
+            // Direct registration needs only the course and the student's name (user directive 2026-12-06).
+            const info = normalizeAdminPrisonApplication(body?.application);
+            if (!info) return json({ message: '교육과정과 교육생 성명을 입력해 주세요.' }, 400, headers);
+            // Fields every issued document prints: course, name, birth date and education period.
+            const educationStart = prisonText(body?.educationStart, 10);
+            const educationEnd = prisonText(body?.educationEnd, 10);
+            if (!info.studentBirthDate) return json({ message: '교육생 생년월일을 입력해 주세요. 수료증에 출력되는 항목입니다.' }, 400, headers);
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(educationStart) || !/^\d{4}-\d{2}-\d{2}$/.test(educationEnd) || educationStart > educationEnd) {
+                return json({ message: '교육 시작일과 종료일을 입력해 주세요. 수료증에 출력되는 항목입니다.' }, 400, headers);
             }
+            const course = (await listPrisonCourses(env)).find((item) => item.id === info.studyCourseId);
+            if (!course) return json({ message: '선택한 교육과정을 찾을 수 없습니다. 교육과정을 다시 선택해 주세요.' }, 400, headers);
+            const product = getApplicationProductForPayment(prisonText(body?.productId));
+            if (product?.categoryId !== PRISON_CATEGORY) return json({ message: '신청 상품을 다시 선택해 주세요.' }, 400, headers);
+            const source = PRISON_PAYMENT_METHODS.includes(prisonText(body?.source)) ? prisonText(body?.source) : '기타';
+            const amount = Number.isSafeInteger(body?.paidAmount) && body.paidAmount >= 0 ? body.paidAmount : null;
+            const linkedPaymentId = prisonText(body?.paymentId);
+            if (linkedPaymentId && !/^[a-zA-Z0-9_-]{1,150}$/.test(linkedPaymentId)) return json({ message: '기존 결제번호 형식을 확인해 주세요. 없으면 비워 두세요.' }, 400, headers);
             const linkedPayment = linkedPaymentId ? await firestoreGetDataOrNull(env, 'payments', linkedPaymentId) : null;
             if (linkedPaymentId && (!linkedPayment || linkedPayment.productId !== product.productId)) return json({ message: '기존 결제의 상품이 일치하지 않습니다.' }, 409, headers);
             const applicationId = linkedPaymentId || crypto.randomUUID();
@@ -5291,8 +5299,8 @@ async function handlePrisonAdmin(request, env, headers, url) {
             data.paymentStatus = linkedPayment ? String(linkedPayment.paymentStatus || 'pending') : body?.paid === true ? 'paid' : 'pending';
             data.paidAmount = linkedPayment ? Number(linkedPayment.amount) : amount;
             data.paidAt = data.paymentStatus === 'paid' ? linkedPayment?.approvedAt || prisonText(body?.paidAt, 10) || now : null;
-            data.educationStart = prisonText(body?.educationStart, 10);
-            data.educationEnd = prisonText(body?.educationEnd, 10);
+            data.educationStart = educationStart;
+            data.educationEnd = educationEnd;
             data.appliedAt = prisonText(body?.appliedAt, 10) || now;
             // A direct registration is approved for completion when it is registered.
             Object.assign(data, { registration: 'admin', stage: '교육 이수 승인', approvedAt: now, approvedBy: actor });
@@ -5381,8 +5389,8 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 return json({ ok: true }, 200, headers);
             }
             case 'info': {
-                const info = normalizePrisonApplication({ ...body?.application, studyCourseId: old.studyCourseId });
-                if (!info || !reason) return json({ message: '신청 정보와 변경 사유를 확인해 주세요.' }, 400, headers);
+                const info = normalizeAdminPrisonApplication({ ...body?.application, studyCourseId: old.studyCourseId });
+                if (!info || !reason) return json({ message: '교육생 성명과 변경 사유를 확인해 주세요.' }, 400, headers);
                 patch = { ...info, educationStart: prisonText(body.educationStart, 10), educationEnd: prisonText(body.educationEnd, 10), assignedTo: prisonText(body.assignedTo) };
                 if (old.approvedAt && !isManualPrisonRegistration(old) && (old.studentName !== info.studentName || old.studentBirthDate !== info.studentBirthDate || old.educationStart !== patch.educationStart || old.educationEnd !== patch.educationEnd)) {
                     patch.approvedAt = null;
@@ -5667,8 +5675,11 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
         ? await readPrisonRecord(env, 'prisonWorkbookVersions', application.workbookVersion) : null;
     const template = getPrisonDocumentTemplate(application, workbook?.data);
     const draft = official ? getOfficialPrisonDraft(kind, previous || undefined, template) : previous;
-    const missingFacilityInfo = official && application.deliveryType === '교정시설' && (!application.prisonerNumber || !application.facility);
+    // Documents always print the name and birth date; facility and prisoner number print only when
+    // entered (user directive 2026-12-06: blank optional fields must not block issuance).
+    const missingPersonInfo = !application.studentName || !/^\d{4}-\d{2}-\d{2}$/.test(application.studentBirthDate || '');
     const contentReady = official ? hasOfficialPrisonDraft(kind, draft) : hasPrisonDocumentContent(kind, draft?.content);
+    if (missingPersonInfo) return json({ message: '교육생 성명과 생년월일을 입력해 주세요. 문서에 출력되는 항목입니다.' }, 409, headers);
     const today = prisonKoreaDate();
     // Every format: a direct registration skips material review, so the period is checked here.
     if (!prisonEducationPeriodComplete(application, today)) {
@@ -5676,7 +5687,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     }
     if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' ||
         !isPrisonEducationApproved(application, application.materials, application.requiredTypes) ||
-        (draft.currentNumber && !reason) || missingFacilityInfo || !contentReady) {
+        (draft.currentNumber && !reason) || !contentReady) {
         return json({ message: '이수 승인과 최종 저장된 문서 내용을 확인해 주세요. 재발급에는 사유가 필요합니다.' }, 409, headers);
     }
     const issuedAt = today;
