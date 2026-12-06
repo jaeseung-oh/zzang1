@@ -46,7 +46,9 @@ for (const course of [
     const { uid, email } = await signIn(context);
     const template = buildPrisonCourseTemplate(course)!;
     expect(template).toBeTruthy();
+    const direct = course.id === "property-crime-prevention";
     const application = {
+      source: direct ? "계좌이체" : "온라인", paymentId: direct ? "" : "pay-online-fixture",
       id: "fixture", studentName: "김가상교육생이름긴경우", applicantName: "가상 신청인", studentBirthDate: "1989-02-01",
       studyCourseId: course.id, studyCourseTitle: course.title, facility: "가상지방교정청 소속 가상구치소 미결수용동", prisonerNumber: "2026-A-000123",
       deliveryType: "교정시설", productId: "prison-education-basic", productTitle: "기본과정", appliedAt: "2026-11-01",
@@ -130,18 +132,25 @@ for (const course of [
       await dialog.getByRole("button", { name: "닫기" }).click();
     }
 
-    // Before the education period ends nothing can be issued.
+    // The deadline applies to online applications. Direct registrations can issue before it.
     const end = application.educationEnd;
     application.educationEnd = "2999-12-31";
     await page.reload();
     await page.getByRole("button", { name: "열기", exact: true }).click();
     await page.getByRole("tab", { name: "문서 발급" }).click();
-    await expect(page.getByText(/이 끝난 뒤에 정식 발급할 수 있습니다/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "선택 문서 발급" })).toBeDisabled();
-    application.educationEnd = end;
-    await page.reload();
-    await page.getByRole("button", { name: "열기", exact: true }).click();
-    await page.getByRole("tab", { name: "문서 발급" }).click();
+    if (direct) {
+      application.paymentStatus = "pending";
+      await page.reload();
+      await page.getByRole("button", { name: "열기", exact: true }).click();
+      await page.getByRole("tab", { name: "문서 발급" }).click();
+    } else {
+      await expect(page.getByText(/이 끝난 뒤에 정식 발급할 수 있습니다/)).toBeVisible();
+      await expect(issueButton).toBeDisabled();
+      application.educationEnd = end;
+      await page.reload();
+      await page.getByRole("button", { name: "열기", exact: true }).click();
+      await page.getByRole("tab", { name: "문서 발급" }).click();
+    }
     await expect(issueButton).toBeEnabled();
     await issueButton.click();
     await expect(page.getByRole("status")).toContainText("발급 PDF와 발급이력을 저장했습니다.", { timeout: 90_000 });

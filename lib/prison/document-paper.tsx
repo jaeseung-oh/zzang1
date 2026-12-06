@@ -92,7 +92,7 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
     .prison-official-completion .certificate-body,
     .prison-official-completion .certificate-table { flex-shrink: 0; overflow-wrap: anywhere; }
     /* Same spacing as the online certificate unless the longer prison text would leave the frame. */
-    .prison-official-completion.prison-compact .certificate-inner { padding-top: 7mm; padding-bottom: 7mm; }
+    .prison-official-completion.prison-compact .certificate-inner { padding-top: 6mm; padding-bottom: 6mm; }
     .prison-official-completion.prison-compact .certificate-title { margin-top: 6mm; }
     .prison-official-completion.prison-compact .certificate-person,
     .prison-official-completion.prison-compact .certificate-body,
