@@ -35,12 +35,15 @@ async function load(available) {
         forward: async (request, origin, path) => {
             calls.push(origin + path);
             const hit = available[origin]?.includes(path);
+            if (hit && request.headers.get("If-None-Match")) return new Response(null, { status: 304 });
             return new Response(hit ? "ok" : "<html>", { status: hit ? 200 : 404, headers: { "Content-Type": hit ? "text/javascript" : "text/html" } });
         },
     };
     vm.createContext(context);
     vm.runInContext(source.slice(start, end) + "\nthis.servePrisonRelease = servePrisonRelease;", context);
-    return { serve: (path, bindings) => context.servePrisonRelease(new Request("https://resetedu.kr" + path), bindings, new URL("https://resetedu.kr" + path)), calls };
+    const serve = (path, bindings) => context.servePrisonRelease(new Request("https://resetedu.kr" + path), bindings, new URL("https://resetedu.kr" + path));
+    serve.raw = (request, bindings, url) => context.servePrisonRelease(request, bindings, url);
+    return { serve, calls };
 }
 
 test("prison assets come from the pinned original first and fall through to the pinned admin build", async () => {
@@ -76,4 +79,18 @@ test("the deploy wrapper uploads a prison artifact only to its own preview branc
     assert.match(wrapper, /RESETEDU_PRISON_RELEASE_ID=prison_release_id, RESETEDU_RELEASE_ASSET_PREFIX="\/__prison-release"/);
     assert.match(wrapper, /수용자교육 산출물은 일반 Pages 운영 주소로 배포할 수 없습니다/);
     assert.match(wrapper, /record\["preview_deployment"\] = preview_deployment\(/);
+});
+
+test("a browser revalidation of a prison asset gets 304 from the build that has it, not another build's 404", async () => {
+    const { serve, calls } = await load({
+        [split.PRISON_PAGES_ORIGIN]: ["/_next/static/chunks/old.js"],
+        [split.PRISON_ADMIN_PAGES_ORIGIN]: ["/_next/static/chunks/new.js"],
+    });
+    const revalidate = (path) => {
+        const url = "https://resetedu.kr" + path;
+        return serve.raw(new Request(url, { headers: { "If-None-Match": "\"etag\"" } }), split, new URL(url));
+    };
+    assert.equal((await revalidate("/__prison-release/_next/static/chunks/old.js")).status, 304);
+    assert.equal((await revalidate("/__prison-release/_next/static/chunks/new.js")).status, 304);
+    assert.equal(calls.filter((call) => call.endsWith("/old.js")).length, 1, "stops at the first build that answers 304");
 });

@@ -108,10 +108,14 @@ function prisonAssetOrigins(env) {
     }
 }
 
+// A 304 answers a browser revalidation (normal reload) for a file this build has; treating it as a miss
+// fell through to builds without the file and returned their 404 page, so pages broke until a hard reload.
+const isPrisonAssetHit = (response) => response.status === 304 || (response.ok && !response.headers.get("Content-Type")?.includes("text/html"));
+
 async function servePrisonAsset(request, env, path) {
     let response = await forward(request, env.PRISON_PAGES_ORIGIN, path);
     for (const origin of prisonAssetOrigins(env)) {
-        if (response.ok && !response.headers.get("Content-Type")?.includes("text/html")) return response;
+        if (isPrisonAssetHit(response)) return response;
         response = await forward(request, origin, path);
     }
     return response;
