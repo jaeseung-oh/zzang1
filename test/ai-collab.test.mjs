@@ -195,6 +195,12 @@ test("requests are stored redacted and only in the gitignored local state", () =
   const stored = fs.readFileSync(path.join(work, ".ai-collab/state.json"), "utf8") + fs.readFileSync(path.join(work, ".ai-collab/checkpoints.jsonl"), "utf8");
   for (const raw of ["hong@example.com", "010-1234-5678", "ghp_abcdefghijklmnopqrstuvwxyz123456", "hunter2"]) assert.ok(!stored.includes(raw), raw);
   assert.match(stored, /\[email\]/);
+  const statePath = path.join(work, ".ai-collab/state.json");
+  const original = JSON.parse(fs.readFileSync(statePath, "utf8")).lastRequest;
+  hook(work, "claude", "UserPromptSubmit", { session_id: "child", prompt: "Read-only delegated task" }, {
+    AI_COLLAB_DEPTH: "1", AI_COLLAB_PARENT_SESSION: "c1", AI_COLLAB_MODE: "readonly",
+  });
+  assert.deepEqual(JSON.parse(fs.readFileSync(statePath, "utf8")).lastRequest, original);
   assert.equal(sh("git", ["status", "--porcelain"], work), "");
 });
 

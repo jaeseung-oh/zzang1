@@ -580,7 +580,7 @@ export function handleHook(ai, event, input) {
     }
     case "UserPromptSubmit": {
       recordSession(me, {});
-      recordRequest(me, input.prompt || "");
+      if (!child) recordRequest(me, input.prompt || "");
       heartbeat(me);
       checkpoint(me, "request", { note: (input.prompt || "").replace(/\s+/g, " ").slice(0, 200) });
       const lock = readJson(P.lock);
