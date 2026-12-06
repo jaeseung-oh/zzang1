@@ -742,3 +742,11 @@ test("새로 발급하는 번호는 과정·범죄 영문 없이 발급일-숫�
     assert.notEqual((await verify(old)).status, 400, old);
   }
 });
+
+test("수용자교육 문서 하단에는 사업자등록번호와 진위확인 주소만 쓰고 기관 연락처·이메일은 쓰지 않는다", () => {
+  const paper = readFileSync(new URL("../lib/prison/document-paper.tsx", import.meta.url), "utf8");
+  assert.ok(paper.includes("const contact = `사업자등록번호 ${siteInfo.businessNumber}`;"));
+  assert.equal(paper.includes("supportPhone"), false);
+  assert.equal(paper.includes("supportEmail"), false);
+  assert.ok(paper.includes("https://resetedu.kr/verify-document/"));
+});

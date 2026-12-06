@@ -12,7 +12,9 @@ import { prisonFieldSections } from "./course-templates";
 
 const issuer = "리셋재범방지교육센터";
 const method = "전문교재 기반 수용자 서면 재범방지교육";
-const contact = `사업자등록번호 ${siteInfo.businessNumber} · 연락처 ${siteInfo.supportPhone} · 이메일 ${siteInfo.supportEmail}`;
+// Footer: business registration number only, then the verification line (user directive 2026-12-06:
+// no institution phone number or email on prison documents).
+const contact = `사업자등록번호 ${siteInfo.businessNumber}`;
 const verification = "문서 진위확인 · https://resetedu.kr/verify-document/";
 // Same line in the preview so the preview layout matches the issued document exactly.
 const previewVerification = "문서 진위확인 · https://resetedu.kr/verify-document/ (정식 발급 후 조회 가능)";
