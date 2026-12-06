@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5238,7 +5238,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
     try {
         if (request.method === 'GET') {
             if (action === 'applications') {
-                const applications = await listPrisonRecords(env, 'prisonApplications');
+                const applications = (await listPrisonRecords(env, 'prisonApplications')).map(normalizePrisonApplicationRecord);
                 return json({ applications }, 200, headers);
             }
             if (action === 'courses') return json({ courses: await listPrisonCourses(env) }, 200, headers);
@@ -5247,7 +5247,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
             if (!validId) return json({ message: '신청번호를 확인해 주세요.' }, 400, headers);
             const record = await readPrisonRecord(env, 'prisonApplications', id);
             if (!record) return json({ message: '신청을 찾을 수 없습니다.' }, 404, headers);
-            record.data = restorePrisonDocumentDrafts(record.data);
+            record.data = restorePrisonDocumentDrafts(normalizePrisonApplicationRecord(record.data));
             if (action === 'application') {
                 const [history, versions] = await Promise.all([
                     listPrisonRecords(env, 'prisonApplicationHistory', 'applicationId', id),
@@ -5360,7 +5360,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
         if (!validId) return json({ message: '신청번호를 확인해 주세요.' }, 400, headers);
         const record = await readPrisonRecord(env, 'prisonApplications', id);
         if (!record) return json({ message: '신청을 찾을 수 없습니다.' }, 404, headers);
-        record.data = restorePrisonDocumentDrafts(record.data);
+        record.data = restorePrisonDocumentDrafts(normalizePrisonApplicationRecord(record.data));
         const old = record.data;
         let patch;
         let before;
@@ -5537,7 +5537,7 @@ function prisonDownloadResponse(response, headers, file, inline) {
 async function uploadPrisonFile(request, env, headers, id, actor) {
     const record = await readPrisonRecord(env, 'prisonApplications', id);
     if (!record) return json({ message: '신청을 찾을 수 없습니다.' }, 404, headers);
-    record.data = restorePrisonDocumentDrafts(record.data);
+    record.data = restorePrisonDocumentDrafts(normalizePrisonApplicationRecord(record.data));
     const data = await getBoundedPrisonForm(request);
     if (!data) return json({ message: '올바른 파일을 12MB 이내로 첨부해 주세요.' }, 400, headers);
     const file = data.get('file');

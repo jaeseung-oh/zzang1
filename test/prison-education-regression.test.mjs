@@ -619,7 +619,7 @@ test("API Worker를 이전 버전으로 롤백해 저장해도 신규 문서 항
 
   const admin = readFileSync(new URL("../app/admin/prison-education/prison-admin-detail.tsx", import.meta.url), "utf8");
   assert.match(admin, /data\.api\?\.officialDrafts === PRISON_OFFICIAL_TEMPLATE/);
-  assert.match(admin, /restorePrisonDocumentDrafts\(data\.application\)/);
+  assert.match(admin, /restorePrisonDocumentDrafts\(loaded\)/);
 });
 
 test("교육 종료일이 지나지 않았거나 기간이 뒤바뀐 신청은 정식 발급하지 않고 발급일은 한국 날짜를 쓴다", async () => {
@@ -749,4 +749,21 @@ test("수용자교육 문서 하단에는 사업자등록번호와 진위확인 
   assert.equal(paper.includes("supportPhone"), false);
   assert.equal(paper.includes("supportEmail"), false);
   assert.ok(paper.includes("https://resetedu.kr/verify-document/"));
+});
+
+test("문서·자료 항목이 없는 기존 신청 기록도 관리자 목록·상세·발급 준비에서 오류 없이 처리된다", async () => {
+  const { admin, store } = createIsolatedWorker();
+  store.write([{ collection: "prisonApplications", id: "legacy-bare", version: null, data: {
+    ...person, id: "legacy-bare", source: "계좌이체", paymentStatus: "paid", stage: "신청 접수", studyCourseTitle: "재산범죄 재범방지교육",
+    educationStart: "2026-11-01", educationEnd: "2026-11-10",
+  } }]);
+  const list = await admin("applications");
+  assert.equal(list.status, 200);
+  const row = (await payload(list)).applications.find((item) => item.id === "legacy-bare");
+  assert.deepEqual([row.documents, row.materials, row.requiredTypes], [{}, [], []]);
+  const detail = await admin("application?id=legacy-bare");
+  assert.equal(detail.status, 200);
+  assert.deepEqual((await payload(detail)).application.documents, {});
+  assert.equal(store.read("prisonApplications", "legacy-bare").data.documents, undefined, "the stored record is not rewritten on read");
+  assert.notEqual((await admin("prepare?id=legacy-bare", { kind: "completion", templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE })).status, 500);
 });

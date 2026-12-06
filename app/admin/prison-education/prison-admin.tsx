@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw, prisonEducationProducts } from "@/lib/course/application-products";
-import { PRISON_DOCUMENTS, PRISON_PAYMENT_METHODS, PRISON_TEMPLATE_FIELDS, prisonStageLabel } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_PAYMENT_METHODS, PRISON_TEMPLATE_FIELDS, prisonStageLabel, normalizePrisonApplicationRecord } from "@/lib/prison/workflow";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import {
   callPrisonApi, downloadPrisonBlob, exportPrisonRows, type Application, type PrisonCourseSettings, type WorkbookVersion,
@@ -61,7 +61,7 @@ export default function PrisonAdmin() {
       const [applicationResult, courseResult] = await Promise.all([callPrisonApi("applications"), callPrisonApi("courses")]);
       const applicationData = await applicationResult.json();
       const courseData = await courseResult.json();
-      setRows(applicationData.applications.sort((a: Application, b: Application) => b.appliedAt.localeCompare(a.appliedAt)));
+      setRows(applicationData.applications.map(normalizePrisonApplicationRecord).sort((a: Application, b: Application) => b.appliedAt.localeCompare(a.appliedAt)));
       setCourses(courseData.courses);
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "목록을 불러오지 못했습니다.");

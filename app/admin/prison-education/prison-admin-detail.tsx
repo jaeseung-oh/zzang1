@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw } from "@/lib/course/application-products";
 import { getPrisonDocumentTemplate, prisonFieldSections } from "@/lib/prison/course-templates";
-import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, prisonStageLabel, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, isManualPrisonRegistration, isPrisonEducationApproved, normalizePrisonApplicationRecord, prisonMaterialsReviewed, prisonStageLabel, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { buildPrisonPdf, prisonDocumentFields, prisonOpinionFields, type PrisonDocumentKind, type PrisonDraftFields } from "@/lib/prison/pdf";
 import {
   callPrisonApi, downloadPrisonBlob, prisonFilePath, safeFilename,
@@ -42,8 +42,9 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
     const response = await callPrisonApi("application?id=" + encodeURIComponent(id));
     const data = await response.json();
     setOfficialApi(data.api?.officialDrafts === PRISON_OFFICIAL_TEMPLATE);
-    setApplication(restorePrisonDocumentDrafts(data.application));
-    setFields(data.application);
+    const loaded = normalizePrisonApplicationRecord(data.application);
+    setApplication(restorePrisonDocumentDrafts(loaded));
+    setFields(loaded);
     setVersions(data.versions.sort((a: DocumentVersion, b: DocumentVersion) => b.issuedAt.localeCompare(a.issuedAt)));
     setHistory(data.history.sort((a: History, b: History) => b.createdAt.localeCompare(a.createdAt)));
   }, [id]);
