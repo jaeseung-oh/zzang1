@@ -25,6 +25,13 @@ async function openSearch(page: Page) {
   return input;
 }
 
+test.beforeEach(async ({ context }) => {
+  await context.route("**/*", (route) => {
+    const { hostname } = new URL(route.request().url());
+    return hostname === "localhost" ? route.continue() : route.abort();
+  });
+});
+
 test("matches published course names and case terms, and supports IME and keyboard selection", async ({ page }) => {
   await page.goto("/");
   const input = await openSearch(page);
@@ -41,7 +48,8 @@ test("matches published course names and case terms, and supports IME and keyboa
   await expect(page.getByText("일치하는 교육과정이 없습니다.")).toBeVisible();
   await input.fill("아동학대");
   await expect(list.getByRole("option")).toHaveCount(0);
-  await input.fill("");
+  await page.getByRole("button", { name: "검색어 지우기" }).click();
+  await expect(input).toHaveValue("");
   await expect(list).toHaveCount(0);
   await input.dispatchEvent("compositionstart");
   await input.fill("절");
@@ -92,6 +100,7 @@ test("search results overlay the existing header and page at desktop and mobile 
     await input.fill("재산");
     await list.locator('a[href="/courses/property-crime-prevention/"]').click();
     await expect(page).toHaveURL(/\/courses\/property-crime-prevention\/$/);
+    await page.waitForLoadState();
   }
 });
 
