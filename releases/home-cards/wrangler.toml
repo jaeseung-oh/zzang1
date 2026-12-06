@@ -19,8 +19,8 @@ GENERAL_PAGES_ORIGIN = "https://21f7b564.zzang1.pages.dev"
 GENERAL_ASSET_ORIGINS = "{\"dec05b\":\"https://707610b3.zzang1.pages.dev\",\"dec05c\":\"https://f5fa12ec.zzang1.pages.dev\",\"dec05d\":\"https://7a0f847a.zzang1.pages.dev\",\"dec06a\":\"https://c4a053f5.zzang1.pages.dev\",\"dec06b\":\"https://d9ee4241.zzang1.pages.dev\",\"dec06seo\":\"https://21f7b564.zzang1.pages.dev\"}"
 GENERAL_ADMIN_PAGES = "[\"/admin/supabase-ledger/\"]"
 PRISON_PAGES_ORIGIN = "https://4c92e156.zzang1.pages.dev"
-PRISON_ADMIN_PAGES_ORIGIN = "https://153f52b5.zzang1.pages.dev"
-PRISON_ASSET_ORIGINS = "[\"https://153f52b5.zzang1.pages.dev\", \"https://f9c7a1ed.zzang1.pages.dev\"]"
+PRISON_ADMIN_PAGES_ORIGIN = "https://27adbbbd.zzang1.pages.dev"
+PRISON_ASSET_ORIGINS = "[\"https://27adbbbd.zzang1.pages.dev\", \"https://153f52b5.zzang1.pages.dev\", \"https://f9c7a1ed.zzang1.pages.dev\"]"
 COURSE_GUIDE_PAGES_ORIGIN = "https://9a7abc3b.zzang1.pages.dev"
 
 [[routes]]
