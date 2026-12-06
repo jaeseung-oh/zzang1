@@ -14,9 +14,9 @@ globs = ["**/course-premium.css", "**/account-bar.css"]
 fallthrough = true
 
 [vars]
-GENERAL_RELEASE_ID = "dec06a"
-GENERAL_PAGES_ORIGIN = "https://c4a053f5.zzang1.pages.dev"
-GENERAL_ASSET_ORIGINS = "{\"dec05b\":\"https://707610b3.zzang1.pages.dev\",\"dec05c\":\"https://f5fa12ec.zzang1.pages.dev\",\"dec05d\":\"https://7a0f847a.zzang1.pages.dev\",\"dec06a\":\"https://c4a053f5.zzang1.pages.dev\"}"
+GENERAL_RELEASE_ID = "dec06b"
+GENERAL_PAGES_ORIGIN = "https://d9ee4241.zzang1.pages.dev"
+GENERAL_ASSET_ORIGINS = "{\"dec05b\":\"https://707610b3.zzang1.pages.dev\",\"dec05c\":\"https://f5fa12ec.zzang1.pages.dev\",\"dec05d\":\"https://7a0f847a.zzang1.pages.dev\",\"dec06a\":\"https://c4a053f5.zzang1.pages.dev\",\"dec06b\":\"https://d9ee4241.zzang1.pages.dev\"}"
 GENERAL_ADMIN_PAGES = "[\"/admin/supabase-ledger/\"]"
 PRISON_PAGES_ORIGIN = "https://4c92e156.zzang1.pages.dev"
 COURSE_GUIDE_PAGES_ORIGIN = "https://9a7abc3b.zzang1.pages.dev"
