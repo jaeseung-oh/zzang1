@@ -117,10 +117,18 @@ After completing any work session:
 
 | Command | Purpose |
 |---------|---------|
-| `npm test` | Full static analysis suite (382 tests as of 2026-12-06). Required before every commit and deploy. |
+| `npm test` | Full static analysis suite (393 tests as of 2026-12-06). Required before every commit and deploy. |
 | `npm run test:browser` | Playwright browser tests against the local `out/` build. Requires `out/` to exist. |
 
 Run `npm test` as a minimum before every commit. Run `npm run test:browser` before Pages deployments that change shared layout files.
+
+### Reusing results and running checks in parallel
+
+- A passed check stays valid while its inputs are unchanged. Source checks are tied to the commit; artifact checks are tied to the artifact SHA-256 in the release `build.json`. Rerun a check only when the source, lockfile, public build settings or artifact it covered changed. Do not rebuild or rerun the browser suite only to repeat a passing result.
+- Record evidence before deployment and commit documentation after the deploy commands. The deploy wrapper requires the receipt commit to equal `HEAD`, so a documentation commit between preparation and deployment forces a new artifact.
+- Static tests run per file in parallel (`node --test`). Browser tests use isolated contexts, a read-only local server and mocked network, and run with 2 workers (the workspace has 2 CPUs); the release wrapper keeps one retry and still rejects skipped, failed or flaky-only results.
+- Read-only live checks (route audit, live bundle checks with mocked authentication and API) may run in parallel with each other. Deploy commands stay sequential and in dependency order (API Worker, Pages upload, router), with each step verified before the next.
+- Environment: use Node 22 (Node 20 fails three ESM test files). In this workspace Chromium crashes on pages with form inputs when fontconfig finds no fonts; set `FONTCONFIG_FILE` to a configuration listing NanumGothic and DejaVu fonts before browser checks. A crash there is environmental, not a site regression, when the same page also crashes against the live site.
 
 ## Simultaneous work prevention
 

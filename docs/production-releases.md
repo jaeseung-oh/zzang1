@@ -16,6 +16,21 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison education admin official documents (dec06docs)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | API Worker 2026-12-06 ~09:18 UTC; Pages upload ~09:24 UTC; router 2026-12-06 ~09:26 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`. API Worker from `c45e5f8` (worker.js identical at `c074297`), Pages artifact `c074297`, router config `405b36d`. Clean isolated checkout. |
+| Scope | Prison admin official certificate and detail documents (shared online renderer, assigned workbook templates, inmate number and facility, selective issuance, merged PDF and ZIP), capture race and issue-number fixes, automatic-draft correction and legacy-save preservation, router pin for the prison admin document only, wrapper prison preview mode and Worker version listing. Public prison pages, prison checkout and payment, other admin pages, general Pages and Ads/Naver tags unchanged. No data writes. |
+| Build | `prepare-pages --prison-release-id dec06docs`, Node 22, approved Ads label, `RESETEDU_RELEASE_ASSET_PREFIX=/__prison-release`. Artifact SHA-256 `b6ef88df95080f9e…` (full value in `~/.local/state/resetedu/release-evidence/prison-dec06docs-pages/build.json`). Browser 90 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `f9c7a1ed-76f9-46cc-a34a-cf717b5f03db` on preview branch `prison-dec06docs`. Production alias remains `4c92e156`. |
+| Workers | `reset-edu-kakao-auth` `17210794-1f1f-4b56-8f85-b08eeca23b19` 100% (alias `prison-docs`). `resetedu-home-card-release` `62ca0751-bb8e-465e-8ca8-40d09fe2b61e` 100% (alias `prison-dec06docs`) with `PRISON_ADMIN_PAGES_ORIGIN=f9c7a1ed`, `PRISON_ASSET_ORIGINS=[f9c7a1ed]`, `PRISON_PAGES_ORIGIN=4c92e156`. |
+| Tests | Node 22 `npm test` 393/393 at deploy commit. Release browser 90/90. Codex review: 2 P1 found and fixed; re-review of the fixes not run (Codex usage limit). Live: 14 route fingerprints as intended, old/new prison chunks 200, admin RSC 307, `audit-live-routes.mjs` 24/24, live bundle preview, selective issue, merged PDF and ZIP 4/4 with mocked authentication and API. No real admin login, issuance or payment. |
+| Rollback | Router: `--promote-version b375a6d9-530e-4e2a-88ee-395a1fc181b4`. API Worker: `--promote-version c4d5914b-28c4-438b-b6a3-d70f8ce9263f` (see runbook note on v2 drafts). Keep `f9c7a1ed` and `4c92e156`. |
+| Production verification | 2026-12-06 ~09:30 UTC: `/admin/prison-education/` `webpack-9073ba4c9b156789`; prison pages and other admin `3f37fbc72c5aba0d`; general `7a13a92041ee9a04`; checkout/payment/verify-document `667c4189145f785a`. Serving production traffic. |
+| Pending | Workbook templates: 0 registered (no source text available). Real-account check of applicant data and issuance by an administrator. |
+
 ## 2026-12-06 General Pages dec06seo
 
 | Field | Record |

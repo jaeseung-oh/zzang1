@@ -113,6 +113,16 @@ Next.js 15.5.14의 클라이언트 Flight 요청은 빌드의 `deploymentId`에�
 - 수용자교육은 검증된 전용 아티팩트와 `/__prison-release` 자산을 유지한다. 일반 Pages 운영 별칭을 바꾸는 방법 대신 수용자교육 전용 고정 배포와 별도 승격을 사용한다. 현재 고정 원본을 보존하고 새 대상의 신청, 관리자, 결제 진입 및 RSC 경계를 검증한다.
 - 결제 API Worker 업데이트는 `wrangler.worker.toml`과 전용 release directory를 사용한다. 일반 홈페이지 릴리스에서 운영 결제 API, 인증, 데이터베이스 버전을 함께 승격하지 않는다.
 
+## 수용자교육 관리자 전용 고정 원본 (dec06docs)
+
+수용자교육 관리자만 새 빌드로 옮길 때는 다른 수용자교육·결제·관리자 경로를 기존 고정 원본 `4c92e156`에 둔다.
+
+1. API Worker: `npm run cf:deploy -- --preview-alias ALIAS ...`로 업로드하고 `python3 scripts/cloudflare-deploy.py worker-versions`로 버전 ID를 확인한 뒤 공개 경로를 대조하고 `--promote-version`으로 승격한다. 구 관리자 번들과 호환되는 변경만 먼저 승격한다.
+2. Pages: `prepare-pages --prison-release-id ID --release-dir DIR`로 `/__prison-release` 산출물을 만들고 `npm run cf:deploy:pages -- --preview --release-dir DIR --rollback-id CANONICAL_UUID`로 `prison-ID` 프리뷰 브랜치에 올린다. 영수증의 `preview_deployment`가 새 고정 원본이다. 운영 별칭은 바뀌지 않아야 한다.
+3. 라우터: `PRISON_ADMIN_PAGES_ORIGIN`(관리자 문서만)과 `PRISON_ASSET_ORIGINS`(기존 원본 다음에 찾을 자산 원본)를 설정한 커밋을 `--preview-alias`로 올린 뒤 `--promote-version`으로 승격한다. 운영 라우터는 `workers_dev = false`라 프리뷰 별칭 URL이 없으므로 라우팅 단위 테스트, 두 원본의 자산 응답(기존 원본에서 새 청크가 404인지) 확인 후 승격하고 즉시 운영 경로를 확인한다.
+4. 확인: 경로별 webpack 지문(관리자 수용자교육만 새 빌드), `/__prison-release` 기존·신규 청크 200, 관리자 RSC 307, `scripts/audit-live-routes.mjs`, 운영 번들에 대한 가짜 인증·API 기반 미리보기·발급·통합 PDF·ZIP 검사.
+5. 롤백: 라우터를 이전 버전으로 `--promote-version`한 뒤 필요할 때 API Worker를 되돌린다. v2 초안이 생긴 뒤 구 API Worker로 되돌리면 구 Worker의 초안 저장이 v2 항목을 지울 수 있다.
+
 ## 롤백
 
 공개 경로에 문제가 있으면 배포 전 확보한 이전 Worker 버전을 트래픽 100%로 다시 승격한다. 일반 Pages 별칭도 바꾼 릴리스라면 기록한 이전 canonical Pages 배포 UUID로 별도로 롤백한다. 별칭과 두 고정 원본을 대조하고 공개 홈페이지·결제 완료·수용자교육·관리자 경로의 HTML 및 자산을 다시 확인한다. 이전과 새 산출물은 브라우저에 남은 참조와 롤백이 끝날 때까지 보존한다. 실제 결제 및 실계정 Google Ads 집계는 안전한 테스트와 구분해 기록한다.
