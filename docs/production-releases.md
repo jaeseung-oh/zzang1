@@ -16,6 +16,18 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Issue numbers without course words (issue-number)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | Lookup alias ~11:40 UTC; API Worker ~11:41 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`, commit `054f9b1` (number change `d907892`, DIG-A/B lookup fix `054f9b1`). Clean isolated checkout. |
+| Scope | New issue numbers carry only the issue date and digits: online certificates issued by the API Worker `YYYYMMDD-` + 10 digits from the certificate ID; prison documents `YYYYMMDD-` + 12 random digits. Earlier numbers unchanged and verifiable (now including RESET-DIG-A/B). New `wrangler.lookup.toml` uploads the `issued-document-lookup` alias that serves `/verify-document/`. No Pages, router or data change. Not covered: Firebase Functions `saveCourseProgress`/`issueCertificate` still issue `CERT-DUI-…` (not deployed; no verified release path). |
+| Workers | `reset-edu-kakao-auth` `abc5bd49-44a0-4314-86c9-948ef7560524` 100% (alias `issue-number2`). Lookup alias `issued-document-lookup` → `f7c9e0dd-67bb-4be4-b1b8-ac1de97eaa8f` (previous lookup version ID not listed by the API; it was older than the five most recent versions). |
+| Tests | `npm test` 398/398. Codex review of `d907892`: P1 DIG-A/B lookup fixed; P1 Firebase path recorded; P2 (10-digit hash uniqueness, rollback, alias path) addressed by live alias checks. Live: lookup alias accepts new 10/12-digit and old formats (200), rejects malformed (400), other paths 404, CORS preflight 204 for resetedu.kr; API routes 200/403 as before. |
+| Rollback | API Worker `--promote-version 30cdd834-a466-43ff-93c0-e40698c46be9` (new issuance returns to prefixed numbers; numbers already issued stay verifiable through the lookup alias). Lookup alias: keep `f7c9e0dd`; it verifies every format. |
+| Production verification | 2026-12-06 ~11:42 UTC. Serving production traffic. |
+
 ## 2026-12-06 Direct registrations approved at registration (dec07manual)
 
 | Field | Record |

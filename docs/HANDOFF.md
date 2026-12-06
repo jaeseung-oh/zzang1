@@ -4,6 +4,33 @@
 
 ---
 
+## 발급번호 형식 변경 운영 배포 issue-number (2026-12-06T11:45Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T11:45Z |
+| 최신 커밋 | `main`에 fast-forward된 이 인계 커밋. 배포 소스 `054f9b1`. |
+| 운영 | API Worker `abc5bd49` 100%, 진위확인 별칭 `issued-document-lookup` → `f7c9e0dd`. Pages·라우터 변경 없음(관리자 `27adbbbd`, 라우터 `e6b4ebb3`). |
+
+### 완료한 작업
+
+- 새 발급번호: 온라인 수료증(API Worker 발급) `YYYYMMDD-10자리`, 수용자교육 `YYYYMMDD-12자리`. 기존 번호는 그대로 두고 조회도 유지(RESET-DIG-A/B 조회 오류도 수정).
+- 진위확인 페이지가 쓰는 조회 별칭을 `wrangler.lookup.toml`로 다시 올렸다.
+
+### 미완료 작업
+
+- 사용자가 요청한 이평길 건의 번호 변경: 관리자 화면에서 해당 문서의 "정정·재발급"을 눌러야 한다(관리자 자격 증명 없음, 운영 데이터 쓰기 금지). 재발급하면 이전 번호는 조회되지 않는다.
+- Firebase Functions `saveCourseProgress`/`issueCertificate`는 여전히 `CERT-DUI-…`를 발급한다. 운영 함수 소스와 저장소 일치 여부와 배포 절차가 확인되지 않아 배포하지 않았다(수강 진도 저장과 같은 함수, 보호 기능).
+
+### 테스트 결과
+
+| 검사 | 실제 결과 |
+|---|---|
+| Node 22 `npm test` | 398/398 |
+| 운영 읽기 전용 | 조회 별칭 형식별 응답·CORS 확인, API 경로 200/403 |
+
+---
+
 ## 수용자교육 직접 등록 건 즉시 이수 승인 운영 배포 dec07manual (2026-12-06T11:15Z, Claude Code)
 
 | 항목 | 현재 상태 |
