@@ -4,6 +4,51 @@
 
 ---
 
+## 광고 결제 원장 유입경로 세분화 (API Worker c4d5914b · 일반 Pages dec06a · 라우터 251200e2, 2026-12-06T05:20Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T05:20Z |
+| 최신 커밋 | 코드 `4406f3e`, 라우터 설정 `2a141b1`, 이 문서 커밋. GitHub `main` push 완료(아래 보고 참조) |
+| 운영 | API Worker `c4d5914b` 100%, 일반 Pages `c4a053f5`(dec06a), 라우터 `251200e2` 100%. 결제·진위확인 `9a7abc3b`, 수용자·관리자 `4c92e156` 유지 |
+| 롤백 | 라우터 `59d18183`(dec06a-back) 또는 `f5f3d244`. API Worker `355ce878` |
+
+### 환경 복구
+
+- Codex bubblewrap 오류의 원인: Codex 0.174 `workspace-write` 샌드박스가 `bwrap` 실행 파일을 요구하는데(`linux-sandbox/src/linux_run_main.rs:497: filesystem-restricted execution requires bubblewrap to isolate app-server sockets`) 이 Nix 작업환경에는 `bwrap`이 없다. 사용자 네임스페이스는 정상이다. 해결하려면 작업환경에 bubblewrap 패키지(예: `.idx/dev.nix`의 `pkgs.bubblewrap`)를 추가한다. 샌드박스를 끄는 방법은 쓰지 않았다.
+- Claude Code 셸은 정상이며 이 세션의 모든 작업을 수행했다. Codex의 미커밋 잠금·파비콘 기록은 그대로 커밋해 보존했고 `public/favicon.png`(미추적)는 건드리지 않았다.
+
+### 완료한 작업
+
+- 유입경로 10개 분류(`lib/marketing/attribution-model.js`), NaPm 수집, 최초·최근·마지막 광고·마지막 비직접 유입 분리 보관, 사이트 내부·결제대행사·로그인 리퍼러 제외. 결정은 DECISIONS `ATTR-002`.
+- 신청 화면이 체크아웃 URL에 광고 파라미터를 복사하지 않는다(기존 결제 화면이 자신을 새 진입으로 덮어쓰던 문제).
+- Worker: 근거 기반 재판정, `activity_logs.metadata.attribution`에 이력 1회 기록, 관리자 API 기준별 통계(`attribution_summary`). 결제 컬럼·기존 데이터 무변경, 스키마 무변경.
+- 관리자 광고 결제 원장 UI(`app/admin/_components/payment-attribution-ledger.tsx`): 기준 탭, 매체별 건수·금액 카드, 간결한 목록, 상세보기(출처 도메인, 진입 페이지, UTM 5종, 클릭 ID 수집 여부, 유입·결제 시각, 금액, 판정 근거, 실제 검색어는 n_query만).
+- 라우터 `GENERAL_ADMIN_PAGES`로 `/admin/supabase-ledger/`만 일반 릴리스에서 제공(수용자교육 관리자 메뉴 주입 유지).
+- 운영 데이터 읽기 전용 확인(Firestore `payments`, gcloud 사용자 자격, 집계만 출력): 결제완료 440건 중 유입 객체 보유 311건(2026-09-11 이후 311/311), 이전 129건은 없음. NaPm 착지 81건이 기존에 외부유입(Referral)으로 표시됐다. UTM medium·campaign·keyword 수집 0건. 재분류: 구글 검색광고 94, 네이버 파워링크 81, 네이버 자연검색 50, 직접유입 52, 기타 외부 16(chatgpt.com·bing 등), 구글 자연검색 12, 출처 확인 불가 135(유입 객체 없음 129, 내부 리퍼러 6).
+
+### 미완료 작업 / 남은 문제
+
+- 관리자 화면은 관리자 로그인이 필요해 실제 데이터 표시를 이 세션에서 확인하지 못했다(비로그인 HTML·자산·라우팅만 확인). 관리자가 `/admin/supabase-ledger/` → 광고 결제 원장 조회로 확인해야 한다.
+- 새 이력은 배포 이후 결제부터 쌓인다. 과거 결제의 최초·최근 유입은 확정할 수 없어 출처 확인 불가로 집계된다.
+- 기존 결제 화면·수용자교육 화면에 광고 파라미터로 직접 진입하면 공유 키가 기존 형식으로 덮어써진다(다음 일반 페이지에서 합쳐짐). 결제 화면을 새 빌드로 옮기는 별도 릴리스에서 해소된다.
+- 내부 유입 수집을 네이버 광고 측정 거부와 연동할지는 정책 결정이 필요하다(현재는 별개, 동의 상태만 기록).
+- (기존 문제) `.gitignore`의 `resetedu-*.png` 때문에 `resetedu-justice-scales-hero-v1.png`, `resetedu-legal-hero-background-v1.png`, `resetedu-logo-watermark-transparent.png`가 커밋되지 않아 dec05b 이후 깨끗한 빌드에서 404다(홈 히어로 이미지). 수료증 워터마크 등은 커밋돼 있어 정상이다. 별도 작업으로 `git add -f` 후 배포가 필요하다.
+- www 경로 등록(운영자 작업)은 여전히 남아 있다.
+- 브라우저 테스트용 한글 폰트 설정 `/tmp/resetedu-mobile-fonts.conf`가 지워져 있어 세션 임시 경로에 같은 설정을 다시 만들어 사용했다.
+
+### 테스트 결과
+
+| 범위 | 실제 결과 |
+|---|---|
+| `npm test` | 367/367 (신규 22) |
+| prepare-pages 브라우저 회귀 | 84 expected, 0 unexpected, 0 skipped |
+| 전용 프리뷰 라우터 | 문서 9·자산 83 일치, 원장 페이지 dec06a·관리자 메뉴, 다른 관리자 prison, RSC 307, 기존 자산 63/63 |
+| 운영 | `audit-live-routes.mjs` 24/24 HTTP 200·page error 0, PC·모바일 유입 수집·체크아웃 전달 정상, 기존 결제 화면 통과 후 이력 유지, Ads 라벨 존재 |
+| 실결제·관리자 로그인·광고 전환 집계 | 미실행(테스트 결제 금지, 계정 없음) |
+
+---
+
 ## 파비콘 작업 재개 점검 (2026-12-05T09:02Z, Codex)
 
 | 항목 | 현재 상태 |

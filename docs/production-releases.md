@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Ad payment ledger visit sources: API Worker, general Pages dec06a, router
+
+| Field | Record |
+| --- | --- |
+| Deployment time | API Worker 2026-12-06 ~04:58 UTC; router (general dec06a) 2026-12-06 05:08:34 UTC (Claude Code) |
+| Source | Code `4406f3e` (`main`); router config `2a141b1` (`main`), `releases/home-cards/wrangler.toml`. Built and deployed from clean worktree `git worktree` of those commits. |
+| Scope | Visit-source model `lib/marketing/attribution-model.js` (10 channels, evidence-based, NaPm captured), browser capture keeping first/latest/last-ad/last-non-direct visits (`lib/marketing/attribution.ts`), application page no longer copies ad params into the checkout URL, Worker stores visit history in `payment_completed` activity metadata (insert-only) and admin endpoint returns per-basis stats, new admin ledger UI (`payment-attribution-ledger.tsx`), router `GENERAL_ADMIN_PAGES` serving only `/admin/supabase-ledger/` from the general release. Checkout, payment completion, prison education, other admin pages, Ads/Naver tags unchanged. No Supabase schema change, no data writes. |
+| Build | `prepare-pages --general-release-id dec06a`. Artifact SHA-256 `7cf66d6c71460d565ac03113490c65f36fab3955ea8d5331e9cd4374bb789a0e`, receipt `~/.local/state/resetedu/release-evidence/general-dec06a/build.json`. Browser regression 84 expected, 0 unexpected, 0 skipped. |
+| Pages | `zzang1` preview `c4a053f5-b2b4-413e-9eca-4fc91080ed84` (branch `general-dec06a`). Production alias `4c92e156` unchanged. `707610b3`, `f5fa12ec`, `7a0f847a`, `9a7abc3b`, `4c92e156` retained. |
+| Workers | `reset-edu-kakao-auth` `c4d5914b-28c4-438b-b6a3-d70f8ce9263f` 100% (deployment `c0030b70`), uploaded with alias `attr-dec06` then promoted. Before upload the live `355ce878` script was byte-identical to a dry-run bundle of `1fd0606`. `resetedu-home-card-release` `251200e2-8538-49e4-8176-46da91a89492` 100% (deployment `996eddb0`), alias `dec06a`, promoted with `--promote-version` (exit 0, routes untouched). `GENERAL_ASSET_ORIGINS` maps dec05b, dec05c, dec05d, dec06a. |
+| Tests | `npm test` 367/367 (22 new in `test/payment-attribution-regression.test.mjs`). Dedicated preview router `288b4bd6`: verifier 9 documents / 83 assets identical; ledger page from dec06a with prison admin menu, other admin pages on prison build, cross-build RSC 307; 63 live dec05b–d assets identical; PC/mobile capture flow. Live: `audit-live-routes.mjs` 24/24 HTTP 200, no page errors; PC/mobile capture flow; legacy checkout/payment pages keep the shared object. No real payment, login or ad-conversion transaction. |
+| Rollback | Router: `--promote-version 59d18183-347a-41e9-9e63-b191167cba95` (alias `dec06a-back`: dec05d documents, ledger page back to prison origin, all assets kept) or `f5f3d244-9d48-48db-ba96-26db62b57046`. API Worker: `--promote-version 355ce878-caec-4da1-a8b0-9a1589ab3544` (accepts both formats; only the new activity metadata stops being written). |
+| Production verification | 2026-12-06 ~05:10 UTC: general routes `webpack-48f07f8ac5d09cf6.js?dpl=dec06a`; `/admin/supabase-ledger/` dec06a; `/admin/`, `/admin/payments/`, prison `3f37fbc72c5aba0d`; checkout/payment success/verify-document `667c4189145f785a`. Ads label in 2 dec06a home chunks and the legacy checkout. Serving production traffic. |
+
 ## 2026-12-05 General Pages dec05d: header course search visible on desktop and labeled on mobile
 
 | Field | Record |

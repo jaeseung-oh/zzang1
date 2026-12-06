@@ -200,11 +200,15 @@ Supabase는 Firestore와 별도로 운영된다. Worker가 결제 완료 시 `pa
 
 **광고 귀속 흐름**
 ```
-gclid/naver 파라미터 → captureCurrentAttribution() → localStorage 저장
-    → 결제 시 readStoredAttribution() → Worker API body에 포함
-    → normalizePaymentAttribution() → Supabase payments 테이블 저장
-      (traffic_source, google_gclid, naver_keyword 등)
+방문 → captureCurrentAttribution() (lib/marketing/attribution.ts)
+    → attribution-model.js가 근거(클릭 ID, NaPm·n_*, UTM, 리퍼러)로 유입 판정
+    → localStorage: resetedu:attribution:v2 (최초·최근·마지막 광고 이력)
+                    resetedu:attribution (기존 형식 + 압축 이력, 결제 화면이 그대로 전송)
+    → Worker normalizePaymentAttribution(): payments 컬럼(traffic_source 등, 기존과 동일)
+      + activity_logs.metadata.attribution (이력, 최초 1회 기록)
+    → 관리자 /api/admin/supabase/payment-attribution: 읽을 때 재분류, 기준별 통계
 ```
+결정 배경은 DECISIONS `ATTR-002`.
 
 ---
 
