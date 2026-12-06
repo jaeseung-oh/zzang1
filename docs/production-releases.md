@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison admin issuance and reload stability (dec07iss)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-06 14:51 UTC |
+| Source | Pages `3866d674e4a0413d4a1c458dcd4eedd3ecc56495`, router `169638e86bd6be554e10fd7a5e4d2fb42636cfd6`, clean main-based checkout. |
+| Scope | Align the prison admin UI with the already deployed direct-registration issuance rules. Compact prison certificates keep the one-page A4 margin. Browser fixtures cover an unpaid direct registration with a future end date and the existing online restriction. |
+| Build | `prepare-pages --prison-release-id dec07iss` using Node 22 and the established public settings. Artifact SHA-256 `b98dfe85d3fda0a4b0d33c7cb443240eaf318dc21bfc47979507e379b7a4bcce`. Receipts `/tmp/resetedu-dec07iss-approved` and `/tmp/resetedu-dec07iss-router-prod`. |
+| Pages | Prison admin fixed origin `7093f01e-eeae-4b29-8d4a-82645facd9d2`; Pages canonical and prison public origin `4c92e156-da16-4898-8be7-beb7530794f5`; general origin `09406e9d`. |
+| Workers | Router `a41886d6-a9ac-45f8-9f8a-398034c53daf` serves 100%, deployment `f2cdf7b1-e4e5-4a83-80c9-75c1277d7ada`, alias `prison-dec07iss`. API stays at `db2c6e6a-9050-4af2-8c87-f60d86d8322e` at 100%. |
+| Rollback | Router version `a3391fb9-fd2d-4239-975b-24eddaae2e9d` restores admin origin `4dc9be23` and retains new and old assets. Prior active `d9819189-5ceb-4c4c-bf82-7856c0c49971` also remains available. |
+| Tests | Static 407/407. Browser 104/104, no skipped or flaky. Production public route audit 24/24, admin 18 routes × 2 viewports 36/36, first load plus two normal reloads per viewport, new admin assets 24/24 with 304 and prior admin assets still available. General asset audit 21/21. Sitemap, RSS and robots 200. No real payment or production document issuance. |
+
 ## 2026-12-06 Router: 304 for prison asset revalidation (router-304)
 
 | Field | Record |
