@@ -16,6 +16,21 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 General Pages dec06seo
+
+| Field | Record |
+| --- | --- |
+| Deployment time | 2026-12-06 07:32 UTC |
+| Source | Pages `6e947631b7898c1a5f972d45639e314546da10f4`, router `cece186ad0420881aa9b27046db79354162c7ac1`. Release ID `dec06seo`, built and uploaded from clean source. |
+| Scope | Course-derived sitemap, public column RSS and discovery, canonical metadata, SEO regression checks and isolated browser test server. The router advances the general Pages pin and retains earlier asset mappings. |
+| Build | `prepare-pages --general-release-id dec06seo`, Node 22, approved Ads label, workspace public configuration reviewed through hashed provenance. Artifact SHA-256 `3b9b4c59a9dc97a73193cc6b4c43b89394e80fc664f824e10e5d281ec6bb319f`. Build and deployment receipts under `/tmp/resetedu-dec06seo-verified` and `/tmp/resetedu-dec06seo-production`. |
+| Pages | New fixed deployment `21f7b564-060b-4ca2-8b9b-8d728c7ebba3` on `zzang1` preview branch `general-dec06seo`. Production alias remains `4c92e156-da16-4898-8be7-beb7530794f5`. Legacy checkout and success remain on `9a7abc3b`. |
+| Workers | `resetedu-home-card-release` `b375a6d9-530e-4e2a-88ee-395a1fc181b4` receives 100%, deployment `5f8ccebd-21bf-4f90-b3b5-9051a92b3213`, version alias `dec06seo`. API Worker `c4d5914b-28c4-438b-b6a3-d70f8ce9263f` remains at 100%. Dedicated router preview alias `dec06seo` was verified before promotion. |
+| Tests | Node 22 static tests 385/385. Release browser 86/86, no skips or flaky results. Preview 9 document and Flight routes, 83 assets, 29 previous general assets preserved, ledger assets verified, and 28/28 browser route checks. |
+| Rollback | Promote `9947be9f-103b-4190-a749-9836632a8f8a` (`dec06seo-back`, dec06b documents with all asset mappings including dec06seo). Previous active version `cbd08d38-f8e8-4af5-b804-4c21bb0b0344` is available. |
+| Live verification | Public sitemap lists 35 URLs, including 21 course details and 1 published column. RSS and robots respond with HTTP 200 and valid content. Desktop/mobile 28/28 with no audit errors. Nine document and Flight routes and 83 assets matched pinned origins. |
+| Pending | Column API still returns HTTP 503. Both column-specific database bindings and the publish hook are absent on the active API Worker, and Pages has no column API settings. Static releases continue to serve the existing committed article. |
+
 ## 2026-12-06 General Pages dec06b: Google search ads shown in blue in the admin ledger
 
 | Field | Record |
