@@ -32,7 +32,7 @@ node scripts/ai-collab/collab.mjs status        # 지금 상태 (일반 터미�
 node scripts/ai-collab/collab.mjs doctor        # 설치·로그인·샌드박스·Hook·신뢰 상태 점검
 node scripts/ai-collab/collab.mjs lock status
 node scripts/ai-collab/collab.mjs lock takeover --yes   # 사용자만: 살아 있는 세션의 소유권을 강제로 넘길 때
-node scripts/ai-collab/collab.mjs worktree add <이름>   # 병렬 작업용 ../jaeseung-try-2.worktrees/<이름>, 브랜치 collab/<이름>
+node scripts/ai-collab/collab.mjs worktree add <이름>   # 병렬 작업용 ../jaeseung-try-2.worktrees/<이름>, 브랜치 collab/<이름>  (생성 후 그 폴더에서 npm ci)
 node scripts/ai-collab/collab.mjs delegate --to codex|claude --mode analyze|review|implement "<작업>"
 ```
 

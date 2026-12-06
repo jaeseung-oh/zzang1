@@ -942,7 +942,7 @@ async function main() {
       const dir = path.join(path.dirname(ROOT), `${path.basename(ROOT)}.worktrees`, name);
       const base = typeof opts.base === "string" ? opts.base : "HEAD";
       const r = git(["worktree", "add", "-b", `collab/${name}`, dir, base]);
-      console.log(r.ok ? `생성: ${dir} (브랜치 collab/${name}, 기준 ${base})\n그 디렉터리에서 AI를 실행하면 별도 소유권으로 병렬 작업합니다.` : `실패: ${r.err}`);
+      console.log(r.ok ? `생성: ${dir} (브랜치 collab/${name}, 기준 ${base})\n새 worktree에는 node_modules와 .env.local이 없습니다. 테스트 전에 그 디렉터리에서 'npm ci'를 실행하세요(.env.local은 배포 빌드 때만 필요).\n그 디렉터리에서 AI를 실행하면 별도 소유권으로 병렬 작업합니다.` : `실패: ${r.err}`);
       process.exit(r.ok ? 0 : 1);
       return;
     }

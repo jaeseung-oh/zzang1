@@ -29,7 +29,7 @@
 | Claude 작업 후 Codex 상태 확인 | Hook 미신뢰 상태에서도 Codex가 AGENTS.md에 따라 `collab.mjs status`를 실행해 소유권·체크포인트·HANDOFF 보고. 샌드박스 PID 네임스페이스 때문에 살아 있는 Claude를 종료로 오판하던 버그 발견·수정 |
 | Codex 작업 후 Claude 상태 확인 | 새 Claude 세션이 SessionStart 요약(Codex 위임 기록 포함)을 받음 |
 | 중복 작업·동시 수정 방지 | 이 세션이 소유한 작업 트리에 다른 Claude 세션이 Write → 차단, takeover 시도 안 함 |
-| 중단 후 재개 | worktree `collab/collab-verify`에서 Claude 세션을 편집 직후 강제 종료 → 상태 "작업 도중 비정상 종료(마지막 단계 edit)". 다음 Claude 세션은 첫 수정이 멈춘 뒤 `git status` 확인 후 인계, 기존 줄 보존. Codex는 샌드박스에서 같은 상태를 읽고 15분 유휴 전에는 수정 보류 |
+| 중단 후 재개 | worktree `collab/collab-verify`에서 Claude 세션을 편집 직후 강제 종료 → 상태 "작업 도중 비정상 종료(마지막 단계 edit)". 다음 Claude 세션은 첫 수정이 멈춘 뒤 `git status` 확인 후 인계, 기존 줄 보존. Codex는 샌드박스에서 같은 상태를 읽고 15분 유휴 전에는 수정 보류. 15분 뒤 Codex가 상태 확인 → 인계 → 기존 세 줄 보존하고 한 줄 추가 → 반납(06:15Z). 새 worktree는 `npm ci` 전이라 typescript 미설치로 테스트 6건 실패(환경 문제, 안내 추가) |
 | 미커밋 변경 보존 | 모든 시나리오에서 기존 내용 유지 확인 |
 | 기존 Hook과 충돌 | codex 플러그인 SessionStart·Stop·SessionEnd와 새 Hook 모두 status 0 |
 | 사용량 제한·환경 오류 | 가짜 CLI로 usage_limit(재시도 없음)·서비스 오류(1회 재시도)·타임아웃·한도 초과 거부 테스트. 실제 세션에서 PostToolUseFailure 안내 동작(오탐 1건 발견 후 패턴 축소) |
