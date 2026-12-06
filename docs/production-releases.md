@@ -16,6 +16,21 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison admin crash fix for records without document fields (dec07fix)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | API Worker ~12:12 UTC; Pages upload ~12:13 UTC; router ~12:15 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`. API Worker and Pages `6a4fdd2`, router config `dfd57d9`. Clean isolated checkout. |
+| Incident | User report: `/admin/prison-education/` showed "Application error: a client-side exception". Reproduced on the live bundle: `Cannot read properties of undefined (reading 'completion')` in the list filter (`row.documents[kind]`, present since `0971a35`) when an application record has no `documents` field. |
+| Scope | `normalizePrisonApplicationRecord` reads missing documents, materials, required types, product and applied date as empty in the admin list, detail and API actions; stored records are not rewritten. Browser regression `prison-admin-legacy-record.spec.ts`. |
+| Build | `prepare-pages --prison-release-id dec07fix`. Artifact SHA-256 `2829f2ce6c5dc923af02c0ff7e821314bb36e3519ac5af3db8e43886128c0f86`. Browser 100 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `f54b9bcd`, preview branch `prison-dec07fix`. |
+| Workers | `reset-edu-kakao-auth` `bb9e5cae-d4bd-4168-87dd-903a48dd1bc1` 100% (alias `prison-fix`). `resetedu-home-card-release` `c43111ef-4945-476c-9a2c-a29000b66dec` 100% (alias `prison-dec07fix`), `PRISON_ADMIN_PAGES_ORIGIN=f54b9bcd`, `PRISON_ASSET_ORIGINS=[f54b9bcd, 294bad65, 27adbbbd, 153f52b5, f9c7a1ed]`. Lookup alias unchanged (`f7c9e0dd`). |
+| Tests | `npm test` 400/400. Live: the same repro with a record lacking those fields renders the list without a page error; admin flight requests 307 to a full load. |
+| Rollback | Router `--promote-version ce7e3a4e-1f8b-4057-bcdc-f6ac2ad255a4` (brings the crash back for such records), API `--promote-version abc5bd49-44a0-4314-86c9-948ef7560524`. |
+| Production verification | 2026-12-06 ~12:16 UTC. Serving production traffic. |
+
 ## 2026-12-06 Prison document footer without contact details (dec07footer)
 
 | Field | Record |
