@@ -137,7 +137,8 @@ def run_pages_browser_checks(out, env):
         fixture = env.get(name)
         if not fixture or not Path(fixture).is_file():
             raise RegistrationError("격리 Google 태그 테스트용 로컬 JS 두 개를 지정하세요.")
-    env = {**env, "RESETEDU_ADS_TEST_EXPORT": str(out)}
+    # Start the server for this checkout, even when another local test run has a server.
+    env = {**env, "CI": "1", "RESETEDU_ADS_TEST_EXPORT": str(out)}
     with tempfile.TemporaryDirectory() as directory:
         command = ["npm", "--silent", "run", "test:browser", "--",
                    "--reporter=json", "--workers=1", "--retries=1", "--output", directory]
