@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison direct registration with only printed fields (dec07reg)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | API Worker ~13:37 UTC; Pages and router ~13:55 UTC (Claude Code) |
+| Source | API Worker and Pages `0c62ea1` (clean clone `/tmp/resetedu-reg.E4b1W6`), router config `234b73b`. |
+| Scope | Direct registration and admin edits use `normalizeAdminPrisonApplication` (course, name, birth date, education period required; malformed email or date kept in notes). Issuance requires name and birth date instead of facility and prisoner number. Paid manual entries need an amount. Public checkout validation unchanged. Codex review: no P1; three P2 fixed in `0c62ea1`, two recorded (shipment completion without delivery info, API-only create without productId). |
+| Build | `prepare-pages --prison-release-id dec07reg`. Artifact SHA-256 `a258339c47f6515df3c8a2ce9c8db1db1f32ae3da2445a6fe3f0738de9a48ad7`. Browser 104/104, no skips or flaky. |
+| Pages | `zzang1` fixed deployment `4dc9be23`. Production alias `4c92e156` unchanged. |
+| Workers | API `reset-edu-kakao-auth` `34e5129a-27da-4fa6-90c7-8c9ea87aeaad` 100% (alias `prison-reg`). Router `8f696cfa-d3f5-40bc-aa94-44ff381806a0` 100% (alias `prison-dec07reg`), `PRISON_ADMIN_PAGES_ORIGIN=4dc9be23`, asset fallback adds 4dc9be23 before f39ffb96. |
+| Tests | `npm test` 406/406. API preview: admin route 403 without login, public routes 200. Live: prison legacy record and official issue specs pass, 18 admin pages open, admin bundle carries the new form text. |
+| Rollback | API `--promote-version bb9e5cae-d4bd-4168-87dd-903a48dd1bc1`; router `--promote-version cce2552d-8a25-4881-bfcd-500b408f15d0`. |
+| Production verification | 2026-12-06 ~14:00 UTC. Serving production traffic. |
+
 ## 2026-12-06 Expert column 음주운전 재발방지계획서 (general Pages dec07col)
 
 | Field | Record |

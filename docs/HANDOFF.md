@@ -4,6 +4,38 @@
 
 ---
 
+## 전문가 칼럼 dec07col, 수용자교육 직접 등록 dec07reg (2026-12-06T14:00Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T14:00Z |
+| 최신 커밋 | 이 인계 커밋(`main`). 배포 소스: 칼럼 `a33c3ff`, 등록 수정 `0c62ea1`, 라우터 `234b73b`. |
+| 운영 | 라우터 `8f696cfa` 100%, 일반 Pages `09406e9d`(dec07col), 수용자 관리자 Pages `4dc9be23`, API Worker `34e5129a`. |
+
+### 완료한 작업
+
+- 칼럼 `/columns/dui-relapse-prevention-plan/` 운영 반영. 본문은 제공 원문 그대로, 제공자료 명칭 1곳만 실제 상품명에 맞춰 수정("준법의식 교육 이수증"→"준법의식 교육 수료증").
+- 수용자교육 직접 등록이 이메일 "모름" 때문에 거부되던 문제 수정, 문서 출력 항목만 필수. Codex 검토 P2 3건 반영.
+
+### 미완료 작업
+
+- **GitHub push 안 됨**: 푸시가 GitHub 사용자명을 요구(편집기 자격증명 연결 끊김). 사용자가 `git push origin main` 필요. `main`이 origin보다 앞서 있음.
+- 칼럼 대표 이미지는 임시 자체 제작 그림. 사용자가 사진 파일을 주면 `public/images/columns/dui-relapse-prevention-plan.webp` 교체 후 일반 Pages 재배포.
+- 칼럼 DB(Worker `/api/columns`)를 나중에 연결하면 Worker도 내장 칼럼(`builtInColumns`)을 포함해야 상세 공개 상태 확인에서 404가 나지 않는다.
+- 검색엔진 수집 요청(구글 Search Console, 네이버 서치어드바이저)은 권한이 없어 미실행.
+- Codex P2 미반영 2건: 수령 정보 없이 교재 발송 완료 기록 가능, API 직접 호출 시 productId 필수.
+- 이평길 정정·재발급(관리자 작업), Firebase `CERT-DUI` 경로.
+
+### 테스트 결과
+
+| 검사 | 실제 결과 |
+|---|---|
+| Node 22 `npm test` | 406/406 |
+| 릴리스 브라우저 | dec07col 104/104, dec07reg 104/104 |
+| 운영 | 칼럼 4/4, 라우트 감사 24/24, 수용자 관리자 문서 흐름 2/2, 관리자 18개 화면 정상 |
+
+---
+
 ## 수용자교육 문서 발급기관명 변경 dec07issuer (2026-12-06T12:52Z, Claude Code)
 
 | 항목 | 현재 상태 |
