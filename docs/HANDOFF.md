@@ -16,10 +16,10 @@
 
 - 칼럼 `/columns/dui-relapse-prevention-plan/` 운영 반영. 본문은 제공 원문 그대로, 제공자료 명칭 1곳만 실제 상품명에 맞춰 수정("준법의식 교육 이수증"→"준법의식 교육 수료증").
 - 수용자교육 직접 등록이 이메일 "모름" 때문에 거부되던 문제 수정, 문서 출력 항목만 필수. Codex 검토 P2 3건 반영.
+- 수용자교육 관리자 화면이 강력 새로고침에서만 열리던 문제: 라우터가 자산 재검증(304)을 실패로 보고 다른 빌드의 404를 반환. 라우터 `d9819189`로 수정·운영 확인.
 
 ### 미완료 작업
 
-- **GitHub push 안 됨**: 푸시가 GitHub 사용자명을 요구(편집기 자격증명 연결 끊김). 사용자가 `git push origin main` 필요. `main`이 origin보다 앞서 있음.
 - 칼럼 대표 이미지는 임시 자체 제작 그림. 사용자가 사진 파일을 주면 `public/images/columns/dui-relapse-prevention-plan.webp` 교체 후 일반 Pages 재배포.
 - 칼럼 DB(Worker `/api/columns`)를 나중에 연결하면 Worker도 내장 칼럼(`builtInColumns`)을 포함해야 상세 공개 상태 확인에서 404가 나지 않는다.
 - 검색엔진 수집 요청(구글 Search Console, 네이버 서치어드바이저)은 권한이 없어 미실행.

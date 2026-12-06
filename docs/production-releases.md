@@ -16,6 +16,17 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Router: 304 for prison asset revalidation (router-304)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | ~14:25 UTC (Claude Code) |
+| Source | Router `f25d934`, clean `main`. |
+| Scope | `servePrisonAsset` treats 304 as a hit. A normal reload revalidated `/__prison-release` assets; the pinned build's 304 was treated as a miss and the request fell through to a build without the file, returning a 404 HTML page, so `/admin/prison-education/` worked only after Ctrl+Shift+R. No origin or binding change. |
+| Workers | `resetedu-home-card-release` `d9819189-5ceb-4c4c-bf82-7856c0c49971` 100% (alias `router-304`). |
+| Tests | `npm test` 407/407 (new revalidation test fails on the old code). Live: 24/24 admin assets answer If-None-Match with 304 (before: 404); prison admin page opens on first load and two normal reloads on desktop and mobile. |
+| Rollback | `--promote-version 8f696cfa-d3f5-40bc-aa94-44ff381806a0`. |
+
 ## 2026-12-06 Prison direct registration with only printed fields (dec07reg)
 
 | Field | Record |
