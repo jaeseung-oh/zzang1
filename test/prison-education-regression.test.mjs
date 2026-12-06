@@ -399,3 +399,13 @@ test("공식 문서 자동 양식은 사건유형이 같아도 다른 교재 버
     assert.equal(workflow.hasOfficialPrisonDraft("detail", workflow.getOfficialPrisonDraft("detail", undefined, assigned)), true);
   }
 });
+
+test("공식 문서 PDF는 페이지가 실제로 렌더링된 뒤 캡처하고 발급번호 줄 스타일을 캡처 복제본에도 적용한다", () => {
+  const paper = readFileSync(new URL("../lib/prison/document-paper.tsx", import.meta.url), "utf8");
+  assert.match(paper, /host\.querySelector\("\.certificate-print-root"\)/);
+  assert.doesNotMatch(paper, /if \(ready\) requestAnimationFrame\(\(\) => resolve\(\)\)/);
+  assert.match(paper, /\n\s+\.certificate-flow-paper \.certificate-flow-number-row \{ grid-template-columns: max-content/);
+  assert.doesNotMatch(paper, /\.prison-official-paper \.certificate-flow-number-row/);
+  const issueSpec = readFileSync(new URL("../tests/browser/prison-official-issue.spec.ts", import.meta.url), "utf8");
+  for (const action of ["선택 문서 발급", "전체 발급문서 통합 PDF", "전체 발급문서 ZIP", "자필 작성자료 포함 ZIP"]) assert.ok(issueSpec.includes(action));
+});

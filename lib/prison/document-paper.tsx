@@ -74,6 +74,10 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
   document.body.appendChild(host);
   const styles = document.createElement("style");
   styles.textContent = detailPaperStyles + `
+    /* Captured clones are appended outside the host, so these rules must not depend on it. The style
+       element only exists while a prison document is being rendered. */
+    .certificate-flow-paper .certificate-flow-number-row { grid-template-columns: max-content minmax(0, 1fr); column-gap: 6mm; }
+    .certificate-flow-paper .certificate-flow-number-row > p:first-child { white-space: nowrap; }
     .prison-official-completion { width: 210mm; height: 297mm; }
     .prison-official-completion .certificate-inner { overflow: visible; }
     .prison-official-completion .certificate-title { margin-top: 6mm; }
@@ -88,9 +92,21 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     await new Promise<void>((resolve, reject) => {
-      timer = setTimeout(() => reject(new Error("공식 문서 페이지를 구성하지 못했습니다.")), 10000);
+      let settled = false;
+      timer = setTimeout(() => {
+        settled = true;
+        reject(new Error("공식 문서 페이지를 구성하지 못했습니다."));
+      }, 10000);
+      // DetailPages reports readiness in the same tick that it schedules its paginated pages, so wait
+      // until React has committed the printable papers instead of assuming the next frame is enough.
+      const waitForPapers = () => requestAnimationFrame(() => {
+        if (settled) return;
+        if (!host.querySelector(".certificate-print-root")) return waitForPapers();
+        settled = true;
+        resolve();
+      });
       root.render(<PrisonPaper snapshot={snapshot} preview={preview} onReady={(ready) => {
-        if (ready) requestAnimationFrame(() => resolve());
+        if (ready) waitForPapers();
       }} />);
     });
     let images;
