@@ -288,7 +288,9 @@ class HomepageAssets(HTMLParser):
     def handle_starttag(self, tag, attrs):
         fields = dict(attrs)
         path = fields.get("src" if tag == "script" else "href" if tag == "link" else "")
-        if path and re.fullmatch(r"/_next/static/[A-Za-z0-9_./%\[\]-]+", path) and ".." not in path.split("/"):
+        if path:
+            path = path.split("?", 1)[0]
+        if path and re.fullmatch(r"(?:/__general-[a-z0-9-]+)?/_next/static/[A-Za-z0-9_./%\[\]-]+", path) and ".." not in path.split("/"):
             self.paths.add(path)
             self.references.setdefault(path, set()).add(
                 tag if tag == "script" else f"link:{fields.get('rel', '')}"

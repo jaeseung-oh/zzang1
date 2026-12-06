@@ -56,6 +56,12 @@ rejected(lambda: guard.verify_pages_artifact(release, "revision"))
 assert guard.verify_rollback("pages", {"branch":"main", "id":"live"}, "live")
 assert not guard.verify_rollback("pages", {"branch":"main", "id":"other"}, "live")
 assert not guard.verify_rollback("workers", {"versions":[{"id":"live", "percentage":50}]}, "live")
+parser = guard.HomepageAssets()
+parser.feed('<script src="/__general-dec06b/_next/static/app.js?dpl=dec06b"></script>'
+            '<link rel="stylesheet" href="/_next/static/base.css">'
+            '<script src="/__general-dec06b/_next/static/../bad.js"></script>'
+            '<script src="https://example.invalid/_next/static/external.js"></script>')
+assert parser.paths == {"/__general-dec06b/_next/static/app.js", "/_next/static/base.css"}
 def public_bytes(url):
     return b'<script src="/_next/static/app.js"></script>' if url.endswith("resetedu.kr/") else b"missing-live-content"
 guard.public_bytes = public_bytes
