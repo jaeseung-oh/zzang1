@@ -14,7 +14,7 @@ import sys
 import tempfile
 import tomllib
 from urllib.error import HTTPError
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 import warnings
 from datetime import datetime, timezone
@@ -175,7 +175,7 @@ process.stdout.write(JSON.stringify({
     return provenance
 
 
-def prepared_pages(release_dir, general_release_id=None):
+def prepared_pages(release_dir, general_release_id=None, prison_release_id=None):
     commit = clean_commit()
     out = REPO / "out"
     if out.exists() or out.is_symlink():
@@ -183,6 +183,14 @@ def prepared_pages(release_dir, general_release_id=None):
     if release_dir.exists() or release_dir.is_relative_to(REPO):
         raise RegistrationError("저장소 외부의 새 산출물 보존 디렉터리를 지정하세요.")
     settings = public_pages_settings()
+    if general_release_id and prison_release_id:
+        raise RegistrationError("일반과 수용자교육 릴리스를 함께 준비할 수 없습니다.")
+    if prison_release_id:
+        # A dedicated prison artifact is uploaded to its own preview branch and served by the router
+        # under /__prison-release; it never replaces the production alias.
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", prison_release_id):
+            raise RegistrationError("수용자교육 Pages 릴리스 ID 형식을 확인하세요.")
+        settings.update(RESETEDU_PRISON_RELEASE_ID=prison_release_id, RESETEDU_RELEASE_ASSET_PREFIX="/__prison-release")
     if general_release_id:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", general_release_id):
             raise RegistrationError("일반 Pages 릴리스 ID 형식을 확인하세요.")
@@ -204,6 +212,14 @@ def prepared_pages(release_dir, general_release_id=None):
         if f"/__general-{general_release_id}/_next/static/" not in html:
             raise RegistrationError("일반 홈페이지 HTML에 릴리스 전용 자산 경로가 없습니다.")
         shutil.copytree(out / "_next", namespace / "_next")
+    elif prison_release_id:
+        for route in ("prison-education", "admin/prison-education"):
+            if "/__prison-release/_next/static/" not in (out / route / "index.html").read_text():
+                raise RegistrationError("수용자교육 HTML에 전용 자산 경로가 없습니다.")
+        # The local browser checks serve out/ directly, so mirror the prefixed asset namespace.
+        namespace = out / "__prison-release"
+        for folder in ("_next", "images", "fonts"):
+            shutil.copytree(out / folder, namespace / folder)
     elif not settings.get("RESETEDU_RELEASE_ASSET_PREFIX"):
         verify_homepage_assets(out)
     browser_stats = run_pages_browser_checks(out, env)
@@ -244,7 +260,13 @@ def verify_pages_artifact(release_dir, commit, *, preview=False):
     settings = receipt.get("settings", {})
     verify_ads_bundle(out, settings)
     release_id = settings.get("RESETEDU_GENERAL_RELEASE_ID", "")
-    if preview:
+    prison_id = settings.get("RESETEDU_PRISON_RELEASE_ID", "")
+    if preview and prison_id:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", prison_id) or release_id or settings.get(
+            "RESETEDU_RELEASE_ASSET_PREFIX"
+        ) != "/__prison-release":
+            raise RegistrationError("수용자교육 전용 프리뷰 산출물이 필요합니다.")
+    elif preview:
         if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", release_id) or settings.get(
             "RESETEDU_RELEASE_ASSET_PREFIX"
         ) != f"/__general-{release_id}":
@@ -272,6 +294,22 @@ def production_state(kind, target, account, token):
         ]}
     except (OSError, KeyError, TypeError, ValueError, IndexError):
         raise RegistrationError("Cloudflare에서 현행 운영 배포를 확인할 수 없습니다.") from None
+
+
+def preview_deployment(account, token, branch, commit):
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{account}/pages/projects/zzang1/deployments?"
+           + urlencode({"env": "preview", "per_page": 25}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(Request(url, headers={"Authorization": "Bearer " + token}), timeout=15) as response:
+            result = json.load(response)["result"]
+        for deployment in result:
+            trigger = deployment.get("deployment_trigger", {}).get("metadata", {})
+            if trigger.get("branch") == branch and trigger.get("commit_hash") == commit:
+                return {"id": deployment["id"], "url": deployment.get("url"), "branch": branch}
+    except (OSError, KeyError, TypeError, ValueError):
+        pass
+    raise RegistrationError("업로드한 Pages 프리뷰 배포를 확인할 수 없습니다. Cloudflare 대시보드에서 확인하세요.")
 
 
 def verify_rollback(kind, state, rollback_id):
@@ -420,9 +458,10 @@ def deploy(kind, config=None, preview_alias=None, promote_version=None, release_
     }
     if pages_preview:
         settings = json.loads((release_dir / "build.json").read_text())["settings"]
+        branch = ("prison-" + settings["RESETEDU_PRISON_RELEASE_ID"] if settings.get("RESETEDU_PRISON_RELEASE_ID")
+                  else "general-" + settings["RESETEDU_GENERAL_RELEASE_ID"])
         commands["pages"] = ["pages", "deploy", str(out), "--project-name", "zzang1",
-                             "--branch", "general-" + settings["RESETEDU_GENERAL_RELEASE_ID"],
-                             "--commit-hash", commit]
+                             "--branch", branch, "--commit-hash", commit]
     if preview_alias:
         commands["workers"] = [
             "versions", "upload", "--config", config or "wrangler.worker.toml",
@@ -452,7 +491,7 @@ def deploy(kind, config=None, preview_alias=None, promote_version=None, release_
     record = {"target": target, "kind": kind, "commit": commit, "before": before,
               "config": config, "requested_preview_alias": preview_alias,
               "requested_worker_version": promote_version,
-              "requested_pages_preview": settings["RESETEDU_GENERAL_RELEASE_ID"] if pages_preview else None,
+              "requested_pages_preview": branch if pages_preview else None,
               "time": datetime.now(timezone.utc).isoformat()}
     receipt_path.write_text(json.dumps(record, indent=2) + "\n")
     with tempfile.TemporaryDirectory() as directory:
@@ -476,6 +515,9 @@ def deploy(kind, config=None, preview_alias=None, promote_version=None, release_
         raise RegistrationError(f"{kind} Wrangler 종료 코드 {result.returncode}. 운영 상태와 릴리스 기록을 확인하세요.")
     if pages_preview and record["after"] != before:
         raise RegistrationError("Pages 프리뷰 업로드 후 운영 별칭이 변경됐습니다. 기록을 확인하세요.")
+    if pages_preview:
+        record["preview_deployment"] = preview_deployment(account, token, branch, commit)
+        receipt_path.write_text(json.dumps(record, indent=2) + "\n")
     if kind == "pages" and not pages_preview and (record["after"]["commit"] != commit or record["after"]["id"] == before["id"]):
         raise RegistrationError("새 Pages 배포의 운영 반영이 아직 확인되지 않았습니다. 릴리스 기록을 확인하세요.")
     print(f"{kind} Wrangler 명령 및 운영 상태 조회 완료.")
@@ -495,6 +537,7 @@ def main():
     prepare = commands.add_parser("prepare-pages")
     prepare.add_argument("--release-dir", type=Path, required=True)
     prepare.add_argument("--general-release-id")
+    prepare.add_argument("--prison-release-id")
     commands.choices["pages"].add_argument("--preview", action="store_true")
     audit = commands.add_parser("audit-homepage-assets", help="Read-only production and local asset comparison")
     audit.add_argument("--out", type=Path, required=True)
@@ -508,7 +551,7 @@ def main():
     if options.command == "register":
         register(options.account, options.worker, options.project)
     elif options.command == "prepare-pages":
-        prepared_pages(options.release_dir.resolve(), options.general_release_id)
+        prepared_pages(options.release_dir.resolve(), options.general_release_id, options.prison_release_id)
     elif options.command == "audit-homepage-assets":
         report = audit_homepage_assets(options.out.resolve(), options.fixed_deployment)
         print(json.dumps(report, indent=2))

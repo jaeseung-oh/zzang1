@@ -96,12 +96,33 @@ function forward(request, origin, pathname) {
     return fetch(new Request(destination, request), { headers, redirect: "manual" });
 }
 
+// Prison builds share the /__prison-release namespace. The pinned prison original serves most pages and
+// PRISON_ASSET_ORIGINS adds builds pinned for single pages (PRISON_ADMIN_PAGES_ORIGIN). Asset names are
+// content hashed, so falling through to the next build cannot mix files from different builds.
+function prisonAssetOrigins(env) {
+    try {
+        const origins = JSON.parse(env.PRISON_ASSET_ORIGINS || "[]");
+        return Array.isArray(origins) ? origins.filter((origin) => typeof origin === "string" && /^https:\/\/[a-z0-9-]+\.zzang1\.pages\.dev$/.test(origin)) : [];
+    } catch {
+        return [];
+    }
+}
+
+async function servePrisonAsset(request, env, path) {
+    let response = await forward(request, env.PRISON_PAGES_ORIGIN, path);
+    for (const origin of prisonAssetOrigins(env)) {
+        if (response.ok && !response.headers.get("Content-Type")?.includes("text/html")) return response;
+        response = await forward(request, origin, path);
+    }
+    return response;
+}
+
 function servePrisonRelease(request, env, url) {
     if (!env.PRISON_PAGES_ORIGIN) return null;
     const path = url.pathname;
     if (!["GET", "HEAD"].includes(request.method)) return null;
     if (/^\/__prison-release\/(?:_next|images|fonts)\//.test(path)) {
-        return forward(request, env.PRISON_PAGES_ORIGIN, path.slice("/__prison-release".length));
+        return servePrisonAsset(request, env, path.slice("/__prison-release".length));
     }
     const pagePath = path.replace(/\/index\.(?:html|txt)$/, "/").replace(/\/?$/, "/");
     if (prisonPages.has(pagePath)) {
@@ -115,7 +136,9 @@ function servePrisonRelease(request, env, url) {
             location.pathname = pagePath;
             return Response.redirect(location, 308);
         }
-        return forward(request, env.PRISON_PAGES_ORIGIN, path).then((response) => {
+        const pageOrigin = pagePath === "/admin/prison-education/" && env.PRISON_ADMIN_PAGES_ORIGIN
+            ? env.PRISON_ADMIN_PAGES_ORIGIN : env.PRISON_PAGES_ORIGIN;
+        return forward(request, pageOrigin, path).then((response) => {
             const headers = new Headers(response.headers);
             headers.set("Cache-Control", "no-store");
             headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");

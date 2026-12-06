@@ -45,7 +45,9 @@ export function generalReleaseRoute(request, env, prisonPages) {
     const legacy = isPaymentPath(page) || /^\/api(?:\/|$)/.test(page) || page === "/verify-document/" || page === "/naver-tracking/";
     const isolated = prison || (admin && !generalAdmin) || legacy;
     const expected = isolated ? null : env.GENERAL_RELEASE_ID;
-    if (flight && (request.headers.get("x-deployment-id") !== expected || prison)) {
+    // A separately pinned prison admin build must not exchange Flight data with the other admin build.
+    const splitAdmin = admin && !generalAdmin && Boolean(env.PRISON_ADMIN_PAGES_ORIGIN);
+    if (flight && (request.headers.get("x-deployment-id") !== expected || prison || splitAdmin)) {
         url.pathname = page;
         url.searchParams.delete("_rsc");
         return { redirect: url.href };

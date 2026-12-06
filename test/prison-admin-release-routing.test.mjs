@@ -1,0 +1,79 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import { generalReleaseRoute } from "../releases/home-cards/general-release.mjs";
+
+const prisonPages = new Set(["/prison-education/", "/prison-education/checkout/", "/prison-education/payment/success/", "/admin/prison-education/", "/verify-document/"]);
+const env = {
+    GENERAL_RELEASE_ID: "r1", GENERAL_PAGES_ORIGIN: "https://new.pages.dev", COURSE_GUIDE_PAGES_ORIGIN: "https://legacy.pages.dev",
+    PRISON_PAGES_ORIGIN: "https://4c92e156.zzang1.pages.dev", GENERAL_ADMIN_PAGES: JSON.stringify(["/admin/supabase-ledger/"]),
+};
+const split = { ...env, PRISON_ADMIN_PAGES_ORIGIN: "https://abcd1234.zzang1.pages.dev", PRISON_ASSET_ORIGINS: JSON.stringify(["https://abcd1234.zzang1.pages.dev"]) };
+const route = (path, headers = {}, bindings = env) =>
+    generalReleaseRoute(new Request("https://resetedu.kr" + path, { headers }), bindings, prisonPages);
+
+test("a separately pinned prison admin build forces full loads for admin Flight but keeps other routes", () => {
+    assert.equal(route("/admin/payments/index.txt", { RSC: "1" }).origin, env.PRISON_PAGES_ORIGIN);
+    assert.equal(route("/admin/payments/index.txt?_rsc=1", { RSC: "1" }, split).redirect, "https://resetedu.kr/admin/payments/");
+    assert.equal(route("/admin/dashboard/", {}, split).origin, env.PRISON_PAGES_ORIGIN);
+    assert.equal(route("/admin/supabase-ledger/", {}, split).origin, env.GENERAL_PAGES_ORIGIN);
+    assert.equal(route("/admin/prison-education/", {}, split), null);
+    assert.equal(route("/prison-education/checkout/", {}, split), null);
+    assert.equal(route("/courses/index.txt", { RSC: "1", "x-deployment-id": "r1" }, split).origin, env.GENERAL_PAGES_ORIGIN);
+});
+
+const source = readFileSync(new URL("../releases/home-cards/worker.js", import.meta.url), "utf8");
+const start = source.indexOf("function prisonAssetOrigins");
+const end = source.indexOf("async function serveCourseGuideRelease", start);
+assert.ok(start > 0 && end > start);
+
+async function load(available) {
+    const calls = [];
+    const context = {
+        Response, Headers, URL, prisonPages, JSON, Array,
+        forward: async (request, origin, path) => {
+            calls.push(origin + path);
+            const hit = available[origin]?.includes(path);
+            return new Response(hit ? "ok" : "<html>", { status: hit ? 200 : 404, headers: { "Content-Type": hit ? "text/javascript" : "text/html" } });
+        },
+    };
+    vm.createContext(context);
+    vm.runInContext(source.slice(start, end) + "\nthis.servePrisonRelease = servePrisonRelease;", context);
+    return { serve: (path, bindings) => context.servePrisonRelease(new Request("https://resetedu.kr" + path), bindings, new URL("https://resetedu.kr" + path)), calls };
+}
+
+test("prison assets come from the pinned original first and fall through to the pinned admin build", async () => {
+    const { serve, calls } = await load({
+        [split.PRISON_PAGES_ORIGIN]: ["/_next/static/chunks/old.js"],
+        [split.PRISON_ADMIN_PAGES_ORIGIN]: ["/_next/static/chunks/new.js"],
+    });
+    assert.equal((await serve("/__prison-release/_next/static/chunks/old.js", split)).status, 200);
+    assert.equal((await serve("/__prison-release/_next/static/chunks/new.js", split)).status, 200);
+    assert.equal((await serve("/__prison-release/_next/static/chunks/missing.js", split)).status, 404);
+    assert.equal((await serve("/__prison-release/_next/static/chunks/new.js", { ...split, PRISON_ASSET_ORIGINS: "[\"https://evil.example\"]" })).status, 404);
+    assert.ok(calls.includes(split.PRISON_PAGES_ORIGIN + "/_next/static/chunks/new.js"));
+});
+
+test("only the prison admin document moves to the pinned admin build", async () => {
+    const { serve, calls } = await load({
+        [split.PRISON_PAGES_ORIGIN]: ["/prison-education/", "/prison-education/checkout/"],
+        [split.PRISON_ADMIN_PAGES_ORIGIN]: ["/admin/prison-education/"],
+    });
+    assert.equal((await serve("/admin/prison-education/", split)).status, 200);
+    assert.equal((await serve("/prison-education/checkout/", split)).status, 200);
+    assert.equal((await serve("/admin/prison-education/", env)).status, 404);
+    assert.deepEqual(calls, [
+        split.PRISON_ADMIN_PAGES_ORIGIN + "/admin/prison-education/",
+        split.PRISON_PAGES_ORIGIN + "/prison-education/checkout/",
+        env.PRISON_PAGES_ORIGIN + "/admin/prison-education/",
+    ]);
+});
+
+test("the deploy wrapper uploads a prison artifact only to its own preview branch", () => {
+    const wrapper = readFileSync(new URL("../scripts/cloudflare-deploy.py", import.meta.url), "utf8");
+    assert.match(wrapper, /"prison-" \+ settings\["RESETEDU_PRISON_RELEASE_ID"\]/);
+    assert.match(wrapper, /RESETEDU_PRISON_RELEASE_ID=prison_release_id, RESETEDU_RELEASE_ASSET_PREFIX="\/__prison-release"/);
+    assert.match(wrapper, /수용자교육 산출물은 일반 Pages 운영 주소로 배포할 수 없습니다/);
+    assert.match(wrapper, /record\["preview_deployment"\] = preview_deployment\(/);
+});
