@@ -4,6 +4,37 @@
 
 ---
 
+## 수용자교육 문서 자동 생성·롤백 안전장치 운영 배포 dec07auto (2026-12-06T10:40Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 완료 UTC | Claude Code, 2026-12-06T10:40Z |
+| 최신 커밋 | `main`에 fast-forward된 이 인계 커밋. 배포 소스: API Worker·Pages `901d30a`, 라우터 `d497fde`. |
+| 운영 | API Worker `619d8bb6` 100%, 라우터 `4281cbb8` 100%, 수용자 관리자 고정 Pages `153f52b5`. 수용자 공개·결제·기타 관리자 `4c92e156` 유지. |
+
+### 완료한 작업
+
+- 재산범죄 수료증 본문과 상세내역서 8개 교육영역, 마약중독 수료증 본문을 사용자 제공 원문 그대로 `lib/prison/course-content.js`에 등록했다. 나머지 19개 과정은 온라인 과정 공식 문서 문구로 자동 구성한다(사용자 허용). 운영 과정 ID `property-crime-prevention`, `drug-addiction-relapse-prevention` 확인, 두 과정 모두 배정 교재 버전 없음.
+- 수료증: 온라인과 같은 "수 료 증" 제목·간격, 넘칠 때만 간격 축소, 블록 잘림 방지, 미리보기 SAMPLE 번호·직인 위치·진위확인 줄. 21개 과정 모두 A4 한 장 확인.
+- 발급: 시작일 ≤ 종료일 ≤ 오늘(한국 시간)일 때만 정식 발급, 발급일 한국 날짜. 관리자 화면에 사유 표시.
+- 롤백: `officialDraftBackups` 백업(초안 저장·발급 시), 빠진 키 복원(백업 → 과정 자동 문구), 구 API에는 공식 초안 저장 거부. 실제 구 API 소스(`4406f3e`)로 검증.
+- 기존 작업 폴더: 미커밋 26개를 GitHub main과 비교해 모두 main에 있거나 중복(`.idx/dev.nix`의 잘못 입력된 "/ㅕㄹ"와 중복 bubblewrap 줄 포함)임을 확인했다. 백업(`/home/user/resetedu-worktree-backup-20261206/`) 후 정리하고 main을 fast-forward했다. 참조되지 않는 `public/favicon.png`는 백업 폴더에만 있다.
+
+### 미완료 작업
+
+- 마약중독 상세내역서 11개 교육영역 원문을 받지 못했다. 받을 때까지 상세내역서는 온라인 과정 문서 문구(6개 장+인지행동·준법)를 쓴다. 원문을 `course-content.js`의 `drug-addiction-relapse-prevention.sections`에 넣으면 된다.
+- 실제 관리자 계정으로 실제 신청 건 확인 미실시(자격 증명 없음, 운영 쓰기 금지).
+
+### 테스트 결과
+
+| 검사 | 실제 결과 |
+|---|---|
+| Node 22 `npm test` | 396/396 |
+| 릴리스 브라우저(prepare-pages) | 98/98, 건너뜀·실패·flaky 0 |
+| 운영 읽기 전용 | 경로 지문 의도대로, audit 24/24, 운영 번들 5/5 |
+
+---
+
 ## 수용자교육 관리자 공식 문서 운영 배포 dec06docs (2026-12-06T09:35Z, Claude Code)
 
 | 항목 | 현재 상태 |

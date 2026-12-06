@@ -16,6 +16,21 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison document auto-generation and rollback safety (dec07auto)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | API Worker 2026-12-06 ~10:27 UTC; Pages upload ~10:33 UTC; router ~10:36 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`. API Worker and Pages `901d30a`, router config `d497fde`. Clean isolated checkout. |
+| Scope | Official prison documents generated without manual input: supplied 재산범죄 certificate text and 8 detail areas, supplied 마약중독 certificate text (detail from the online course document until the 11 areas are supplied), other 19 courses from the online course documents; reviewed workbook templates still take precedence. Certificate uses the online heading and spacing (compact only on overflow), never clips blocks; preview shows SAMPLE number, seal position and verification line. Issuance requires start <= end <= today (KST) and uses the KST issue date. API keeps `officialDraftBackups` and refills fields an older API save drops; admin refuses draft saves against an API without `api.officialDrafts`. Public prison pages, payment, other admin, general Pages and Ads/Naver tags unchanged. No data writes. |
+| Build | `prepare-pages --prison-release-id dec07auto`, Node 22, approved Ads label. Artifact SHA-256 `cc98ee946ee82fe1630c7a6f0941a1c6b002cc06b8322be71183393374179c53` (`~/.local/state/resetedu/release-evidence/prison-dec07auto-pages-b/build.json`). Browser 98 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `153f52b5-f8a7-47fe-8df4-e1f3324c18fc`, preview branch `prison-dec07auto`. Production alias remains `4c92e156`. |
+| Workers | `reset-edu-kakao-auth` `619d8bb6-266c-488f-a51b-eb76de8d3191` 100% (alias `prison-auto2`). `resetedu-home-card-release` `4281cbb8-0fe3-4532-8394-a01609d55198` 100% (alias `prison-dec07auto`) with `PRISON_ADMIN_PAGES_ORIGIN=153f52b5`, `PRISON_ASSET_ORIGINS=[153f52b5, f9c7a1ed]`, `PRISON_PAGES_ORIGIN=4c92e156`. Unused upload `648cd347` (alias `prison-auto`) never received traffic. |
+| Tests | `npm test` 396/396. Release browser 98/98. Rollback test runs the real previous API source (`4406f3e`) against the same store. Codex review: 2 P1 (auto-issued drafts without backup, mobile skips in the new spec) fixed before release. Live: route fingerprints as intended, `audit-live-routes.mjs` 24/24, live bundle 5/5 (재산범죄·마약중독 preview and issue, period block, 21-course fit, issuance with merged PDF and ZIP) with mocked authentication and API. |
+| Rollback | Router `--promote-version 62ca0751-bb8e-465e-8ca8-40d09fe2b61e` (dec06docs admin) then, if needed, API Worker `--promote-version 17210794-1f1f-4b56-8f85-b08eeca23b19` or `c4d5914b-28c4-438b-b6a3-d70f8ce9263f`. Keep `153f52b5`, `f9c7a1ed`, `4c92e156`. |
+| Production verification | 2026-12-06 ~10:37 UTC: `/admin/prison-education/` `webpack-aa4ae40a5f658b7a`; prison pages and other admin `3f37fbc72c5aba0d`; general `7a13a92041ee9a04`; checkout and verify-document `667c4189145f785a`. Serving production traffic. |
+| Pending | 마약중독 11 detail areas not received. Real administrator check with a real application. |
+
 ## 2026-12-06 Prison education admin official documents (dec06docs)
 
 | Field | Record |
