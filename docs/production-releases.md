@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Expert column 음주운전 재발방지계획서 (general Pages dec07col)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | Pages upload ~13:35 UTC; router ~13:40 UTC (Claude Code) |
+| Source | Pages `a33c3ff` (clean clone `/tmp/resetedu-col.lTCHBJ`), router config `cc3f81a`. |
+| Scope | New built-in column `/columns/dui-relapse-prevention-plan/` (text, tables, HTML chart, steps, self-made SVG illustrations, example form, related courses, references, related columns, Article/BreadcrumbList JSON-LD, sitemap and RSS). Column list shows category. Existing column unchanged. No payment, auth, Ads or Naver code touched. |
+| Build | `prepare-pages --general-release-id dec07col`. Artifact SHA-256 `439eee55e364bce1f8bf96e7564f6108f76ca6610ff215715b503f0e7a9d5dca`. Browser 104 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `09406e9d-e7f9-488f-a43d-2123eae88ebd`. Production alias `4c92e156` unchanged. |
+| Workers | `resetedu-home-card-release` `cce2552d-8a25-4881-bfcd-500b408f15d0` 100% (alias `dec07col`), `GENERAL_RELEASE_ID=dec07col`, `GENERAL_ASSET_ORIGINS` adds dec07col and keeps dec05b–dec06seo. Prison origins unchanged at this step. |
+| Tests | `npm test` 404/404 at `a33c3ff`. Live: column spec 4/4 (desktop, mobile), live route audit 24/24 with no errors, sitemap lists both columns. |
+| Rollback | Router `--promote-version 9b560c7e-0ef9-4b29-8618-2ddc3bcb58a6`. |
+| Production verification | 2026-12-06 ~13:45 UTC. Serving production traffic. Cover is an interim self-made illustration; the supplied photo was not received. |
+
 ## 2026-12-06 Prison document issuer 리셋에듀센터 (dec07issuer)
 
 | Field | Record |
