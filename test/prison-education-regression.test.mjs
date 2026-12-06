@@ -738,4 +738,7 @@ test("새로 발급하는 번호는 과정·범죄 영문 없이 발급일-숫�
   store.write([{ collection: "prisonDocumentNumbers", id: legacy, version: null, data: { status: "issued" } }]);
   assert.deepEqual(await payload(await verify(legacy)), { verified: true });
   assert.equal((await verify("20261206-12345")).status, 400);
+  for (const old of ["RESET-DIG-A-20261201-01234", "RESET-DIG-B-20261201-01234", "RESET-DUI-20261201-01234", "CERT-DUI-20261201-ABC123"]) {
+    assert.notEqual((await verify(old)).status, 400, old);
+  }
 });

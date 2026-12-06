@@ -5707,7 +5707,8 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
 async function handleDocumentVerification(request, env, corsHeaders) {
     const body = await request.json().catch(() => null);
     const number = typeof body?.number === 'string' ? body.number.trim().toUpperCase() : '';
-    if (!/^RESET-[A-Z0-9]{2,16}-[0-9]{8}-[0-9]{5,18}$/.test(number) &&
+    // Earlier formats include RESET-DIG-A-… and RESET-DIG-B-… for the digital crime courses.
+    if (!/^RESET-[A-Z0-9]{2,16}(?:-[A-Z])?-[0-9]{8}-[0-9]{5,18}$/.test(number) &&
         !/^CERT-DUI-[0-9]{8}-[A-F0-9]{6}$/.test(number) && !ISSUE_NUMBER_PATTERN.test(number) && !PRISON_NUMBER_PATTERN.test(number)) {
         return json({ verified: false }, 400, corsHeaders);
     }
