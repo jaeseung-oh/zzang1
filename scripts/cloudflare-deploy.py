@@ -312,6 +312,30 @@ def preview_deployment(account, token, branch, commit):
     raise RegistrationError("업로드한 Pages 프리뷰 배포를 확인할 수 없습니다. Cloudflare 대시보드에서 확인하세요.")
 
 
+def worker_versions(config):
+    """Read-only: list recent versions of a configured Worker so a preview upload can be promoted."""
+    if not git_output("ls-files", "--error-unmatch", "--", config):
+        raise RegistrationError("Worker 구성은 Git에 기록해야 합니다.")
+    target = tomllib.loads((REPO / config).read_text())["name"]
+    credentials = json.loads(CREDENTIALS.read_text())
+    token, account = credentials["workers"], credentials["account_id"]
+    url = (f"https://api.cloudflare.com/client/v4/accounts/{account}/workers/scripts/"
+           f"{quote(target, safe='')}/versions?" + urlencode({"per_page": 5}))
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    try:
+        with opener.open(Request(url, headers={"Authorization": "Bearer " + token}), timeout=15) as response:
+            result = json.load(response)["result"]
+        items = result.get("items", result) if isinstance(result, dict) else result
+        return {"worker": target, "versions": [{
+            "id": item["id"], "created_on": item.get("metadata", {}).get("created_on"),
+            "source": item.get("metadata", {}).get("source"),
+            "annotations": {key: value for key, value in item.get("annotations", {}).items()
+                            if key in ("workers/alias", "workers/tag", "workers/message")},
+        } for item in items[:5]]}
+    except (OSError, KeyError, TypeError, ValueError):
+        raise RegistrationError("Cloudflare에서 Worker 버전 목록을 확인할 수 없습니다.") from None
+
+
 def verify_rollback(kind, state, rollback_id):
     if kind == "pages":
         return state["branch"] == "main" and state["id"] == rollback_id
@@ -539,6 +563,8 @@ def main():
     prepare.add_argument("--general-release-id")
     prepare.add_argument("--prison-release-id")
     commands.choices["pages"].add_argument("--preview", action="store_true")
+    versions = commands.add_parser("worker-versions", help="Read-only list of recent Worker versions")
+    versions.add_argument("--config", default="wrangler.worker.toml")
     audit = commands.add_parser("audit-homepage-assets", help="Read-only production and local asset comparison")
     audit.add_argument("--out", type=Path, required=True)
     audit.add_argument("--fixed-deployment", required=True)
@@ -552,6 +578,8 @@ def main():
         register(options.account, options.worker, options.project)
     elif options.command == "prepare-pages":
         prepared_pages(options.release_dir.resolve(), options.general_release_id, options.prison_release_id)
+    elif options.command == "worker-versions":
+        print(json.dumps(worker_versions(options.config), indent=2))
     elif options.command == "audit-homepage-assets":
         report = audit_homepage_assets(options.out.resolve(), options.fixed_deployment)
         print(json.dumps(report, indent=2))
