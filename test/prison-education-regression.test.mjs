@@ -5,6 +5,7 @@ import vm from "node:vm";
 import { execFileSync } from "node:child_process";
 import { completionDetailContent } from "../lib/course/completion-detail-content.ts";
 import { basicCompletionCertificateBodies } from "../lib/course/certificate-body.ts";
+import { PRISON_COURSE_CONTENT } from "../lib/prison/course-content.js";
 import * as workflow from "../lib/prison/workflow.js";
 import * as courseTemplates from "../lib/prison/course-templates.js";
 import * as attributionModel from "../lib/marketing/attribution-model.js";
@@ -343,7 +344,7 @@ test("공식 수용자교육 발급은 배정된 교재의 검토 양식을 사�
   const prepare = (kind, reason) => admin("prepare?id=" + id, { kind, reason, templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
   const fromCourse = await prepare("completion");
   assert.equal(fromCourse.status, 200);
-  assert.match((await payload(fromCourse)).snapshot.contentSource, /^리셋 공식 교육과정 문서: /);
+  assert.match((await payload(fromCourse)).snapshot.contentSource, /^리셋 수용자교육 교재 문서\(prison-property-2026-12\): /);
   const register = () => admin("workbook-document-template", { workbookId, reviewed: true, template: { source: "가상 교재 v1 1–4쪽", content } });
   assert.equal((await register()).status, 200);
   assert.equal((await register()).status, 409);
@@ -412,7 +413,7 @@ test("공식 문서 PDF는 페이지가 실제로 렌더링된 뒤 캡처하고 
   assert.doesNotMatch(paper, /if \(ready\) requestAnimationFrame\(\(\) => resolve\(\)\)/);
   assert.match(paper, /\n\s+\.certificate-flow-paper \.certificate-flow-number-row \{ grid-template-columns: max-content/);
   assert.doesNotMatch(paper, /\.prison-official-paper \.certificate-flow-number-row/);
-  assert.match(paper, /\.prison-official-completion \.certificate-table \{ flex-shrink: 0; \}/);
+  assert.match(paper, /\.prison-official-completion \.certificate-table \{ flex-shrink: 0;/);
   assert.match(paper, /block\.scrollHeight > block\.clientHeight \+ 1/);
   const issueSpec = readFileSync(new URL("../tests/browser/prison-official-issue.spec.ts", import.meta.url), "utf8");
   for (const action of ["선택 문서 발급", "전체 발급문서 통합 PDF", "전체 발급문서 ZIP", "자필 작성자료 포함 ZIP"]) assert.ok(issueSpec.includes(action));
@@ -482,7 +483,13 @@ test("자동 양식으로 발급한 상세내역서는 정정 발급할 수 있�
 const writtenEducation = (text) => text.replaceAll("강의 내용을", "교재 내용을").replaceAll("강의의", "교재의")
   .replaceAll("인지행동대본에서", "인지행동 교재에서").replaceAll("준법의식대본에서", "준법의식 교재에서");
 
-test("21개 수용자교육 과정 모두 기존 온라인 공식 문서 문구만으로 수료증과 상세내역서를 자동 생성한다", () => {
+test("21개 수용자교육 과정 모두 제공된 수용자 교재 문구 또는 기존 온라인 공식 문서 문구만으로 수료증과 상세내역서를 자동 생성한다", () => {
+  // Supplied prison workbook text: 재산범죄 8 areas in order, both certificate bodies verbatim.
+  const property = courseTemplates.buildPrisonCourseTemplate({ id: "property-crime-prevention", title: "재산범죄 재범방지교육" });
+  assert.deepEqual(property.content.curriculum.split("\n").filter((line) => line.startsWith("### ")).map((line) => line.slice(4)),
+    PRISON_COURSE_CONTENT["property-crime-prevention"].sections.map((section) => section.heading.replace(/^\d+\)\s*/, "")));
+  assert.equal(PRISON_COURSE_CONTENT["property-crime-prevention"].sections.length, 8);
+  assert.match(courseTemplates.buildPrisonCourseTemplate({ id: "drug-addiction-relapse-prevention", title: "마약중독 재범방지교육" }).content.certificateBody, /12단계 회복 원리/);
   assert.equal(workflow.PRISON_DEFAULT_COURSES.length, 21);
   for (const course of workflow.PRISON_DEFAULT_COURSES) {
     const template = courseTemplates.buildPrisonCourseTemplate(course);
@@ -490,8 +497,10 @@ test("21개 수용자교육 과정 모두 기존 온라인 공식 문서 문구�
     assert.equal(workflow.normalizePrisonDocumentTemplate(template)?.source, template.source);
     assert.equal(workflow.hasOfficialPrisonDraft("detail", workflow.getOfficialPrisonDraft("detail", undefined, template)), true);
     assert.equal(workflow.hasOfficialPrisonDraft("completion", workflow.getOfficialPrisonDraft("completion", undefined, template)), true);
-    const source = completionDetailContent[course.id].flatMap((section) => section.paragraphs.map(writtenEducation));
-    const headings = completionDetailContent[course.id].map((section) => section.heading.replace(/^(?:제\d+장\.|\d+\)|\d{2}\.)\s*/, ""));
+    const supplied = PRISON_COURSE_CONTENT[course.id];
+    const sourceSections = supplied?.sections || completionDetailContent[course.id];
+    const source = sourceSections.flatMap((section) => section.paragraphs.map(writtenEducation));
+    const headings = sourceSections.map((section) => section.heading.replace(/^(?:제\d+장\.|\d+\)|\d{2}\.)\s*/, ""));
     let lines = 0;
     for (const key of ["curriculum", "cbt", "compliance", "reflection"]) {
       for (const line of template.content[key].split("\n").filter(Boolean)) {
@@ -502,9 +511,10 @@ test("21개 수용자교육 과정 모두 기존 온라인 공식 문서 문구�
     assert.equal(lines, source.length, course.id + " every course paragraph is used once");
     assert.doesNotMatch(JSON.stringify(template.content), /강의|대본|동영상|온라인 교육/);
     const online = basicCompletionCertificateBodies[course.id === "digital-crime-prevention" ? "digital-crime" : course.id];
-    if (online) assert.equal(template.content.certificateBody, online.replace("」 과정에 참여하여", "」 전문교재 기반 서면교육 과정에 참여하여"));
+    if (supplied) assert.equal(template.content.certificateBody, supplied.certificateBody, course.id + " supplied certificate text is used verbatim");
+    else if (online) assert.equal(template.content.certificateBody, online.replace("」 과정에 참여하여", "」 전문교재 기반 서면교육 과정에 참여하여"));
     else assert.ok(template.content.certificateBody.includes(template.content.certificateSummary));
-    assert.ok(template.content.reflection, course.id + " practice plan");
+    if (!supplied?.sections) assert.ok(template.content.reflection, course.id + " practice plan");
   }
   // A reviewed workbook template registered on the assigned version still takes precedence.
   const reviewed = workflow.normalizePrisonDocumentTemplate({ source: "검토 교재 1쪽", content: { purpose: "p", curriculum: "c", certificateBody: "b", certificateSummary: "s", criteria: "r" } });
@@ -608,4 +618,29 @@ test("API Worker를 이전 버전으로 롤백해 저장해도 신규 문서 항
   const admin = readFileSync(new URL("../app/admin/prison-education/prison-admin-detail.tsx", import.meta.url), "utf8");
   assert.match(admin, /data\.api\?\.officialDrafts === PRISON_OFFICIAL_TEMPLATE/);
   assert.match(admin, /restorePrisonDocumentDrafts\(data\.application\)/);
+});
+
+test("교육 종료일이 지나지 않았거나 기간이 뒤바뀐 신청은 정식 발급하지 않고 발급일은 한국 날짜를 쓴다", async () => {
+  const { admin, store } = createIsolatedWorker();
+  const id = "period-fixture";
+  store.write([{ collection: "prisonApplications", id, version: null, data: {
+    ...person, id, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-1", studyCourseId: "property-crime-prevention",
+    paymentStatus: "paid", approvedAt: "2026-12-01", educationStart: "2026-11-01", educationEnd: "2999-12-07",
+    studyCourseTitle: "재산범죄 재범방지교육", workbookVersion: "", productId: "prison-education-basic",
+    materials: [{ id: "file", title: "가상 작성자료", type: "반성문", reviewStatus: "reviewed" }], requiredTypes: ["반성문"], documents: {},
+  } }]);
+  const prepare = () => admin("prepare?id=" + id, { kind: "completion", templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
+  const patch = (data) => store.write([{ collection: "prisonApplications", id, data, version: store.read("prisonApplications", id).version }]);
+  assert.equal((await prepare()).status, 409, "end date in the future");
+  patch({ educationStart: "2026-11-20", educationEnd: "2026-11-10" });
+  assert.equal((await prepare()).status, 409, "start after end");
+  patch({ educationStart: "2026-11-01", educationEnd: "2026-11-10" });
+  const response = await prepare();
+  assert.equal(response.status, 200);
+  const { snapshot } = await payload(response);
+  assert.equal(snapshot.issuedAt, workflow.prisonKoreaDate());
+  assert.equal(workflow.prisonKoreaDate(new Date("2026-12-06T15:30:00Z")), "2026-12-07");
+  assert.equal(workflow.prisonEducationPeriodComplete({ educationStart: "2026-12-01", educationEnd: "2026-12-07" }, "2026-12-06"), false);
+  assert.equal(workflow.prisonEducationPeriodComplete({ educationStart: "2026-12-01", educationEnd: "2026-12-07" }, "2026-12-07"), true);
+  assert.match(snapshot.content.certificateBody, /^위 사람은 본 기관에서 실시한 「재산범죄 재범방지교육」 과정에 참여하여/);
 });

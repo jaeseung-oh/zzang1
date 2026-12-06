@@ -14,6 +14,8 @@ const issuer = "리셋재범방지교육센터";
 const method = "전문교재 기반 수용자 서면 재범방지교육";
 const contact = `사업자등록번호 ${siteInfo.businessNumber} · 연락처 ${siteInfo.supportPhone} · 이메일 ${siteInfo.supportEmail}`;
 const verification = "문서 진위확인 · https://resetedu.kr/verify-document/";
+// Same line in the preview so the preview layout matches the issued document exactly.
+const previewVerification = "문서 진위확인 · https://resetedu.kr/verify-document/ (정식 발급 후 조회 가능)";
 
 function koreanDate(value: string) {
   const date = value.slice(0, 10).match(/^(\d{4})-(\d{2})-(\d{2})$/);
@@ -39,9 +41,10 @@ function PrisonPaper({ snapshot, preview, onReady }: {
     const summary = content.certificateSummary || [content.cbt, content.extra].filter(Boolean).join(" · ");
     if (summary) rows.push(["주요 교육내용", summary]);
     rows.push(["교육 이수 여부", snapshot.confirmed ? "기관 교육 이수 승인" : "교육 이수 승인 확인 전"]);
-    return <CertificatePaper number={snapshot.number} englishTitle="CERTIFICATE OF COMPLETION" title={snapshot.title}
+    // Same heading as the online completion certificate; the course name is in the table.
+    return <CertificatePaper number={snapshot.number} englishTitle="CERTIFICATE OF COMPLETION" title="수 료 증"
       person={person} body={content.certificateBody || ""} rows={rows} issueDate={koreanDate(snapshot.issuedAt)} issuer={issuer}
-      contact={<p className="mt-4 text-xs text-slate-600">{contact}</p>} fitA4 preview={preview} verification={preview ? undefined : verification} />;
+      contact={<p className="mt-4 text-xs text-slate-600">{contact}</p>} fitA4 preview={preview} verification={preview ? previewVerification : verification} />;
   }
 
   const opinion = snapshot.kind === "opinion";
@@ -64,7 +67,7 @@ function PrisonPaper({ snapshot, preview, onReady }: {
   ];
   return <DetailPages title={opinion ? snapshot.title : undefined} sections={sections} bullets={false}
     number={snapshot.number} course={snapshot.course} person={person} rows={rows} issuer={issuer} issueDate={koreanDate(snapshot.issuedAt)}
-    contact={contact} confirmation={confirmation} preview={preview} verification={preview ? undefined : verification} onReady={onReady} />;
+    contact={contact} confirmation={confirmation} preview={preview} verification={preview ? previewVerification : verification} onReady={onReady} />;
 }
 
 export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: boolean) {
@@ -80,17 +83,19 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
     .certificate-flow-paper .certificate-flow-number-row { grid-template-columns: max-content minmax(0, 1fr); column-gap: 6mm; }
     .certificate-flow-paper .certificate-flow-number-row > p:first-child { white-space: nowrap; }
     .prison-official-completion { width: 210mm; height: 297mm; }
-    .prison-official-completion .certificate-inner { overflow: visible; padding-top: 7mm; padding-bottom: 7mm; }
-    .prison-official-completion .certificate-title { margin-top: 6mm; }
-    .prison-official-completion .certificate-person,
-    .prison-official-completion .certificate-body,
-    .prison-official-completion .certificate-table { margin-top: 5mm; overflow-wrap: anywhere; }
-    .prison-official-completion .certificate-table-cell { padding-top: 2mm; padding-bottom: 2mm; }
-    .prison-official-completion .certificate-sign { padding-top: 5mm; overflow-wrap: anywhere; }
+    .prison-official-completion .certificate-inner { overflow: visible; }
     /* The content column is a flex container; without this an overflow-hidden table shrinks and clips rows. */
     .prison-official-completion .certificate-person,
     .prison-official-completion .certificate-body,
-    .prison-official-completion .certificate-table { flex-shrink: 0; }
+    .prison-official-completion .certificate-table { flex-shrink: 0; overflow-wrap: anywhere; }
+    /* Same spacing as the online certificate unless the longer prison text would leave the frame. */
+    .prison-official-completion.prison-compact .certificate-inner { padding-top: 7mm; padding-bottom: 7mm; }
+    .prison-official-completion.prison-compact .certificate-title { margin-top: 6mm; }
+    .prison-official-completion.prison-compact .certificate-person,
+    .prison-official-completion.prison-compact .certificate-body,
+    .prison-official-completion.prison-compact .certificate-table { margin-top: 5mm; }
+    .prison-official-completion.prison-compact .certificate-table-cell { padding-top: 2mm; padding-bottom: 2mm; }
+    .prison-official-completion.prison-compact .certificate-sign { padding-top: 5mm; }
   `;
   document.head.appendChild(styles);
   const root = createRoot(host);
@@ -119,9 +124,14 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
       const paper = host.querySelector<HTMLElement>(".certificate-print-root");
       const frame = paper?.querySelector(".certificate-inner");
       const signature = paper?.querySelector(".certificate-sign");
-      const clipped = [...(paper?.querySelectorAll<HTMLElement>(".certificate-person, .certificate-body, .certificate-table") || [])]
-        .some((block) => block.scrollHeight > block.clientHeight + 1);
-      if (!paper || !frame || !signature || clipped || signature.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom - 15) throw new Error("수료증 본문이 A4 한 페이지를 넘습니다. 문구 길이를 확인해 주세요.");
+      const fits = () => !!paper && !!frame && !!signature &&
+        ![...paper.querySelectorAll<HTMLElement>(".certificate-person, .certificate-body, .certificate-table")].some((block) => block.scrollHeight > block.clientHeight + 1) &&
+        signature.getBoundingClientRect().bottom <= frame.getBoundingClientRect().bottom - 15;
+      if (paper && !fits()) paper.classList.add("prison-compact");
+      if (!paper || !fits()) {
+        const over = signature && frame ? Math.ceil(signature.getBoundingClientRect().bottom - frame.getBoundingClientRect().bottom + 15) : 0;
+        throw new Error(`수료증 본문이 A4 한 페이지를 넘습니다(${over}px). 문구 길이를 확인해 주세요.`);
+      }
       images = [await captureCertificatePaper(paper)];
     } else {
       images = await renderDetailPageImages(host);

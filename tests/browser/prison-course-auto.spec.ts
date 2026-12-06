@@ -38,8 +38,8 @@ async function signIn(context: BrowserContext) {
 }
 
 for (const course of [
-  { id: "dui-prevention", title: "음주운전 재범방지교육" },
-  { id: "obstruction-public-duty-prevention", title: "공무집행방해 재범방지교육" },
+  { id: "property-crime-prevention", title: "재산범죄 재범방지교육" },
+  { id: "drug-addiction-relapse-prevention", title: "마약중독 재범방지교육" },
 ]) {
   test(`${course.id}: 반복 입력 없이 과정 공식 문서로 수료증과 상세내역서를 발급한다`, async ({ page, context }, info) => {
     test.setTimeout(180_000);
@@ -112,9 +112,36 @@ for (const course of [
     await page.goto("/admin/prison-education/");
     await page.getByRole("button", { name: "열기", exact: true }).click();
     await page.getByRole("tab", { name: "문서 발급" }).click();
-    await expect(page.getByText(`자동 생성 문구 · 리셋 공식 교육과정 문서: ${course.title}`).first()).toBeVisible();
+    await expect(page.getByText(`자동 생성 문구 · ${template.source}`).first()).toBeVisible();
     await expect(page.getByText("자동 생성 문구 없음")).toHaveCount(0);
     const issueButton = page.getByRole("button", { name: "선택 문서 발급" });
+
+    // Preview before issuance: SAMPLE number and a seal position marker, no real seal.
+    for (const [heading, name] of [["재범방지교육 수료증", "certificate"], ["교육이수상세내역서", "detail"]]) {
+      const card = page.locator("details").filter({ hasText: heading }).first();
+      await card.getByRole("button", { name: "A4 미리보기" }).click();
+      const dialog = page.getByRole("dialog", { name: "자료 미리보기" });
+      await expect(dialog).toBeVisible({ timeout: 60_000 });
+      const src = await dialog.locator("iframe").getAttribute("src");
+      const bytes = await page.evaluate(async (url) => Array.from(new Uint8Array(await (await fetch(url!)).arrayBuffer())), src);
+      const path = info.outputPath(`${course.id}-preview-${name}.pdf`);
+      writeFileSync(path, Buffer.from(bytes));
+      await info.attach(`${course.id}-preview-${name}.pdf`, { path, contentType: "application/pdf" });
+      await dialog.getByRole("button", { name: "닫기" }).click();
+    }
+
+    // Before the education period ends nothing can be issued.
+    const end = application.educationEnd;
+    application.educationEnd = "2999-12-31";
+    await page.reload();
+    await page.getByRole("button", { name: "열기", exact: true }).click();
+    await page.getByRole("tab", { name: "문서 발급" }).click();
+    await expect(page.getByText(/이 끝난 뒤에 정식 발급할 수 있습니다/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "선택 문서 발급" })).toBeDisabled();
+    application.educationEnd = end;
+    await page.reload();
+    await page.getByRole("button", { name: "열기", exact: true }).click();
+    await page.getByRole("tab", { name: "문서 발급" }).click();
     await expect(issueButton).toBeEnabled();
     await issueButton.click();
     await expect(page.getByRole("status")).toContainText("발급 PDF와 발급이력을 저장했습니다.", { timeout: 90_000 });
@@ -134,6 +161,8 @@ async function onlinePaper(page: Page, query: string, name: string, info: import
   await page.goto("/certificate/?" + query);
   const paper = page.locator(".certificate-print-root").first();
   await expect(paper).toBeVisible({ timeout: 60_000 });
+  // The fixed site header would cover the paper in a screenshot; hide it for the comparison image only.
+  await page.addStyleTag({ content: "header, [data-site-header], .site-header, .account-bar { display: none !important; }" });
   await page.waitForTimeout(1500);
   const path = info.outputPath(name);
   await paper.screenshot({ path });
@@ -151,8 +180,10 @@ test("기존 온라인 과정 수료증과 상세내역서 관리자 미리보�
     }
     return route.abort();
   });
-  await onlinePaper(page, "courseId=dui-prevention&documentType=completion", "online-dui-certificate.png", info);
-  await onlinePaper(page, "courseId=dui-prevention&documentType=cbt-detail", "online-dui-detail.png", info);
+  for (const id of ["property-crime-prevention", "drug-addiction-relapse-prevention"]) {
+    await onlinePaper(page, `courseId=${id}&documentType=completion`, `online-${id}-certificate.png`, info);
+    await onlinePaper(page, `courseId=${id}&documentType=cbt-detail`, `online-${id}-detail.png`, info);
+  }
 });
 
 // Every course's generated certificate must fit one A4 page with no clipped block: the renderer

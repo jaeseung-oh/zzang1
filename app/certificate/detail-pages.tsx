@@ -104,7 +104,7 @@ export default function DetailPages({ sections, bullets, number, course, person,
           {!measuring && <img src={centerLogoPath} alt="" aria-hidden="true" className="certificate-flow-watermark" />}
           <div className="certificate-flow-content">
             <div className="certificate-flow-number-row">
-              <p>{preview ? "발급 전 미리보기" : "발급번호: " + number}</p>
+              <p>{preview ? "발급번호: SAMPLE (정식 발급 시 자동 생성)" : "발급번호: " + number}</p>
               {!first && <p className="certificate-flow-course">{course}</p>}
             </div>
             <h2 className="certificate-flow-title">{title}</h2>
@@ -143,7 +143,7 @@ export default function DetailPages({ sections, bullets, number, course, person,
                   </div>
                   <div className="certificate-flow-signature">
                     <p className="certificate-flow-date">{issueDate}</p>
-                    <div className="certificate-flow-issuer"><strong>{issuer}</strong>{preview ? <span aria-hidden="true" style={{ width: "23mm", height: "23mm" }} /> : <SealStamp size={87} />}</div>
+                    <div className="certificate-flow-issuer"><strong>{issuer}</strong>{preview ? <span style={{ width: "23mm", height: "23mm", display: "grid", placeItems: "center", border: "2px dashed #c9a7a7", borderRadius: "1.5mm", color: "#a05a5a", fontSize: "9px", fontWeight: 600, lineHeight: 1.3, textAlign: "center" }}>직인 위치<br />정식 발급본에만 표시</span> : <SealStamp size={87} />}</div>
                     {contact && <p className="certificate-flow-contact">{contact}</p>}
                     {verification && <p className="certificate-flow-contact">{verification}</p>}
                   </div>

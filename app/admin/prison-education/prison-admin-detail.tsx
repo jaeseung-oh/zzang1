@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw } from "@/lib/course/application-products";
 import { getPrisonDocumentTemplate, prisonFieldSections } from "@/lib/prison/course-templates";
-import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, canApprovePrisonEducation, getOfficialPrisonDraft, restorePrisonDocumentDrafts, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, canApprovePrisonEducation, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { buildPrisonPdf, prisonDocumentFields, prisonOpinionFields, type PrisonDocumentKind, type PrisonDraftFields } from "@/lib/prison/pdf";
 import {
   callPrisonApi, downloadPrisonBlob, prisonFilePath, safeFilename,
@@ -102,7 +102,8 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const template = getPrisonDocumentTemplate(record, book);
   const approved = Boolean(record.approvedAt && canApprovePrisonEducation(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes));
   const facilityChecked = record.deliveryType !== "교정시설" || Boolean(record.facility && record.prisonerNumber);
-  const preparable = (kind: PrisonDocumentKind) => approved && facilityChecked &&
+  const periodComplete = prisonEducationPeriodComplete(record);
+  const preparable = (kind: PrisonDocumentKind) => approved && facilityChecked && periodComplete &&
     hasOfficialPrisonDraft(kind, getOfficialPrisonDraft(kind, record.documents[kind], template));
   const selectedMissing = missing.filter((kind) => selected.includes(kind));
   const canBatch = selectedMissing.length > 0 && selectedMissing.every(preparable);
@@ -272,6 +273,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
           <p>{record.studentName} · {dateOnly(record.studentBirthDate)} · {record.facility || "수용기관 미등록"} · {record.prisonerNumber || "수용번호 없음"}</p>
           <p>{record.studyCourseTitle} · {record.productTitle} · {dateOnly(record.educationStart)} ~ {dateOnly(record.educationEnd)}</p>
           {!facilityChecked && <p role="status">교정시설 신청 건은 수용기관과 수용번호를 확인해 주세요.</p>}
+          {!periodComplete && <p role="status">교육기간({record.educationStart || "시작일 없음"} ~ {record.educationEnd || "종료일 없음"})이 끝난 뒤에 정식 발급할 수 있습니다. 미리보기는 가능합니다.</p>}
         </div>
         <fieldset className="flex flex-wrap gap-3">
           <legend className="text-sm font-bold">일괄 발급 대상</legend>
@@ -286,7 +288,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
           onSave={(content, final) => officialApi || kind === "opinion" ? mutate("draft", { kind, content, final })
             : Promise.resolve(setMessage("API 서버가 이전 버전이라 공식 문서 항목이 지워질 수 있어 저장하지 않았습니다. 기존 초안은 그대로 보존됩니다."))}
           onPreview={(content) => void execute(async () => {
-            const blob = await buildPrisonPdf({ kind, title: PRISON_DOCUMENTS[kind], number: "발급 전", issuedAt: new Date().toISOString().slice(0, 10),
+            const blob = await buildPrisonPdf({ kind, title: PRISON_DOCUMENTS[kind], number: "발급 전", issuedAt: prisonKoreaDate(),
               studentName: record.studentName, studentBirthDate: record.studentBirthDate, course: record.studyCourseTitle,
               educationStart: record.educationStart, educationEnd: record.educationEnd, content, prisonerNumber: record.prisonerNumber,
               facility: record.facility, confirmed: approved, requiredMaterialsReviewed: approved && record.requiredTypes.length > 0,
@@ -349,12 +351,15 @@ function DocumentEditor({ kind, application, template, workbookLabel, busy, prep
       {editing ? allowedFields.map(([key, label]) => <Field key={key} name={key} label={label}>
         <textarea rows={kind === "detail" ? 5 : 3} maxLength={PRISON_TEMPLATE_FIELDS[key]} className={inputClass} value={content[key]}
           onChange={(event) => setContent({ ...content, [key]: event.target.value })} />
-      </Field>) : allowedFields.filter(([key]) => content[key]).map(([key, label]) => <div key={key} className="text-sm">
+      </Field>) : <details className="rounded border border-slate-200 p-3 text-sm">
+        <summary className="cursor-pointer font-semibold">문서 내용 보기{kind === "detail" ? ` · 주요 교육내용 ${["curriculum", "cbt", "compliance", "reflection"].reduce((count, key) => count + prisonFieldSections(content[key as keyof PrisonDraftFields], "").length, 0)}개 영역` : ""}</summary>
+        {allowedFields.filter(([key]) => content[key]).map(([key, label]) => <div key={key} className="mt-2 text-sm">
         <strong>{label}</strong>{prisonFieldSections(content[key], "").map((section, index) => <div key={index} className="mt-1">
           {section.heading && <p className="font-bold text-slate-800">{section.heading}</p>}
           {section.paragraphs.map((paragraph, line) => <p key={line} className="whitespace-pre-wrap break-words">{paragraph}</p>)}
         </div>)}
       </div>)}
+      </details>}
       {editing && kind === "detail" && <p className="text-xs text-slate-600">‘### 제목’으로 시작하는 줄은 상세내역서의 소제목이 됩니다.</p>}
       <div className="flex flex-wrap gap-2">
         <button className={buttonClass} disabled={busy} onClick={() => setEditing(!editing)}>{editing ? "편집 접기" : "내용 확인 및 수정"}</button>

@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5670,12 +5670,16 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     const draft = official ? getOfficialPrisonDraft(kind, previous || undefined, template) : previous;
     const missingFacilityInfo = official && application.deliveryType === '교정시설' && (!application.prisonerNumber || !application.facility);
     const contentReady = official ? hasOfficialPrisonDraft(kind, draft) : hasPrisonDocumentContent(kind, draft?.content);
+    const today = prisonKoreaDate();
+    if (official && !prisonEducationPeriodComplete(application, today)) {
+        return json({ message: '교육기간을 확인해 주세요. 교육 종료일이 지난 뒤 이수 승인된 건만 발급할 수 있습니다.' }, 409, headers);
+    }
     if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' || !application.approvedAt ||
         !canApprovePrisonEducation(application, application.materials, application.requiredTypes) ||
         (draft.currentNumber && !reason) || missingFacilityInfo || !contentReady) {
         return json({ message: '이수 승인과 최종 저장된 문서 내용을 확인해 주세요. 재발급에는 사유가 필요합니다.' }, 409, headers);
     }
-    const issuedAt = new Date().toISOString().slice(0, 10);
+    const issuedAt = today;
     const [a, b] = crypto.getRandomValues(new Uint32Array(2));
     const random = ((BigInt(a) << 32n | BigInt(b)) % 1000000000000n).toString().padStart(12, '0');
     const number = 'RESET-PRISON-' + issuedAt.replaceAll('-', '') + '-' + random;

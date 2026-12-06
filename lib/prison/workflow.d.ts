@@ -30,3 +30,5 @@ export function hasOfficialPrisonDraft(kind: keyof typeof PRISON_DOCUMENTS, draf
 export const PRISON_LEGACY_DRAFT_FIELDS: readonly string[];
 export const PRISON_DRAFT_BACKUP: "officialDraftBackups";
 export function restorePrisonDocumentDrafts<T>(application: T): T;
+export function prisonKoreaDate(now?: Date): string;
+export function prisonEducationPeriodComplete(application: { educationStart?: string; educationEnd?: string } | null | undefined, today?: string): boolean;

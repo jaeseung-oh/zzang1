@@ -22,7 +22,7 @@ export default function CertificatePaper({ number, englishTitle, title, person, 
       <div className={`certificate-inner relative flex h-full min-h-[257mm] px-8 py-10 flex-col overflow-hidden border-[3px] border-[#d9c08a] text-center`}>
         <img src={centerLogoPath} alt="" aria-hidden="true" className="certificate-watermark pointer-events-none absolute left-1/2 top-1/2 z-0 h-[430px] w-[430px] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.055]" />
         <div className="relative z-10 flex h-full min-h-0 flex-col">
-        <p className="certificate-no self-start text-left text-sm font-semibold text-slate-600">{preview ? "발급 전 미리보기" : "발급번호: " + number}</p>
+        <p className="certificate-no self-start text-left text-sm font-semibold text-slate-600">{preview ? "발급번호: SAMPLE (정식 발급 시 자동 생성)" : "발급번호: " + number}</p>
         {englishTitle ? <p className="mt-4 text-sm font-semibold tracking-[0.26em] text-[#8a6a2d]">{englishTitle}</p> : null}
         <h2 className="certificate-title mt-8 text-5xl font-bold tracking-[0.22em] text-[#111827]">{title}</h2>
 
@@ -45,7 +45,7 @@ export default function CertificatePaper({ number, englishTitle, title, person, 
 
       <div className="certificate-sign mt-auto shrink-0 pt-8">
         <p className="certificate-issued-date text-[19px] font-semibold text-slate-900">{issueDate}</p>
-        <div className="certificate-issuer-row mt-5 flex items-center justify-center gap-5"><p className="certificate-issuer text-[26px] font-bold tracking-[0.08em] text-slate-950">{issuer}</p>{preview ? <span className="block size-[104px] shrink-0" aria-hidden="true" /> : <SealStamp size={104} className="certificate-seal shrink-0" withTexture />}</div>
+        <div className="certificate-issuer-row mt-5 flex items-center justify-center gap-5"><p className="certificate-issuer text-[26px] font-bold tracking-[0.08em] text-slate-950">{issuer}</p>{preview ? <span className="certificate-seal-placeholder grid size-[104px] shrink-0 place-items-center rounded-md border-2 border-dashed border-[#c9a7a7] text-center text-[11px] font-semibold leading-tight text-[#a05a5a]">직인 위치<br />정식 발급본에만 표시</span> : <SealStamp size={104} className="certificate-seal shrink-0" withTexture />}</div>
         {contact}
         {verification && <p className="mt-2 text-xs text-slate-600">{verification}</p>}
       </div>
