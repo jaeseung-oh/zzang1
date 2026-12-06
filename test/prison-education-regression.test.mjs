@@ -749,6 +749,8 @@ test("수용자교육 문서 하단에는 사업자등록번호와 진위확인 
   assert.equal(paper.includes("supportPhone"), false);
   assert.equal(paper.includes("supportEmail"), false);
   assert.ok(paper.includes("https://resetedu.kr/verify-document/"));
+  assert.ok(paper.includes('const issuer = "리셋에듀센터";'), "issuer matches the seal");
+  assert.equal(paper.includes("리셋재범방지교육센터"), false);
 });
 
 test("문서·자료 항목이 없는 기존 신청 기록도 관리자 목록·상세·발급 준비에서 오류 없이 처리된다", async () => {

@@ -10,7 +10,8 @@ import { siteInfo } from "@/lib/site-info";
 import { prisonDocumentFields, prisonOpinionFields, type PrisonPdfSnapshot } from "./pdf";
 import { prisonFieldSections } from "./course-templates";
 
-const issuer = "리셋재범방지교육센터";
+// Issuer name matches the seal ("리셋에듀센터"); user directive 2026-12-06.
+const issuer = "리셋에듀센터";
 const method = "전문교재 기반 수용자 서면 재범방지교육";
 // Footer: business registration number only, then the verification line (user directive 2026-12-06:
 // no institution phone number or email on prison documents).
