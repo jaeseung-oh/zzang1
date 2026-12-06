@@ -713,7 +713,16 @@ test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이�
   const unpaid = await payload(await admin("create", { application: person, productId: "prison-education-basic", source: "계좌이체", paidAmount: 0,
     educationStart: "2026-11-01", educationEnd: "2026-11-10", reason: "가상 미입금 등록" }));
   assert.equal((await admin("prepare?id=" + unpaid.id, { kind: "completion", ...official })).status, 200);
-  assert.match(workerSource, /if \(!application\.paymentId\) return !\['cancelled', 'refunded'\]\.includes\(application\.paymentStatus\);\s*if \(application\.paymentStatus !== 'paid'\) return false;/);
+  assert.match(workerSource, /if \(!application\.paymentId && PRISON_RELAXED_DOCUMENTS\.includes\(kind\) && isDirectPrisonRegistration\(application\)\) \{\s*return !\['cancelled', 'refunded'\]\.includes\(application\.paymentStatus\);\s*\}\s*if \(application\.paymentStatus !== 'paid'\) return false;/);
+  assert.match(workerSource, /isPrisonPaymentCurrent\(env, application, kind\)/);
+  assert.match(workerSource, /isPrisonPaymentCurrent\(env, old, kind\)/);
+  // An online record that lost its payment ID, and the opinion, keep the strict rules.
+  assert.equal(workflow.isDirectPrisonRegistration({ source: "온라인", paymentId: "" }), false);
+  assert.equal(workflow.isDirectPrisonRegistration({ source: "온라인", paymentId: "", registration: "admin" }), true);
+  assert.equal(workflow.isDirectPrisonRegistration({ source: "계좌이체", paymentId: null }), true);
+  assert.equal(workflow.prisonPeriodIssuable({ source: "온라인", educationStart: "2026-11-01", educationEnd: "2999-01-01" }, "2026-12-06"), false);
+  assert.equal(workflow.prisonPeriodIssuable({ registration: "admin", educationStart: "2026-11-01", educationEnd: "2999-01-01" }, "2026-12-06", "opinion"), false);
+  assert.equal(workflow.prisonPeriodIssuable({ registration: "admin", educationStart: "2026-11-01", educationEnd: "2999-01-01" }, "2026-12-06", "detail"), true);
 
   // Online checkout applications keep the approval step and material review.
   const online = { source: "온라인", paymentId: "order-1", approvedAt: null, paymentStatus: "paid", educationStart: "2026-11-01", educationEnd: "2026-11-10", stage: "신청 접수" };

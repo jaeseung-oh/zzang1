@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, isPrisonDate, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete, prisonPeriodIssuable } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, isPrisonDate, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete, prisonPeriodIssuable, isDirectPrisonRegistration, PRISON_RELAXED_DOCUMENTS } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5567,7 +5567,7 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
             draftStatus: 'ready', content: reservation.data.snapshot.content, automatic: true,
             contentSource: reservation.data.snapshot.contentSource || '', createdAt: now, createdBy: actor,
         } : null);
-        if (!getPrisonDocumentKinds(old.productId).includes(kind) || !(old.approvedAt || isManualPrisonRegistration(old)) || !await isPrisonPaymentCurrent(env, old) ||
+        if (!getPrisonDocumentKinds(old.productId).includes(kind) || !(old.approvedAt || isManualPrisonRegistration(old)) || !await isPrisonPaymentCurrent(env, old, kind) ||
             !reservation || reservation.data.applicationId !== id || reservation.data.kind !== kind ||
             reservation.data.status !== 'reserved' || reservation.data.recordVersion !== record.version || !draft || draft.draftStatus !== 'ready') {
             return json({ message: '승인된 최신 초안을 다시 불러와 발급해 주세요.' }, 409, headers);
@@ -5654,12 +5654,16 @@ async function downloadPrisonWorkbook(request, env, headers, id, actor, url) {
     return prisonDownloadResponse(response, headers, file, false);
 }
 
-async function isPrisonPaymentCurrent(env, application) {
-    // A direct registration without a linked payment carries only an administrator's payment note, so it
-    // does not hold issuance back unless marked cancelled or refunded (user directive 2026-12-06).
-    // Linked and online payments are verified against the payment record and PortOne as before.
-    if (!application.paymentId) return !['cancelled', 'refunded'].includes(application.paymentStatus);
+async function isPrisonPaymentCurrent(env, application, kind = '') {
+    // For the certificate and the completion detail of a direct registration without a linked payment,
+    // the payment status is only an administrator's note, so it does not hold issuance back unless
+    // marked cancelled or refunded (user directive 2026-12-06). Everything else, including online
+    // records, is verified as before.
+    if (!application.paymentId && PRISON_RELAXED_DOCUMENTS.includes(kind) && isDirectPrisonRegistration(application)) {
+        return !['cancelled', 'refunded'].includes(application.paymentStatus);
+    }
     if (application.paymentStatus !== 'paid') return false;
+    if (!application.paymentId) return true;
     const payment = await getPendingPaymentRecord(env, application.paymentId);
     const upgraded = application.productId === 'prison-education-advanced' && Number(application.additionalPaid) > 0
         && payment?.productId === 'prison-education-basic';
@@ -5672,7 +5676,7 @@ async function isPrisonPaymentCurrent(env, application) {
 
 async function preparePrisonDocument(env, headers, record, kind, reason, actor, templateVersion) {
     const application = record.data;
-    if (!await isPrisonPaymentCurrent(env, application)) return json({ message: '연결된 결제 상태를 확인해 주세요.' }, 409, headers);
+    if (!await isPrisonPaymentCurrent(env, application, kind)) return json({ message: '연결된 결제 상태를 확인해 주세요.' }, 409, headers);
     const official = templateVersion === PRISON_OFFICIAL_TEMPLATE;
     const previous = Object.hasOwn(application.documents || {}, kind) ? application.documents[kind] : null;
     const workbook = official && application.workbookVersion
@@ -5686,8 +5690,8 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     if (missingPersonInfo) return json({ message: '교육생 성명과 생년월일을 입력해 주세요. 문서에 출력되는 항목입니다.' }, 409, headers);
     const today = prisonKoreaDate();
     // Every format: a direct registration skips material review, so the period is checked here.
-    if (!prisonPeriodIssuable(application, today)) {
-        return json({ message: isManualPrisonRegistration(application)
+    if (!prisonPeriodIssuable(application, today, kind)) {
+        return json({ message: PRISON_RELAXED_DOCUMENTS.includes(kind) && isDirectPrisonRegistration(application)
             ? '교육 시작일과 종료일을 입력해 주세요. 수료증에 출력되는 항목입니다.'
             : '교육기간을 확인해 주세요. 교육 종료일이 지난 뒤 이수 승인된 건만 발급할 수 있습니다.' }, 409, headers);
     }
