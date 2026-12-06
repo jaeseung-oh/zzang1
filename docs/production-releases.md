@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison document issuer 리셋에듀센터 (dec07issuer)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | Pages upload ~12:40 UTC; router ~12:42 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`. Pages `7e4f3f6`, router config `da92055`. Clean isolated checkout. |
+| Scope | Prison certificate and detail issuer line and the detail 교육기관 row read 리셋에듀센터 (matches the seal). API Worker unchanged (`bb9e5cae`). |
+| Build | `prepare-pages --prison-release-id dec07issuer`. Artifact SHA-256 `febef31b8c29d34ddc5f903f800bab54ddd4af50623decae7f6a861475ad30b5`. Browser 100 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `f39ffb96`, preview branch `prison-dec07issuer`. |
+| Workers | `resetedu-home-card-release` `9b560c7e-0ef9-4b29-8618-2ddc3bcb58a6` 100% (alias `prison-dec07issuer`), `PRISON_ADMIN_PAGES_ORIGIN=f39ffb96`, `PRISON_ASSET_ORIGINS=[f39ffb96, f54b9bcd, 294bad65, 27adbbbd, 153f52b5, f9c7a1ed]`. |
+| Tests | `npm test` 400/400. Before this release, live document flows 12/12 (desktop and mobile) on `f54b9bcd` and every served admin asset byte-identical to its build. After: live flows 6/6, issued certificate shows 리셋에듀센터; 18 admin pages opened with a mocked login, none crashed or stayed on the permission check. |
+| Rollback | Router `--promote-version c43111ef-4945-476c-9a2c-a29000b66dec`. |
+| Production verification | 2026-12-06 ~12:50 UTC. Serving production traffic. |
+
 ## 2026-12-06 Prison admin crash fix for records without document fields (dec07fix)
 
 | Field | Record |
