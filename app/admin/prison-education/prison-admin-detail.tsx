@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw } from "@/lib/course/application-products";
 import { getPrisonDocumentTemplate, prisonFieldSections } from "@/lib/prison/course-templates";
-import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, isManualPrisonRegistration, isPrisonEducationApproved, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, prisonStageLabel, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { buildPrisonPdf, prisonDocumentFields, prisonOpinionFields, type PrisonDocumentKind, type PrisonDraftFields } from "@/lib/prison/pdf";
 import {
   callPrisonApi, downloadPrisonBlob, prisonFilePath, safeFilename,
@@ -159,7 +159,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   return <section className="grid gap-4">
     <div className="rounded-lg border border-slate-200 bg-[#F5F7FA] p-5">
       <h2 className="text-xl font-black text-[#173968]">{record.studentName} · {record.studyCourseTitle}</h2>
-      <p className="mt-2 break-keep text-sm leading-6 text-slate-700">{record.productTitle} · {paymentLabel(record.paymentStatus)} · {record.stage} · 제출 희망일 {dateOnly(record.dueDate)} · 담당 {record.assignedTo || "미지정"}</p>
+      <p className="mt-2 break-keep text-sm leading-6 text-slate-700">{record.productTitle} · {paymentLabel(record.paymentStatus)} · {prisonStageLabel(record)} · 제출 희망일 {dateOnly(record.dueDate)} · 담당 {record.assignedTo || "미지정"}</p>
       <p className="text-sm leading-6 text-slate-700">신청일 {dateOnly(record.appliedAt)} · 결제금액 {record.paidAmount == null ? "미확인" : formatApplicationKrw(record.paidAmount + (record.additionalPaid || 0))}</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className={buttonClass} onClick={() => setTab(0)}>교육생 정보 수정</button>
@@ -296,7 +296,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
             const blob = await buildPrisonPdf({ kind, title: PRISON_DOCUMENTS[kind], number: "발급 전", issuedAt: prisonKoreaDate(),
               studentName: record.studentName, studentBirthDate: record.studentBirthDate, course: record.studyCourseTitle,
               educationStart: record.educationStart, educationEnd: record.educationEnd, content, prisonerNumber: record.prisonerNumber,
-              facility: record.facility, confirmed: approved, requiredMaterialsReviewed: approved && record.requiredTypes.length > 0,
+              facility: record.facility, confirmed: approved, requiredMaterialsReviewed: prisonMaterialsReviewed(record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes),
               submittedMaterials: record.materials.filter((file) => file.active !== false).map((file) => file.title || file.type || file.name) }, true);
             setBlob(blob, PRISON_DOCUMENTS[kind]);
           }, "", false)}

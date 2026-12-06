@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw, prisonEducationProducts } from "@/lib/course/application-products";
-import { PRISON_DOCUMENTS, PRISON_PAYMENT_METHODS, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_PAYMENT_METHODS, PRISON_TEMPLATE_FIELDS, prisonStageLabel } from "@/lib/prison/workflow";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import {
   callPrisonApi, downloadPrisonBlob, exportPrisonRows, type Application, type PrisonCourseSettings, type WorkbookVersion,
@@ -132,7 +132,7 @@ export default function PrisonAdmin() {
                 return <tr key={row.id} className="border-t border-slate-200 align-top">
                   <td className="max-w-32 break-all p-3">{row.id}</td><td className="p-3">{dateOnly(row.appliedAt)}</td><td className="p-3 font-bold">{row.studentName}</td><td className="p-3">{row.applicantName}</td><td className="p-3">{row.applicantPhone}</td>
                   <td className="p-3">{row.studyCourseTitle}</td><td className="p-3 whitespace-nowrap">{row.productId.endsWith("-basic") ? "기본" : "심화"}</td><td className="p-3 whitespace-nowrap">{row.paidAmount === null ? "—" : formatApplicationKrw(row.paidAmount + (row.additionalPaid || 0))}</td>
-                  <td className="p-3">{paymentLabel(row.paymentStatus)}</td><td className="p-3">{row.facility || "—"}</td><td className="p-3">{row.shipment?.sentAt ? "발송 완료" : row.workbookVersion ? "준비 중" : "제작 필요"}</td><td className="p-3">{row.stage}</td>
+                  <td className="p-3">{paymentLabel(row.paymentStatus)}</td><td className="p-3">{row.facility || "—"}</td><td className="p-3">{row.shipment?.sentAt ? "발송 완료" : row.workbookVersion ? "준비 중" : "제작 필요"}</td><td className="p-3">{prisonStageLabel(row)}</td>
                   <td className={`p-3 ${due ? "font-black text-amber-800" : ""}`}>{dateOnly(row.dueDate)}</td><td className="p-3">{row.assignedTo || "—"}</td><td className="p-3">{issued(row) ? "발급 완료" : "진행 중"}</td>
                   <td className="p-3"><button className={buttonClass} onClick={() => open(row.id)}>열기</button></td>
                 </tr>;

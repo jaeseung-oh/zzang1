@@ -14,7 +14,8 @@ export function isPrisonEducationApproved(
   materials: { active?: boolean; type: string; reviewStatus: string }[],
   requiredTypes: string[],
 ): boolean;
-export function presentPrisonApplication<T extends { stage?: string }>(application: T): T;
+export function prisonMaterialsReviewed(materials: { active?: boolean; type: string; reviewStatus: string }[], requiredTypes: string[]): boolean;
+export function prisonStageLabel(application: { stage?: string; registration?: string; paymentId?: string | null; source?: string } | null | undefined): string;
 export function canApprovePrisonEducation(
   application: { paymentStatus: string; educationStart: string; educationEnd: string },
   materials: { active?: boolean; type: string; reviewStatus: string }[],

@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, isManualPrisonRegistration, isPrisonEducationApproved, presentPrisonApplication, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5242,7 +5242,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
     try {
         if (request.method === 'GET') {
             if (action === 'applications') {
-                const applications = (await listPrisonRecords(env, 'prisonApplications')).map(presentPrisonApplication);
+                const applications = await listPrisonRecords(env, 'prisonApplications');
                 return json({ applications }, 200, headers);
             }
             if (action === 'courses') return json({ courses: await listPrisonCourses(env) }, 200, headers);
@@ -5262,7 +5262,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
                     ? { ...record.data, paymentStatus: /refund/i.test(String(linked.paymentStatus || linked.status)) ? 'refunded' : 'cancelled' }
                     : record.data;
                 // The admin screen saves official drafts only when the API advertises that it keeps their fields.
-                return json({ application: presentPrisonApplication(application), history, versions, api: { officialDrafts: PRISON_OFFICIAL_TEMPLATE } }, 200, headers);
+                return json({ application, history, versions, api: { officialDrafts: PRISON_OFFICIAL_TEMPLATE } }, 200, headers);
             }
             if (action === 'file') return await downloadPrisonFile(request, env, headers, record.data, actor, url);
         }
@@ -5674,7 +5674,8 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     const missingFacilityInfo = official && application.deliveryType === '교정시설' && (!application.prisonerNumber || !application.facility);
     const contentReady = official ? hasOfficialPrisonDraft(kind, draft) : hasPrisonDocumentContent(kind, draft?.content);
     const today = prisonKoreaDate();
-    if (official && !prisonEducationPeriodComplete(application, today)) {
+    // Every format: a direct registration skips material review, so the period is checked here.
+    if (!prisonEducationPeriodComplete(application, today)) {
         return json({ message: '교육기간을 확인해 주세요. 교육 종료일이 지난 뒤 이수 승인된 건만 발급할 수 있습니다.' }, 409, headers);
     }
     if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' ||
@@ -5695,7 +5696,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
         ...(official ? {
             prisonerNumber: application.prisonerNumber || '', facility: application.facility || '',
             workbookLabel: workbook?.data.versionLabel || '', contentSource: previous ? (previous.automatic === true ? previous.contentSource || '' : '') : template?.source || '',
-            confirmed: true, requiredMaterialsReviewed: application.requiredTypes.length > 0,
+            confirmed: true, requiredMaterialsReviewed: prisonMaterialsReviewed(application.materials, application.requiredTypes),
             submittedMaterials: application.materials.filter((file) => file.active !== false && file.reviewStatus === 'reviewed')
                 .map((file) => file.title || file.type || file.name),
         } : {}),

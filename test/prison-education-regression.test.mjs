@@ -674,17 +674,32 @@ test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이�
   assert.equal(info.status, 200);
   assert.ok(store.read("prisonApplications", id).data.approvedAt);
 
-  // Registered before this change: no payment ID, stage before approval. Shown and issued as approved, record unchanged.
+  // The detail confirmation does not claim a material review that did not happen.
+  const issuedDetail = await payload(await admin("prepare?id=" + id, { kind: "detail", ...official }));
+  assert.equal(issuedDetail.snapshot.requiredMaterialsReviewed, false);
+  assert.equal(workflow.prisonMaterialsReviewed([{ type: "반성문", reviewStatus: "reviewed" }], ["반성문"]), true);
+  assert.equal(workflow.prisonMaterialsReviewed([{ type: "반성문", reviewStatus: "submitted" }], ["반성문"]), false);
+
+  // Registered before this change: no payment ID, stage before approval. Labelled and issued as approved; the stored
+  // work stage is unchanged and returned as is, so stage filters still find it.
   const legacy = "legacy-manual";
   store.write([{ collection: "prisonApplications", id: legacy, version: null, data: {
-    ...person, id: legacy, source: "계좌이체", paymentId: null, stage: "신청 접수", approvedAt: null, paymentStatus: "paid",
+    ...person, id: legacy, source: "계좌이체", paymentId: null, stage: "교재 준비 중", approvedAt: null, paymentStatus: "paid",
     educationStart: "2026-11-01", educationEnd: "2026-11-10", studyCourseTitle: "재산범죄 재범방지교육", workbookVersion: "",
     productId: "prison-education-basic", materials: [], requiredTypes: ["반성문"], documents: {},
   } }]);
-  assert.equal((await payload(await admin("application?id=" + legacy))).application.stage, "교육 이수 승인");
-  assert.ok((await payload(await admin("applications"))).applications.some((row) => row.id === legacy && row.stage === "교육 이수 승인"));
-  assert.equal(store.read("prisonApplications", legacy).data.stage, "신청 접수");
+  const legacyRow = (await payload(await admin("application?id=" + legacy))).application;
+  assert.equal(legacyRow.stage, "교재 준비 중");
+  assert.equal(workflow.prisonStageLabel(legacyRow), "교육 이수 승인 · 교재 준비 중");
   assert.equal((await admin("prepare?id=" + legacy, { kind: "completion", ...official })).status, 200);
+  // Any document format checks the education period for a direct registration.
+  const patchLegacy = (data) => store.write([{ collection: "prisonApplications", id: legacy, data, version: store.read("prisonApplications", legacy).version }]);
+  patchLegacy({ educationEnd: "2999-12-31", documents: { detail: { content: { purpose: "가상", curriculum: "가상", reflection: "가상", completion: "가상" }, draftStatus: "ready" } } });
+  assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 409);
+  patchLegacy({ educationEnd: "" });
+  assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 409);
+  patchLegacy({ educationEnd: "2026-11-10" });
+  assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 200);
 
   // A direct registration still needs payment confirmed before issuance.
   const unpaid = await payload(await admin("create", { application: person, productId: "prison-education-basic", source: "계좌이체", paidAmount: 0,
@@ -695,6 +710,6 @@ test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이�
   const online = { source: "온라인", paymentId: "order-1", approvedAt: null, paymentStatus: "paid", educationStart: "2026-11-01", educationEnd: "2026-11-10", stage: "신청 접수" };
   assert.equal(workflow.isManualPrisonRegistration(online), false);
   assert.equal(workflow.isPrisonEducationApproved(online, [], ["반성문"]), false);
-  assert.equal(workflow.presentPrisonApplication(online).stage, "신청 접수");
+  assert.equal(workflow.prisonStageLabel(online), "신청 접수");
   assert.equal(workflow.isPrisonEducationApproved({ ...online, approvedAt: "2026-11-11" }, [{ type: "반성문", reviewStatus: "reviewed" }], ["반성문"]), true);
 });
