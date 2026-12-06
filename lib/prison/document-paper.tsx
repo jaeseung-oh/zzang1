@@ -8,6 +8,7 @@ import { captureCertificatePaper, renderDetailPageImages } from "@/app/certifica
 import { detailPaperStyles } from "@/app/certificate/detail-styles";
 import { siteInfo } from "@/lib/site-info";
 import { prisonDocumentFields, prisonOpinionFields, type PrisonPdfSnapshot } from "./pdf";
+import { prisonFieldSections } from "./course-templates";
 
 const issuer = "리셋재범방지교육센터";
 const method = "전문교재 기반 수용자 서면 재범방지교육";
@@ -50,12 +51,12 @@ function PrisonPaper({ snapshot, preview, onReady }: {
   if (!opinion && content.purpose) rows.splice(2, 0, ["교육목적", content.purpose]);
   if (!opinion && content.criteria) rows.push(["교육 이수기준", content.criteria]);
   if (opinion && snapshot.submittedMaterials?.length) rows.push(["실제 제출자료", snapshot.submittedMaterials.join(", ")]);
-  const fields = opinion ? prisonOpinionFields : prisonDocumentFields.filter(([key]) =>
-    key === "curriculum" || key === "cbt" || key === "reflection" || key === "compliance" || key === "extra");
-  const sections = fields.flatMap(([key, heading]) => {
-    const paragraphs = (content[key] || "").split(/\n+/).map((text) => text.trim()).filter(Boolean);
-    return paragraphs.length ? [{ heading, paragraphs }] : [];
-  });
+  // Detail sections follow the course order: chapters, cognitive-behavioral, law-abiding education,
+  // then the practice plan. "### " lines inside a field become numbered subsections.
+  const detailOrder = ["curriculum", "cbt", "compliance", "reflection", "extra"];
+  const fields = opinion ? prisonOpinionFields : detailOrder.map((key) => prisonDocumentFields.find(([field]) => field === key)!);
+  const sections = fields.flatMap(([key, heading]) => prisonFieldSections(content[key], heading))
+    .map((section, index) => opinion ? section : { ...section, heading: `${index + 1}) ${section.heading}` });
   const confirmation = [
     ...(snapshot.confirmed ? ["전문교재 기반 서면교육 참여 및 기관 교육 이수 승인 확인"] : ["기관 교육 이수 승인 확인 전"]),
     ...(snapshot.requiredMaterialsReviewed ? ["과정별 필수 작성자료 제출 및 검토 완료 확인"] : []),
@@ -79,13 +80,17 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
     .certificate-flow-paper .certificate-flow-number-row { grid-template-columns: max-content minmax(0, 1fr); column-gap: 6mm; }
     .certificate-flow-paper .certificate-flow-number-row > p:first-child { white-space: nowrap; }
     .prison-official-completion { width: 210mm; height: 297mm; }
-    .prison-official-completion .certificate-inner { overflow: visible; }
+    .prison-official-completion .certificate-inner { overflow: visible; padding-top: 7mm; padding-bottom: 7mm; }
     .prison-official-completion .certificate-title { margin-top: 6mm; }
     .prison-official-completion .certificate-person,
     .prison-official-completion .certificate-body,
     .prison-official-completion .certificate-table { margin-top: 5mm; overflow-wrap: anywhere; }
     .prison-official-completion .certificate-table-cell { padding-top: 2mm; padding-bottom: 2mm; }
     .prison-official-completion .certificate-sign { padding-top: 5mm; overflow-wrap: anywhere; }
+    /* The content column is a flex container; without this an overflow-hidden table shrinks and clips rows. */
+    .prison-official-completion .certificate-person,
+    .prison-official-completion .certificate-body,
+    .prison-official-completion .certificate-table { flex-shrink: 0; }
   `;
   document.head.appendChild(styles);
   const root = createRoot(host);
@@ -114,7 +119,9 @@ export async function renderPrisonPapers(snapshot: PrisonPdfSnapshot, preview: b
       const paper = host.querySelector<HTMLElement>(".certificate-print-root");
       const frame = paper?.querySelector(".certificate-inner");
       const signature = paper?.querySelector(".certificate-sign");
-      if (!paper || !frame || !signature || signature.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom - 2) throw new Error("수료증 본문이 A4 한 페이지를 넘습니다. 문구 길이를 확인해 주세요.");
+      const clipped = [...(paper?.querySelectorAll<HTMLElement>(".certificate-person, .certificate-body, .certificate-table") || [])]
+        .some((block) => block.scrollHeight > block.clientHeight + 1);
+      if (!paper || !frame || !signature || clipped || signature.getBoundingClientRect().bottom > frame.getBoundingClientRect().bottom - 15) throw new Error("수료증 본문이 A4 한 페이지를 넘습니다. 문구 길이를 확인해 주세요.");
       images = [await captureCertificatePaper(paper)];
     } else {
       images = await renderDetailPageImages(host);

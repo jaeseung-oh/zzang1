@@ -27,3 +27,6 @@ export function getAssignedPrisonDocumentTemplate(application: { workbookVersion
 export function getOfficialPrisonDraft<T>(kind: keyof typeof PRISON_DOCUMENTS, saved: T | undefined, template: import("./document-template").WorkbookDocumentTemplate | null):
   T | { content: Partial<import("./document-template").PrisonDraftFields>; draftStatus: string; automatic: true } | null;
 export function hasOfficialPrisonDraft(kind: keyof typeof PRISON_DOCUMENTS, draft: { content: Partial<import("./document-template").PrisonDraftFields>; draftStatus: string } | null): boolean;
+export const PRISON_LEGACY_DRAFT_FIELDS: readonly string[];
+export const PRISON_DRAFT_BACKUP: "officialDraftBackups";
+export function restorePrisonDocumentDrafts<T>(application: T): T;

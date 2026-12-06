@@ -1,6 +1,7 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getAssignedPrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP } from "./lib/prison/workflow.js";
+import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
 const pendingGoogleAccessTokens = Symbol('pendingGoogleAccessTokens');
@@ -5250,6 +5251,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
             if (!validId) return json({ message: '신청번호를 확인해 주세요.' }, 400, headers);
             const record = await readPrisonRecord(env, 'prisonApplications', id);
             if (!record) return json({ message: '신청을 찾을 수 없습니다.' }, 404, headers);
+            record.data = restorePrisonDocumentDrafts(record.data);
             if (action === 'application') {
                 const [history, versions] = await Promise.all([
                     listPrisonRecords(env, 'prisonApplicationHistory', 'applicationId', id),
@@ -5259,7 +5261,8 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 const application = linked && isCancelledOrRefundedOperationalRecord(linked)
                     ? { ...record.data, paymentStatus: /refund/i.test(String(linked.paymentStatus || linked.status)) ? 'refunded' : 'cancelled' }
                     : record.data;
-                return json({ application, history, versions }, 200, headers);
+                // The admin screen saves official drafts only when the API advertises that it keeps their fields.
+                return json({ application, history, versions, api: { officialDrafts: PRISON_OFFICIAL_TEMPLATE } }, 200, headers);
             }
             if (action === 'file') return await downloadPrisonFile(request, env, headers, record.data, actor, url);
         }
@@ -5358,6 +5361,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
         if (!validId) return json({ message: '신청번호를 확인해 주세요.' }, 400, headers);
         const record = await readPrisonRecord(env, 'prisonApplications', id);
         if (!record) return json({ message: '신청을 찾을 수 없습니다.' }, 404, headers);
+        record.data = restorePrisonDocumentDrafts(record.data);
         const old = record.data;
         let patch;
         let before;
@@ -5461,7 +5465,8 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 // A manual save is no longer the reviewed workbook text, so it follows the manual draft rules.
                 const { automatic: _automatic, contentSource: _contentSource, ...manualPrior } = prior;
                 patch = { documents: { ...old.documents, [kind]: { ...manualPrior, content, draftStatus: body.final === true ? 'ready' : 'draft', updatedAt: now, updatedBy: actor,
-                    createdAt: prior.createdAt || now, createdBy: prior.createdBy || actor } } };
+                    createdAt: prior.createdAt || now, createdBy: prior.createdBy || actor } },
+                    [PRISON_DRAFT_BACKUP]: { ...(old[PRISON_DRAFT_BACKUP] || {}), [kind]: { content, updatedAt: now } } };
                 before = prior.draftStatus || null;
                 after = { kind, status: patch.documents[kind].draftStatus };
                 break;
@@ -5533,6 +5538,7 @@ function prisonDownloadResponse(response, headers, file, inline) {
 async function uploadPrisonFile(request, env, headers, id, actor) {
     const record = await readPrisonRecord(env, 'prisonApplications', id);
     if (!record) return json({ message: '신청을 찾을 수 없습니다.' }, 404, headers);
+    record.data = restorePrisonDocumentDrafts(record.data);
     const data = await getBoundedPrisonForm(request);
     if (!data) return json({ message: '올바른 파일을 12MB 이내로 첨부해 주세요.' }, 400, headers);
     const file = data.get('file');
@@ -5564,7 +5570,8 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
         const documents = { ...old.documents, [kind]: { ...draft, currentVersion: fileId, currentNumber: number, issuedAt: now } };
         const allIssued = getPrisonDocumentKinds(old.productId).every((type) => documents[type]?.currentVersion);
         await commitPrisonRecords(env, [
-            { collection: 'prisonApplications', id, version: record.version, data: { documents, updatedAt: now, ...(allIssued ? { stage: '문서 발급 완료' } : {}) } },
+            { collection: 'prisonApplications', id, version: record.version, data: { documents, updatedAt: now, ...(allIssued ? { stage: '문서 발급 완료' } : {}),
+                [PRISON_DRAFT_BACKUP]: { ...(old[PRISON_DRAFT_BACKUP] || {}), [kind]: { content: draft.content, updatedAt: draft.updatedAt || now } } } },
             { collection: 'prisonDocumentVersions', id: fileId, version: null, data: {
                 ...header, applicationId: id, kind, number, issuedAt: now, issuerUid: actor, snapshot: reservation.data.snapshot,
                 reason: reservation.data.reason, previousNumber: previousNumber || null,
@@ -5659,7 +5666,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     const previous = Object.hasOwn(application.documents || {}, kind) ? application.documents[kind] : null;
     const workbook = official && application.workbookVersion
         ? await readPrisonRecord(env, 'prisonWorkbookVersions', application.workbookVersion) : null;
-    const template = getAssignedPrisonDocumentTemplate(application, workbook?.data);
+    const template = getPrisonDocumentTemplate(application, workbook?.data);
     const draft = official ? getOfficialPrisonDraft(kind, previous || undefined, template) : previous;
     const missingFacilityInfo = official && application.deliveryType === '교정시설' && (!application.prisonerNumber || !application.facility);
     const contentReady = official ? hasOfficialPrisonDraft(kind, draft) : hasPrisonDocumentContent(kind, draft?.content);

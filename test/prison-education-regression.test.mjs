@@ -2,23 +2,27 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
+import { execFileSync } from "node:child_process";
+import { completionDetailContent } from "../lib/course/completion-detail-content.ts";
+import { basicCompletionCertificateBodies } from "../lib/course/certificate-body.ts";
 import * as workflow from "../lib/prison/workflow.js";
+import * as courseTemplates from "../lib/prison/course-templates.js";
 import * as attributionModel from "../lib/marketing/attribution-model.js";
 
-const workerSource = readFileSync(new URL("../worker.js", import.meta.url), "utf8")
+const stripModule = (source) => source
   .replace(/^import .*;$/gm, "")
   .replace("export default {", "globalThis.worker = {")
   .replace(/^export \{[^}]*\};?$/gm, "")
   .replace(/^export (?=(?:async )?function|const|class)/gm, "");
+const workerSource = stripModule(readFileSync(new URL("../worker.js", import.meta.url), "utf8"));
 
-function createIsolatedWorker() {
-  const records = new Map();
+function createIsolatedWorker(source = workerSource, records = new Map()) {
   const files = new Map();
   let revision = 0;
   const clone = (value) => structuredClone(value);
   const idOf = (collection, id) => collection + "/" + id;
   const isolated = vm.createContext({
-    ...workflow, ...attributionModel, console, crypto, Request, Response, Headers, File, FormData, URL, URLSearchParams, TextDecoder, TextEncoder, TransformStream,
+    ...workflow, ...courseTemplates, ...attributionModel, console, crypto, Request, Response, Headers, File, FormData, URL, URLSearchParams, TextDecoder, TextEncoder, TransformStream,
     store: {
       read(collection, id) { const row = records.get(idOf(collection, id)); return row ? clone(row) : null; },
       list(collection) { return [...records.entries()].filter(([key]) => key.startsWith(collection + "/")).map(([, row]) => clone(row.data)); },
@@ -39,7 +43,7 @@ function createIsolatedWorker() {
       },
     },
   });
-  vm.runInContext(workerSource, isolated);
+  vm.runInContext(source, isolated);
   vm.runInContext(`
     verifyFirebaseIdToken = async token => {
       if (token !== "test-admin") throw Error("Permission denied");
@@ -337,7 +341,9 @@ test("공식 수용자교육 발급은 배정된 교재의 검토 양식을 사�
     { collection: "prisonApplications", id, version: null, data: application },
   ]);
   const prepare = (kind, reason) => admin("prepare?id=" + id, { kind, reason, templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
-  assert.equal((await prepare("completion")).status, 409);
+  const fromCourse = await prepare("completion");
+  assert.equal(fromCourse.status, 200);
+  assert.match((await payload(fromCourse)).snapshot.contentSource, /^리셋 공식 교육과정 문서: /);
   const register = () => admin("workbook-document-template", { workbookId, reviewed: true, template: { source: "가상 교재 v1 1–4쪽", content } });
   assert.equal((await register()).status, 200);
   assert.equal((await register()).status, 409);
@@ -406,6 +412,8 @@ test("공식 문서 PDF는 페이지가 실제로 렌더링된 뒤 캡처하고 
   assert.doesNotMatch(paper, /if \(ready\) requestAnimationFrame\(\(\) => resolve\(\)\)/);
   assert.match(paper, /\n\s+\.certificate-flow-paper \.certificate-flow-number-row \{ grid-template-columns: max-content/);
   assert.doesNotMatch(paper, /\.prison-official-paper \.certificate-flow-number-row/);
+  assert.match(paper, /\.prison-official-completion \.certificate-table \{ flex-shrink: 0; \}/);
+  assert.match(paper, /block\.scrollHeight > block\.clientHeight \+ 1/);
   const issueSpec = readFileSync(new URL("../tests/browser/prison-official-issue.spec.ts", import.meta.url), "utf8");
   for (const action of ["선택 문서 발급", "전체 발급문서 통합 PDF", "전체 발급문서 ZIP", "자필 작성자료 포함 ZIP"]) assert.ok(issueSpec.includes(action));
 });
@@ -469,4 +477,135 @@ test("자동 양식으로 발급한 상세내역서는 정정 발급할 수 있�
   assert.equal((await admin("draft?id=" + id, { kind: "detail", content: { ...legacy, criteria: "" }, final: false })).status, 200);
   assert.equal(store.read("prisonApplications", id).data.documents.detail.content.criteria, "");
   assert.equal(store.list("prisonDocumentVersions").length, 2);
+});
+
+const writtenEducation = (text) => text.replaceAll("강의 내용을", "교재 내용을").replaceAll("강의의", "교재의")
+  .replaceAll("인지행동대본에서", "인지행동 교재에서").replaceAll("준법의식대본에서", "준법의식 교재에서");
+
+test("21개 수용자교육 과정 모두 기존 온라인 공식 문서 문구만으로 수료증과 상세내역서를 자동 생성한다", () => {
+  assert.equal(workflow.PRISON_DEFAULT_COURSES.length, 21);
+  for (const course of workflow.PRISON_DEFAULT_COURSES) {
+    const template = courseTemplates.buildPrisonCourseTemplate(course);
+    assert.ok(template, course.id);
+    assert.equal(workflow.normalizePrisonDocumentTemplate(template)?.source, template.source);
+    assert.equal(workflow.hasOfficialPrisonDraft("detail", workflow.getOfficialPrisonDraft("detail", undefined, template)), true);
+    assert.equal(workflow.hasOfficialPrisonDraft("completion", workflow.getOfficialPrisonDraft("completion", undefined, template)), true);
+    const source = completionDetailContent[course.id].flatMap((section) => section.paragraphs.map(writtenEducation));
+    const headings = completionDetailContent[course.id].map((section) => section.heading.replace(/^(?:제\d+장\.|\d+\)|\d{2}\.)\s*/, ""));
+    let lines = 0;
+    for (const key of ["curriculum", "cbt", "compliance", "reflection"]) {
+      for (const line of template.content[key].split("\n").filter(Boolean)) {
+        if (line.startsWith("### ")) assert.ok(headings.includes(line.slice(4)), course.id + " heading " + line);
+        else { assert.ok(source.includes(line), course.id + " paragraph is not from the course document"); lines++; }
+      }
+    }
+    assert.equal(lines, source.length, course.id + " every course paragraph is used once");
+    assert.doesNotMatch(JSON.stringify(template.content), /강의|대본|동영상|온라인 교육/);
+    const online = basicCompletionCertificateBodies[course.id === "digital-crime-prevention" ? "digital-crime" : course.id];
+    if (online) assert.equal(template.content.certificateBody, online.replace("」 과정에 참여하여", "」 전문교재 기반 서면교육 과정에 참여하여"));
+    else assert.ok(template.content.certificateBody.includes(template.content.certificateSummary));
+    assert.ok(template.content.reflection, course.id + " practice plan");
+  }
+  // A reviewed workbook template registered on the assigned version still takes precedence.
+  const reviewed = workflow.normalizePrisonDocumentTemplate({ source: "검토 교재 1쪽", content: { purpose: "p", curriculum: "c", certificateBody: "b", certificateSummary: "s", criteria: "r" } });
+  const application = { studyCourseId: "dui-prevention", studyCourseTitle: "음주운전 재범방지교육", workbookVersion: "w" };
+  assert.equal(courseTemplates.getPrisonDocumentTemplate(application, { id: "w", courseId: "dui-prevention", published: true, documentTemplate: reviewed }).source, "검토 교재 1쪽");
+  assert.match(courseTemplates.getPrisonDocumentTemplate(application, null).source, /^리셋 공식 교육과정 문서: /);
+  assert.equal(courseTemplates.getPrisonDocumentTemplate({ studyCourseId: "unknown-course" }, null), null);
+});
+
+// Saves a v2 draft through the current API, then saves the same document through the API Worker that
+// production rolls back to (commit 4406f3e, version c4d5914b). The old API keeps only six fields; the
+// current API must restore the rest from its backup and still issue the official document.
+test("API Worker를 이전 버전으로 롤백해 저장해도 신규 문서 항목과 발급이력이 유실되지 않는다", async () => {
+  let legacySource = null;
+  try { legacySource = execFileSync("git", ["show", "4406f3e:worker.js"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }); } catch {}
+  const records = new Map();
+  const current = createIsolatedWorker(workerSource, records);
+  const id = "rollback-fixture";
+  current.store.write([{ collection: "prisonApplications", id, version: null, data: {
+    ...person, id, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-12345", studyCourseId: "dui-prevention",
+    paymentStatus: "paid", approvedAt: "2024-11-12", educationStart: "2024-11-01", educationEnd: "2024-11-11",
+    studyCourseTitle: "음주운전 재범방지교육", workbookVersion: "", productId: "prison-education-basic",
+    materials: [{ id: "file", title: "가상 작성자료", type: "반성문", reviewStatus: "reviewed" }], requiredTypes: ["반성문"], documents: {},
+  } }]);
+  const official = courseTemplates.buildPrisonCourseTemplate({ id: "dui-prevention", title: "음주운전 재범방지교육" }).content;
+  const edited = { ...official, certificateSummary: "관리자가 다듬은 주요 교육내용", criteria: "관리자가 확인한 이수기준" };
+  assert.equal((await current.admin("draft?id=" + id, { kind: "completion", content: edited, final: true })).status, 200);
+  assert.equal((await current.admin("draft?id=" + id, { kind: "detail", content: edited, final: true })).status, 200);
+  const issue = async (worker, kind, reason) => {
+    const response = await worker.admin("prepare?id=" + id, { kind, reason, templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
+    assert.equal(response.status, 200);
+    const { snapshot } = await payload(response);
+    const form = new FormData();
+    form.set("file", fakePdf()); form.set("mode", "issued"); form.set("kind", kind); form.set("number", snapshot.number);
+    assert.equal((await worker.admin("file?id=" + id, form)).status, 201);
+    return snapshot;
+  };
+  const issued = await issue(current, "completion");
+  assert.equal(issued.content.certificateSummary, edited.certificateSummary);
+  const legacyContent = { purpose: "롤백 중 수정한 목적", curriculum: official.curriculum, cbt: official.cbt, reflection: official.reflection, completion: "", extra: "" };
+  if (legacySource) {
+    const legacy = createIsolatedWorker(stripModule(legacySource), records);
+    // The new admin screen sends every field; the old API keeps only its six.
+    assert.equal((await legacy.admin("draft?id=" + id, { kind: "detail", content: { ...edited, ...legacyContent }, final: true })).status, 200);
+  } else {
+    const row = current.store.read("prisonApplications", id);
+    const prior = row.data.documents.detail;
+    current.store.write([{ collection: "prisonApplications", id, version: row.version, data: { documents: { ...row.data.documents,
+      detail: { ...prior, content: legacyContent, draftStatus: "ready", updatedAt: new Date(Date.now() + 1000).toISOString() } } } }]);
+  }
+  const stored = current.store.read("prisonApplications", id).data;
+  assert.equal(stored.documents.detail.content.criteria, undefined, "the old API dropped the v2 field");
+  assert.equal(stored.documents.completion.currentNumber, issued.number, "issued completion untouched");
+  const shown = (await payload(await current.admin("application?id=" + id))).application;
+  assert.equal(shown.documents.detail.content.purpose, "롤백 중 수정한 목적");
+  assert.equal(shown.documents.detail.content.criteria, edited.criteria);
+  assert.equal(shown.documents.detail.content.certificateSummary, edited.certificateSummary);
+  const detail = await issue(current, "detail");
+  assert.equal(detail.content.purpose, "롤백 중 수정한 목적");
+  assert.equal(detail.content.criteria, edited.criteria);
+  assert.equal(detail.content.compliance, official.compliance);
+  assert.deepEqual(await payload(await current.verify(issued.number)), { verified: true });
+  assert.equal(current.store.list("prisonDocumentVersions").length, 2);
+  // The admin screen applies the same restore to an application an older API returns.
+  assert.equal(workflow.restorePrisonDocumentDrafts(stored).documents.detail.content.criteria, edited.criteria);
+
+  // Automatic issuance (no draft ever saved), then a save through the old API, then a correction.
+  const autoCertificate = current.store.read("prisonApplications", id).data.officialDraftBackups.completion;
+  assert.equal(autoCertificate.content.certificateBody, edited.certificateBody, "issuance also keeps a backup");
+  const legacySave = async (kind, content) => {
+    if (legacySource) {
+      const legacy = createIsolatedWorker(stripModule(legacySource), records);
+      assert.equal((await legacy.admin("draft?id=" + id, { kind, content, final: true })).status, 200);
+    } else {
+      const row = current.store.read("prisonApplications", id);
+      current.store.write([{ collection: "prisonApplications", id, version: row.version, data: { documents: { ...row.data.documents,
+        [kind]: { ...row.data.documents[kind], content: Object.fromEntries(workflow.PRISON_LEGACY_DRAFT_FIELDS.map((key) => [key, content[key] || ""])) } } } }]);
+    }
+  };
+  await legacySave("completion", { ...edited, purpose: "롤백 중 수료증 저장" });
+  assert.equal(current.store.read("prisonApplications", id).data.documents.completion.content.certificateBody, undefined);
+  const correctedCertificate = await issue(current, "completion", "롤백 후 정정");
+  assert.equal(correctedCertificate.content.certificateBody, edited.certificateBody);
+  assert.equal(correctedCertificate.content.certificateSummary, edited.certificateSummary);
+  assert.deepEqual(await payload(await current.verify(issued.number)), { verified: false });
+  assert.deepEqual(await payload(await current.verify(correctedCertificate.number)), { verified: true });
+
+  // A draft saved before backups existed: absent fields come from the course's automatic text,
+  // while a field the current API saved as an explicit clear stays cleared.
+  const row = current.store.read("prisonApplications", id);
+  current.store.write([{ collection: "prisonApplications", id, version: row.version, data: { officialDraftBackups: {} } }]);
+  await legacySave("detail", { ...legacyContent, purpose: "백업 없는 롤백 저장" });
+  const noBackup = await issue(current, "detail", "백업 없는 정정");
+  assert.equal(noBackup.content.purpose, "백업 없는 롤백 저장");
+  assert.equal(noBackup.content.criteria, official.criteria);
+  assert.equal(noBackup.content.compliance, official.compliance);
+  const cleared = workflow.getOfficialPrisonDraft("detail", { draftStatus: "ready", content: { ...official, compliance: "" } }, { content: official });
+  assert.equal(cleared.content.compliance, "");
+  assert.equal(current.store.list("prisonDocumentVersions").length, 4, "every issued PDF record is kept");
+
+  const admin = readFileSync(new URL("../app/admin/prison-education/prison-admin-detail.tsx", import.meta.url), "utf8");
+  assert.match(admin, /data\.api\?\.officialDrafts === PRISON_OFFICIAL_TEMPLATE/);
+  assert.match(admin, /restorePrisonDocumentDrafts\(data\.application\)/);
 });

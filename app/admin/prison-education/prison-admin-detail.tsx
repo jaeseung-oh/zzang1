@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw } from "@/lib/course/application-products";
-import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, canApprovePrisonEducation, getAssignedPrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
+import { getPrisonDocumentTemplate, prisonFieldSections } from "@/lib/prison/course-templates";
+import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, canApprovePrisonEducation, getOfficialPrisonDraft, restorePrisonDocumentDrafts, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { buildPrisonPdf, prisonDocumentFields, prisonOpinionFields, type PrisonDocumentKind, type PrisonDraftFields } from "@/lib/prison/pdf";
 import {
   callPrisonApi, downloadPrisonBlob, prisonFilePath, safeFilename,
@@ -33,11 +34,15 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const issuing = useRef(false);
   const [selected, setSelected] = useState<PrisonDocumentKind[]>(["completion", "detail"]);
   const [book, setBook] = useState<WorkbookVersion | null>(null);
+  // An older API Worker (after a rollback) keeps only the original draft fields, so saving through it
+  // would drop the official document text. Drafts stay read-only until the API supports them.
+  const [officialApi, setOfficialApi] = useState(true);
 
   const load = useCallback(async () => {
     const response = await callPrisonApi("application?id=" + encodeURIComponent(id));
     const data = await response.json();
-    setApplication(data.application);
+    setOfficialApi(data.api?.officialDrafts === PRISON_OFFICIAL_TEMPLATE);
+    setApplication(restorePrisonDocumentDrafts(data.application));
     setFields(data.application);
     setVersions(data.versions.sort((a: DocumentVersion, b: DocumentVersion) => b.issuedAt.localeCompare(a.issuedAt)));
     setHistory(data.history.sort((a: History, b: History) => b.createdAt.localeCompare(a.createdAt)));
@@ -94,7 +99,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const record = application;
   const kinds = getPrisonDocumentKinds(record.productId);
   const missing = kinds.filter((kind) => !record.documents[kind]?.currentVersion);
-  const template = getAssignedPrisonDocumentTemplate(record, book);
+  const template = getPrisonDocumentTemplate(record, book);
   const approved = Boolean(record.approvedAt && canApprovePrisonEducation(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes));
   const facilityChecked = record.deliveryType !== "교정시설" || Boolean(record.facility && record.prisonerNumber);
   const preparable = (kind: PrisonDocumentKind) => approved && facilityChecked &&
@@ -278,7 +283,8 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
           </label>)}
         </fieldset>
         {kinds.map((kind) => <DocumentEditor key={kind + (record.documents[kind]?.updatedAt || "") + (template?.version || "")} kind={kind} application={record} template={template} workbookLabel={book?.id === record.workbookVersion ? book?.versionLabel : undefined} busy={busy} preparable={preparable(kind)} versions={versions.filter((version) => version.kind === kind)}
-          onSave={(content, final) => mutate("draft", { kind, content, final })}
+          onSave={(content, final) => officialApi || kind === "opinion" ? mutate("draft", { kind, content, final })
+            : Promise.resolve(setMessage("API 서버가 이전 버전이라 공식 문서 항목이 지워질 수 있어 저장하지 않았습니다. 기존 초안은 그대로 보존됩니다."))}
           onPreview={(content) => void execute(async () => {
             const blob = await buildPrisonPdf({ kind, title: PRISON_DOCUMENTS[kind], number: "발급 전", issuedAt: new Date().toISOString().slice(0, 10),
               studentName: record.studentName, studentBirthDate: record.studentBirthDate, course: record.studyCourseTitle,
@@ -316,13 +322,14 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
 }
 
 function DocumentEditor({ kind, application, template, workbookLabel, busy, preparable, versions, onSave, onPreview, onIssue, onCancel, onFile }: {
-  kind: PrisonDocumentKind; application: Application; template: ReturnType<typeof getAssignedPrisonDocumentTemplate>; workbookLabel?: string; busy: boolean; preparable: boolean;
+  kind: PrisonDocumentKind; application: Application; template: ReturnType<typeof getPrisonDocumentTemplate>; workbookLabel?: string; busy: boolean; preparable: boolean;
   versions: DocumentVersion[]; onSave: (content: PrisonDraftFields, final: boolean) => Promise<void>; onPreview: (content: PrisonDraftFields) => void;
   onIssue: () => void; onCancel: () => void; onFile: (file: StoredFile, mode: "open" | "download") => Promise<void>;
 }) {
   const saved = application.documents[kind];
   const automatic = kind !== "opinion" ? template?.content : undefined;
-  const initial = { ...blankContent, ...(saved ? saved.content : automatic) };
+  // A saved draft missing official fields (saved through an older API) shows them from the template.
+  const initial = { ...blankContent, ...(saved ? getOfficialPrisonDraft(kind, saved, template)?.content : automatic) };
   const [content, setContent] = useState<PrisonDraftFields>(initial);
   const [editing, setEditing] = useState(false);
   const dirty = JSON.stringify(content) !== JSON.stringify(initial);
@@ -338,13 +345,17 @@ function DocumentEditor({ kind, application, template, workbookLabel, busy, prep
     <p className="mt-2 text-sm text-slate-700">{saved?.currentVersion ? "발급 완료" : saved?.draftStatus === "ready" ? "최종저장" : saved?.draftStatus === "draft" ? "임시저장" : "미작성"} · 발급번호 {saved?.currentNumber || "—"} · 수정일 {dateOnly(saved?.updatedAt)} · 발급일 {dateOnly(saved?.issuedAt)} {dirty ? "· 저장되지 않은 변경사항" : ""}</p>
     <div className="mt-4 grid gap-3">
       <p className="text-sm text-slate-700">{application.studyCourseTitle} · 교재 {workbookLabel || "배정 버전 미확인"} · 문서 서식 {PRISON_OFFICIAL_TEMPLATE}
-        {kind !== "opinion" && (template ? ` · 검토 양식 등록 · ${template.source}` : " · 교재별 검토 양식 등록 필요")}</p>
+        {kind !== "opinion" && (template ? ` · 자동 생성 문구 · ${template.source}` : " · 자동 생성 문구 없음(검토 양식 등록 필요)")}</p>
       {editing ? allowedFields.map(([key, label]) => <Field key={key} name={key} label={label}>
         <textarea rows={kind === "detail" ? 5 : 3} maxLength={PRISON_TEMPLATE_FIELDS[key]} className={inputClass} value={content[key]}
           onChange={(event) => setContent({ ...content, [key]: event.target.value })} />
       </Field>) : allowedFields.filter(([key]) => content[key]).map(([key, label]) => <div key={key} className="text-sm">
-        <strong>{label}</strong><p className="whitespace-pre-wrap break-words">{content[key]}</p>
+        <strong>{label}</strong>{prisonFieldSections(content[key], "").map((section, index) => <div key={index} className="mt-1">
+          {section.heading && <p className="font-bold text-slate-800">{section.heading}</p>}
+          {section.paragraphs.map((paragraph, line) => <p key={line} className="whitespace-pre-wrap break-words">{paragraph}</p>)}
+        </div>)}
       </div>)}
+      {editing && kind === "detail" && <p className="text-xs text-slate-600">‘### 제목’으로 시작하는 줄은 상세내역서의 소제목이 됩니다.</p>}
       <div className="flex flex-wrap gap-2">
         <button className={buttonClass} disabled={busy} onClick={() => setEditing(!editing)}>{editing ? "편집 접기" : "내용 확인 및 수정"}</button>
         {automatic && <button className={buttonClass} disabled={busy} onClick={() => {

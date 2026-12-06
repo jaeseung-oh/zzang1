@@ -121,7 +121,7 @@ Next.js 15.5.14의 클라이언트 Flight 요청은 빌드의 `deploymentId`에�
 2. Pages: `prepare-pages --prison-release-id ID --release-dir DIR`로 `/__prison-release` 산출물을 만들고 `npm run cf:deploy:pages -- --preview --release-dir DIR --rollback-id CANONICAL_UUID`로 `prison-ID` 프리뷰 브랜치에 올린다. 영수증의 `preview_deployment`가 새 고정 원본이다. 운영 별칭은 바뀌지 않아야 한다.
 3. 라우터: `PRISON_ADMIN_PAGES_ORIGIN`(관리자 문서만)과 `PRISON_ASSET_ORIGINS`(기존 원본 다음에 찾을 자산 원본)를 설정한 커밋을 `--preview-alias`로 올린 뒤 `--promote-version`으로 승격한다. 운영 라우터는 `workers_dev = false`라 프리뷰 별칭 URL이 없으므로 라우팅 단위 테스트, 두 원본의 자산 응답(기존 원본에서 새 청크가 404인지) 확인 후 승격하고 즉시 운영 경로를 확인한다.
 4. 확인: 경로별 webpack 지문(관리자 수용자교육만 새 빌드), `/__prison-release` 기존·신규 청크 200, 관리자 RSC 307, `scripts/audit-live-routes.mjs`, 운영 번들에 대한 가짜 인증·API 기반 미리보기·발급·통합 PDF·ZIP 검사.
-5. 롤백: 라우터를 이전 버전으로 `--promote-version`한 뒤 필요할 때 API Worker를 되돌린다. v2 초안이 생긴 뒤 구 API Worker로 되돌리면 구 Worker의 초안 저장이 v2 항목을 지울 수 있다.
+5. 롤백: 라우터를 이전 버전으로 `--promote-version`한 뒤 필요할 때 API Worker를 되돌린다. 구 API Worker(`c4d5914b`)는 초안 저장 시 v2 항목 키를 빼고 저장하지만, 새 API는 초안 저장과 발급 때 `officialDraftBackups`에 전체 내용을 따로 보관하고 빠진 키만 백업(없으면 과정 자동 문구)으로 채운다. 새 관리자 화면은 API가 `api.officialDrafts`를 알리지 않으면 공식 문서 초안 저장을 막는다. 발급 PDF·발급번호·진위확인 기록은 별도 레코드라 영향이 없다.
 
 ## 롤백
 

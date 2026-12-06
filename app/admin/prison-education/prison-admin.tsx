@@ -10,6 +10,7 @@ import {
   callPrisonApi, downloadPrisonBlob, exportPrisonRows, type Application, type PrisonCourseSettings, type WorkbookVersion,
 } from "./admin-service";
 import PrisonAdminDetail from "./prison-admin-detail";
+import { hasPrisonCourseTemplate } from "@/lib/prison/course-templates";
 import { prisonDocumentFields } from "@/lib/prison/pdf";
 
 export const inputClass = "min-h-10 w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm";
@@ -280,6 +281,9 @@ function CourseManager({ courses, onSaved }: { courses: PrisonCourseSettings[]; 
       catch (error) { setMessage((error as Error).message); } finally { setBusy(false); }
     }}>전체 교육과정 신청 활성화</button>
     {courseId ? <>
+      <p className="rounded-lg bg-[#F5F7FA] p-3 text-sm" role="note">{hasPrisonCourseTemplate(courseId)
+        ? "문서 자동 생성: 리셋 공식 교육과정 문서의 수료증 본문, 교육목적, 세부 교육내용, 인지행동·준법의식 교육, 실천계획이 신청 건을 열 때 자동으로 들어갑니다. 교재 버전에 검토 양식을 등록하면 그 양식이 우선합니다."
+        : "문서 자동 생성 문구 없음: 이 과정은 교재 버전에 검토된 문서 양식을 등록해야 자동 생성됩니다."}</p>
       <form key={courseId + String(saved?.active)} onSubmit={saveCourse} className="grid gap-4">
         <div className="flex flex-wrap gap-4">{[["active", "수용자교육 활성"], ["basic", "기본과정 신청 허용"], ["advanced", "심화과정 신청 허용"]].map(([key, label]) => <label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" name={key} defaultChecked={Boolean(saved?.[key as "active" | "basic" | "advanced"])} />{label}</label>)}</div>
         <Field name="status" label="교재 제작상태"><select name="workbookStatus" defaultValue={saved?.workbookStatus || "미제작"} className={inputClass}>{["미제작", "제작 중", "제작 완료", "개정 중"].map((status) => <option key={status}>{status}</option>)}</select></Field>
