@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-06 Prison document footer without contact details (dec07footer)
+
+| Field | Record |
+| --- | --- |
+| Deployment time | Pages upload ~11:44 UTC; router ~11:46 UTC (Claude Code) |
+| Source | Branch `prison/official-documents`. Pages `f080dc5`, router config `8fb4dc2`. Clean isolated checkout. |
+| Scope | Prison certificate and detail footer: business registration number and verification address only (institution phone and email removed). Online documents, API Worker and other routes unchanged. |
+| Build | `prepare-pages --prison-release-id dec07footer`. Artifact SHA-256 `10df75c09335e031f764b8af23f44705713de65bb939c7fe702bc802b655141a`. Browser 98 expected, 0 skipped, 0 unexpected, 0 flaky. |
+| Pages | `zzang1` fixed deployment `294bad65-3d8d-40db-9b20-92b492a339af`, preview branch `prison-dec07footer`. |
+| Workers | `resetedu-home-card-release` `ce7e3a4e-1f8b-4057-bcdc-f6ac2ad255a4` 100% (alias `prison-dec07footer`), `PRISON_ADMIN_PAGES_ORIGIN=294bad65`, `PRISON_ASSET_ORIGINS=[294bad65, 27adbbbd, 153f52b5, f9c7a1ed]`. API Worker unchanged (`abc5bd49`). |
+| Tests | `npm test` 399/399. Live: audit 24/24, live bundle 5/5; issued certificate and detail PDFs from the live bundle show the new footer and date-digit numbers. |
+| Rollback | Router `--promote-version e6b4ebb3-c11b-48dd-a797-f6c1de213bb5`. Keep `27adbbbd` and earlier origins. |
+| Production verification | 2026-12-06 ~11:47 UTC: `/admin/prison-education/` `webpack-473d3a071d392962`; other fingerprints unchanged. Serving production traffic. |
+
 ## 2026-12-06 Issue numbers without course words (issue-number)
 
 | Field | Record |
