@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, isPrisonDate, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5277,7 +5277,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
             const educationStart = prisonText(body?.educationStart, 10);
             const educationEnd = prisonText(body?.educationEnd, 10);
             if (!info.studentBirthDate) return json({ message: '교육생 생년월일을 입력해 주세요. 수료증에 출력되는 항목입니다.' }, 400, headers);
-            if (!/^\d{4}-\d{2}-\d{2}$/.test(educationStart) || !/^\d{4}-\d{2}-\d{2}$/.test(educationEnd) || educationStart > educationEnd) {
+            if (!isPrisonDate(educationStart) || !isPrisonDate(educationEnd) || educationStart > educationEnd) {
                 return json({ message: '교육 시작일과 종료일을 입력해 주세요. 수료증에 출력되는 항목입니다.' }, 400, headers);
             }
             const course = (await listPrisonCourses(env)).find((item) => item.id === info.studyCourseId);
@@ -5288,6 +5288,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
             const amount = Number.isSafeInteger(body?.paidAmount) && body.paidAmount >= 0 ? body.paidAmount : null;
             const linkedPaymentId = prisonText(body?.paymentId);
             if (linkedPaymentId && !/^[a-zA-Z0-9_-]{1,150}$/.test(linkedPaymentId)) return json({ message: '기존 결제번호 형식을 확인해 주세요. 없으면 비워 두세요.' }, 400, headers);
+            if (body?.paid === true && !linkedPaymentId && amount === null) return json({ message: '입금 확인으로 등록하려면 실제 결제금액을 숫자로 입력해 주세요.' }, 400, headers);
             const linkedPayment = linkedPaymentId ? await firestoreGetDataOrNull(env, 'payments', linkedPaymentId) : null;
             if (linkedPaymentId && (!linkedPayment || linkedPayment.productId !== product.productId)) return json({ message: '기존 결제의 상품이 일치하지 않습니다.' }, 409, headers);
             const applicationId = linkedPaymentId || crypto.randomUUID();
@@ -5677,7 +5678,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     const draft = official ? getOfficialPrisonDraft(kind, previous || undefined, template) : previous;
     // Documents always print the name and birth date; facility and prisoner number print only when
     // entered (user directive 2026-12-06: blank optional fields must not block issuance).
-    const missingPersonInfo = !application.studentName || !/^\d{4}-\d{2}-\d{2}$/.test(application.studentBirthDate || '');
+    const missingPersonInfo = !application.studentName || !isPrisonDate(application.studentBirthDate || '');
     const contentReady = official ? hasOfficialPrisonDraft(kind, draft) : hasPrisonDocumentContent(kind, draft?.content);
     if (missingPersonInfo) return json({ message: '교육생 성명과 생년월일을 입력해 주세요. 문서에 출력되는 항목입니다.' }, 409, headers);
     const today = prisonKoreaDate();

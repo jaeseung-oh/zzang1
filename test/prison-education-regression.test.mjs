@@ -807,7 +807,14 @@ test("관리자 직접 등록은 교육과정과 교육생 성명만 있으면 �
 test("직접 등록과 발급은 문서에 출력되는 항목(과정·성명·생년월일·교육기간)만 확인한다", () => {
   assert.match(workerSource, /if \(!info\.studentBirthDate\) return json\(\{ message: '교육생 생년월일을 입력해 주세요\./);
   assert.match(workerSource, /educationStart > educationEnd\) \{\s*return json\(\{ message: '교육 시작일과 종료일을 입력해 주세요\./);
-  assert.match(workerSource, /const missingPersonInfo = !application\.studentName \|\| !\/\^\\d\{4\}-\\d\{2\}-\\d\{2\}\$\/\.test\(application\.studentBirthDate/);
+  assert.match(workerSource, /const missingPersonInfo = !application\.studentName \|\| !isPrisonDate\(application\.studentBirthDate/);
+  assert.match(workerSource, /body\?\.paid === true && !linkedPaymentId && amount === null\) return json/);
+  assert.equal(workflow.prisonEducationPeriodComplete({ educationStart: "2026-02-30", educationEnd: "2026-02-31" }, "2026-12-06"), false);
+  assert.equal(workflow.prisonEducationPeriodComplete({ educationStart: "2026-11-18", educationEnd: "2026-12-04" }, "2026-12-06"), true);
+  const long = workflow.normalizeAdminPrisonApplication({ studyCourseId: "dui-prevention", studentName: "홍가상", applicantEmail: "모름", notes: "가".repeat(1500) });
+  assert.ok(long.notes.length <= 1500 && long.notes.endsWith("[입력 그대로 보관] 신청자 이메일: 모름"));
+  const again = workflow.normalizeAdminPrisonApplication(long);
+  assert.equal(again.notes, long.notes, "kept entries survive the next save");
   assert.doesNotMatch(workerSource, /missingFacilityInfo/, "blank facility or prisoner number does not block issuance");
   const paper = readFileSync(new URL("../lib/prison/document-paper.tsx", import.meta.url), "utf8");
   assert.match(paper, /if \(snapshot\.prisonerNumber\) person\.push/);
