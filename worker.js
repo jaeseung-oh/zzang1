@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, isPrisonDate, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, normalizeAdminPrisonApplication, isPrisonDate, prisonText, canApprovePrisonEducation, normalizePrisonApplicationRecord, isManualPrisonRegistration, isPrisonEducationApproved, prisonMaterialsReviewed, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete, prisonPeriodIssuable } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5686,8 +5686,10 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     if (missingPersonInfo) return json({ message: '교육생 성명과 생년월일을 입력해 주세요. 문서에 출력되는 항목입니다.' }, 409, headers);
     const today = prisonKoreaDate();
     // Every format: a direct registration skips material review, so the period is checked here.
-    if (!prisonEducationPeriodComplete(application, today)) {
-        return json({ message: '교육기간을 확인해 주세요. 교육 종료일이 지난 뒤 이수 승인된 건만 발급할 수 있습니다.' }, 409, headers);
+    if (!prisonPeriodIssuable(application, today)) {
+        return json({ message: isManualPrisonRegistration(application)
+            ? '교육 시작일과 종료일을 입력해 주세요. 수료증에 출력되는 항목입니다.'
+            : '교육기간을 확인해 주세요. 교육 종료일이 지난 뒤 이수 승인된 건만 발급할 수 있습니다.' }, 409, headers);
     }
     if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' ||
         !isPrisonEducationApproved(application, application.materials, application.requiredTypes) ||

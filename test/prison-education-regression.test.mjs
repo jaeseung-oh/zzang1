@@ -634,7 +634,13 @@ test("교육 종료일이 지나지 않았거나 기간이 뒤바뀐 신청은 �
   } }]);
   const prepare = () => admin("prepare?id=" + id, { kind: "completion", templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
   const patch = (data) => store.write([{ collection: "prisonApplications", id, data, version: store.read("prisonApplications", id).version }]);
-  assert.equal((await prepare()).status, 409, "end date in the future");
+  // This fixture is a direct registration: an end date in the future no longer blocks issuance.
+  assert.equal((await prepare()).status, 200, "direct registration with a future end date");
+  const online = { source: "온라인", paymentId: "order-1" };
+  assert.equal(workflow.prisonPeriodIssuable({ ...online, educationStart: "2026-11-01", educationEnd: "2999-12-07" }, "2026-12-06"), false, "online waits for the end date");
+  assert.equal(workflow.prisonPeriodIssuable({ ...online, educationStart: "2026-11-01", educationEnd: "2026-12-04" }, "2026-12-06"), true);
+  assert.equal(workflow.prisonPeriodIssuable({ educationStart: "2026-11-01", educationEnd: "2999-12-07" }, "2026-12-06"), true);
+  assert.equal(workflow.prisonPeriodIssuable({ educationStart: "2026-02-30", educationEnd: "2026-03-01" }, "2026-12-06"), false);
   patch({ educationStart: "2026-11-20", educationEnd: "2026-11-10" });
   assert.equal((await prepare()).status, 409, "start after end");
   patch({ educationStart: "2026-11-01", educationEnd: "2026-11-10" });
@@ -696,7 +702,7 @@ test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이�
   // Any document format checks the education period for a direct registration.
   const patchLegacy = (data) => store.write([{ collection: "prisonApplications", id: legacy, data, version: store.read("prisonApplications", legacy).version }]);
   patchLegacy({ educationEnd: "2999-12-31", documents: { detail: { content: { purpose: "가상", curriculum: "가상", reflection: "가상", completion: "가상" }, draftStatus: "ready" } } });
-  assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 409);
+  assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 200, "a future end date does not block a direct registration");
   patchLegacy({ educationEnd: "" });
   assert.equal((await admin("prepare?id=" + legacy, { kind: "detail" })).status, 409);
   patchLegacy({ educationEnd: "2026-11-10" });
