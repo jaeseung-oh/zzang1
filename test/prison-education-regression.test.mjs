@@ -409,3 +409,64 @@ test("공식 문서 PDF는 페이지가 실제로 렌더링된 뒤 캡처하고 
   const issueSpec = readFileSync(new URL("../tests/browser/prison-official-issue.spec.ts", import.meta.url), "utf8");
   for (const action of ["선택 문서 발급", "전체 발급문서 통합 PDF", "전체 발급문서 ZIP", "자필 작성자료 포함 ZIP"]) assert.ok(issueSpec.includes(action));
 });
+
+test("자동 양식으로 발급한 상세내역서는 정정 발급할 수 있고 구 관리자 화면 저장은 v2 항목을 지우지 않는다", async () => {
+  const { admin, verify, store } = createIsolatedWorker();
+  const workbookId = crypto.randomUUID();
+  const id = "official-correction-fixture";
+  const content = {
+    purpose: "가상 교재의 학습 목적",
+    curriculum: "가상 교재에서 행동 예방 방법을 점검하도록 구성하였음.",
+    certificateBody: "가상 교재에 근거한 과정 수료를 확인합니다.",
+    certificateSummary: "가상 교재 과정별 교육내용",
+    criteria: "가상 교재 학습, 지정 활동지 제출 및 기관의 검토",
+  };
+  store.write([
+    { collection: "prisonWorkbookVersions", id: workbookId, version: null, data: {
+      courseId: person.studyCourseId, published: true, versionLabel: "가상-v1", files: [{ id: "workbook-file" }],
+    } },
+    { collection: "prisonApplications", id, version: null, data: {
+      ...person, id, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-12345",
+      paymentStatus: "paid", approvedAt: "2024-11-12", educationStart: "2024-11-01", educationEnd: "2024-11-11",
+      studyCourseTitle: "가상 재범방지교육", workbookVersion: workbookId, productId: "prison-education-basic",
+      materials: [{ id: "file", title: "가상 작성자료", type: "반성문", reviewStatus: "reviewed" }], requiredTypes: ["반성문"], documents: {},
+    } },
+  ]);
+  assert.equal((await admin("workbook-document-template", { workbookId, reviewed: true, template: { source: "가상 교재 v1 1–4쪽", content } })).status, 200);
+  const issue = async (kind, reason) => {
+    const response = await admin("prepare?id=" + id, { kind, reason, templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE });
+    assert.equal(response.status, 200);
+    const { snapshot } = await payload(response);
+    const form = new FormData();
+    form.set("file", fakePdf());
+    form.set("mode", "issued");
+    form.set("kind", kind);
+    form.set("number", snapshot.number);
+    assert.equal((await admin("file?id=" + id, form)).status, 201);
+    return snapshot;
+  };
+  const first = await issue("detail");
+  assert.equal(first.contentSource, "가상 교재 v1 1–4쪽");
+  const saved = store.read("prisonApplications", id).data.documents.detail;
+  assert.equal(saved.automatic, true);
+  assert.equal(workflow.hasOfficialPrisonDraft("detail", saved), true);
+
+  const corrected = await issue("detail", "가상 기간 정정");
+  assert.notEqual(corrected.number, first.number);
+  assert.equal(corrected.contentSource, "가상 교재 v1 1–4쪽");
+  assert.deepEqual(await payload(await verify(first.number)), { verified: false });
+  assert.deepEqual(await payload(await verify(corrected.number)), { verified: true });
+
+  // The previous admin bundle sends only its original six fields.
+  const legacy = { purpose: "구 화면에서 수정한 목적", curriculum: content.curriculum, cbt: "", reflection: "", completion: "", extra: "" };
+  assert.equal((await admin("draft?id=" + id, { kind: "detail", content: legacy, final: true })).status, 200);
+  const afterLegacy = store.read("prisonApplications", id).data.documents.detail;
+  assert.equal(afterLegacy.content.purpose, "구 화면에서 수정한 목적");
+  assert.equal(afterLegacy.content.criteria, content.criteria);
+  assert.equal(afterLegacy.automatic, undefined);
+  assert.equal(afterLegacy.currentNumber, corrected.number);
+  // The new admin bundle sends every field, so an explicit clear still applies.
+  assert.equal((await admin("draft?id=" + id, { kind: "detail", content: { ...legacy, criteria: "" }, final: false })).status, 200);
+  assert.equal(store.read("prisonApplications", id).data.documents.detail.content.criteria, "");
+  assert.equal(store.list("prisonDocumentVersions").length, 2);
+});

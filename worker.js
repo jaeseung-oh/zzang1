@@ -5455,8 +5455,12 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 const kind = body?.kind;
                 if (!getPrisonDocumentKinds(old.productId).includes(kind)) return json({ message: '지원하지 않는 문서입니다.' }, 400, headers);
                 const prior = old.documents[kind] || {};
-                const content = Object.fromEntries(Object.keys(PRISON_TEMPLATE_FIELDS).map((key) => [key, prisonText(body.content?.[key], 22000)]));
-                patch = { documents: { ...old.documents, [kind]: { ...prior, content, draftStatus: body.final === true ? 'ready' : 'draft', updatedAt: now, updatedBy: actor,
+                // Older admin bundles send only the original fields; keep any field they omit instead of blanking it.
+                const content = Object.fromEntries(Object.keys(PRISON_TEMPLATE_FIELDS).map((key) => [key,
+                    body.content && Object.hasOwn(body.content, key) ? prisonText(body.content[key], 22000) : prisonText(prior.content?.[key], 22000)]));
+                // A manual save is no longer the reviewed workbook text, so it follows the manual draft rules.
+                const { automatic: _automatic, contentSource: _contentSource, ...manualPrior } = prior;
+                patch = { documents: { ...old.documents, [kind]: { ...manualPrior, content, draftStatus: body.final === true ? 'ready' : 'draft', updatedAt: now, updatedBy: actor,
                     createdAt: prior.createdAt || now, createdBy: prior.createdBy || actor } } };
                 before = prior.draftStatus || null;
                 after = { kind, status: patch.documents[kind].draftStatus };
@@ -5544,8 +5548,10 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
         const reservation = /^RESET-PRISON-[0-9]{8}-[0-9]{12}$/.test(number)
             ? await readPrisonRecord(env, 'prisonDocumentNumbers', number) : null;
         const old = record.data;
+        // Keep the automatic marker and workbook source so a later correction uses the same readiness rule.
         const draft = old.documents[kind] || (reservation?.data.automatic === true ? {
-            draftStatus: 'ready', content: reservation.data.snapshot.content,
+            draftStatus: 'ready', content: reservation.data.snapshot.content, automatic: true,
+            contentSource: reservation.data.snapshot.contentSource || '', createdAt: now, createdBy: actor,
         } : null);
         if (!getPrisonDocumentKinds(old.productId).includes(kind) || !old.approvedAt || !await isPrisonPaymentCurrent(env, old) ||
             !reservation || reservation.data.applicationId !== id || reservation.data.kind !== kind ||
@@ -5674,7 +5680,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
         content: draft.content,
         ...(official ? {
             prisonerNumber: application.prisonerNumber || '', facility: application.facility || '',
-            workbookLabel: workbook?.data.versionLabel || '', contentSource: previous ? '' : template?.source || '',
+            workbookLabel: workbook?.data.versionLabel || '', contentSource: previous ? (previous.automatic === true ? previous.contentSource || '' : '') : template?.source || '',
             confirmed: true, requiredMaterialsReviewed: application.requiredTypes.length > 0,
             submittedMaterials: application.materials.filter((file) => file.active !== false && file.reviewStatus === 'reviewed')
                 .map((file) => file.title || file.type || file.name),
