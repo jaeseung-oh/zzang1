@@ -1,6 +1,6 @@
 import { initialColumn } from "./lib/columns/initial";
 import { buildPaymentAttributionView, basisChannel, sanitizePackedState, sanitizeConsent, summarizeAttributionViews, ATTRIBUTION_CHANNELS, ATTRIBUTION_CHANNEL_ORDER } from "./lib/marketing/attribution-model.js";
-import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
+import { PRISON_CATEGORY, PRISON_DEFAULT_COURSES, PRISON_DOCUMENTS, getPrisonDocumentKinds, hasPrisonDocumentContent, PRISON_STAGES, PRISON_PAYMENT_METHODS, normalizePrisonApplication, prisonText, canApprovePrisonEducation, isManualPrisonRegistration, isPrisonEducationApproved, presentPrisonApplication, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS, normalizePrisonDocumentTemplate, getOfficialPrisonDraft, hasOfficialPrisonDraft, restorePrisonDocumentDrafts, PRISON_DRAFT_BACKUP, prisonKoreaDate, prisonEducationPeriodComplete } from "./lib/prison/workflow.js";
 import { getPrisonDocumentTemplate } from "./lib/prison/course-templates.js";
 
 const googleAccessTokenCache = new Map();
@@ -5242,7 +5242,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
     try {
         if (request.method === 'GET') {
             if (action === 'applications') {
-                const applications = await listPrisonRecords(env, 'prisonApplications');
+                const applications = (await listPrisonRecords(env, 'prisonApplications')).map(presentPrisonApplication);
                 return json({ applications }, 200, headers);
             }
             if (action === 'courses') return json({ courses: await listPrisonCourses(env) }, 200, headers);
@@ -5262,7 +5262,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
                     ? { ...record.data, paymentStatus: /refund/i.test(String(linked.paymentStatus || linked.status)) ? 'refunded' : 'cancelled' }
                     : record.data;
                 // The admin screen saves official drafts only when the API advertises that it keeps their fields.
-                return json({ application, history, versions, api: { officialDrafts: PRISON_OFFICIAL_TEMPLATE } }, 200, headers);
+                return json({ application: presentPrisonApplication(application), history, versions, api: { officialDrafts: PRISON_OFFICIAL_TEMPLATE } }, 200, headers);
             }
             if (action === 'file') return await downloadPrisonFile(request, env, headers, record.data, actor, url);
         }
@@ -5298,7 +5298,10 @@ async function handlePrisonAdmin(request, env, headers, url) {
             data.educationStart = prisonText(body?.educationStart, 10);
             data.educationEnd = prisonText(body?.educationEnd, 10);
             data.appliedAt = prisonText(body?.appliedAt, 10) || now;
-            await commitPrisonRecords(env, [{ collection: 'prisonApplications', id: applicationId, data, version: null }, prisonAudit(applicationId, actor, '등록', null, data.paymentStatus, reason)]);
+            // A direct registration is approved for completion when it is registered.
+            Object.assign(data, { registration: 'admin', stage: '교육 이수 승인', approvedAt: now, approvedBy: actor });
+            await commitPrisonRecords(env, [{ collection: 'prisonApplications', id: applicationId, data, version: null }, prisonAudit(applicationId, actor, '등록', null, data.paymentStatus, reason),
+                prisonAudit(applicationId, actor, '교육 이수 승인', null, data.stage, '직접 등록 건 자동 승인')]);
             return json({ id: applicationId }, 201, headers);
         }
         if (action === 'enable-courses') {
@@ -5376,7 +5379,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 if (!existing || !reason) return json({ message: '유효한 발급문서와 취소 사유를 확인해 주세요.' }, 409, headers);
                 await commitPrisonRecords(env, [
                     { collection: 'prisonDocumentNumbers', id: number, version: existing.version, data: { status: 'cancelled', cancelledAt: now, cancelledBy: actor, reason } },
-                    { collection: 'prisonApplications', id, version: record.version, data: { documents: { ...old.documents, [kind]: { ...current, currentNumber: null, currentVersion: null, cancelledAt: now } }, stage: old.approvedAt ? '교육 이수 승인' : '제출자료 검토 중', updatedAt: now } },
+                    { collection: 'prisonApplications', id, version: record.version, data: { documents: { ...old.documents, [kind]: { ...current, currentNumber: null, currentVersion: null, cancelledAt: now } }, stage: old.approvedAt || isManualPrisonRegistration(old) ? '교육 이수 승인' : '제출자료 검토 중', updatedAt: now } },
                     prisonAudit(id, actor, '발급 취소', number, null, reason),
                 ]);
                 return json({ ok: true }, 200, headers);
@@ -5385,7 +5388,7 @@ async function handlePrisonAdmin(request, env, headers, url) {
                 const info = normalizePrisonApplication({ ...body?.application, studyCourseId: old.studyCourseId });
                 if (!info || !reason) return json({ message: '신청 정보와 변경 사유를 확인해 주세요.' }, 400, headers);
                 patch = { ...info, educationStart: prisonText(body.educationStart, 10), educationEnd: prisonText(body.educationEnd, 10), assignedTo: prisonText(body.assignedTo) };
-                if (old.approvedAt && (old.studentName !== info.studentName || old.studentBirthDate !== info.studentBirthDate || old.educationStart !== patch.educationStart || old.educationEnd !== patch.educationEnd)) {
+                if (old.approvedAt && !isManualPrisonRegistration(old) && (old.studentName !== info.studentName || old.studentBirthDate !== info.studentBirthDate || old.educationStart !== patch.educationStart || old.educationEnd !== patch.educationEnd)) {
                     patch.approvedAt = null;
                     patch.stage = '제출자료 검토 중';
                 }
@@ -5559,7 +5562,7 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
             draftStatus: 'ready', content: reservation.data.snapshot.content, automatic: true,
             contentSource: reservation.data.snapshot.contentSource || '', createdAt: now, createdBy: actor,
         } : null);
-        if (!getPrisonDocumentKinds(old.productId).includes(kind) || !old.approvedAt || !await isPrisonPaymentCurrent(env, old) ||
+        if (!getPrisonDocumentKinds(old.productId).includes(kind) || !(old.approvedAt || isManualPrisonRegistration(old)) || !await isPrisonPaymentCurrent(env, old) ||
             !reservation || reservation.data.applicationId !== id || reservation.data.kind !== kind ||
             reservation.data.status !== 'reserved' || reservation.data.recordVersion !== record.version || !draft || draft.draftStatus !== 'ready') {
             return json({ message: '승인된 최신 초안을 다시 불러와 발급해 주세요.' }, 409, headers);
@@ -5674,8 +5677,8 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
     if (official && !prisonEducationPeriodComplete(application, today)) {
         return json({ message: '교육기간을 확인해 주세요. 교육 종료일이 지난 뒤 이수 승인된 건만 발급할 수 있습니다.' }, 409, headers);
     }
-    if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' || !application.approvedAt ||
-        !canApprovePrisonEducation(application, application.materials, application.requiredTypes) ||
+    if (!getPrisonDocumentKinds(application.productId).includes(kind) || draft?.draftStatus !== 'ready' ||
+        !isPrisonEducationApproved(application, application.materials, application.requiredTypes) ||
         (draft.currentNumber && !reason) || missingFacilityInfo || !contentReady) {
         return json({ message: '이수 승인과 최종 저장된 문서 내용을 확인해 주세요. 재발급에는 사유가 필요합니다.' }, 409, headers);
     }

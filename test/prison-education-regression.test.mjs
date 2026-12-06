@@ -318,7 +318,9 @@ test("기본·심화 온라인 주문에서 가족과 변호인 대리 신청을
 });
 
 test("공식 수용자교육 발급은 배정된 교재의 검토 양식을 사용하고 기존 초안과 발급 이력을 보존한다", async () => {
-  const { admin, verify, store } = createIsolatedWorker();
+  const { admin, verify, store, isolated } = createIsolatedWorker();
+  // An online checkout application, so the approval and material review steps apply; the payment check is stubbed.
+  isolated.isPrisonPaymentCurrent = async (_, row) => row.paymentStatus === "paid";
   const workbookId = crypto.randomUUID();
   const id = "official-document-fixture";
   const content = {
@@ -329,7 +331,7 @@ test("공식 수용자교육 발급은 배정된 교재의 검토 양식을 사�
     criteria: "가상 교재 학습, 지정 활동지 제출 및 기관의 검토",
   };
   let application = {
-    ...person, id, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-12345",
+    ...person, id, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-12345", source: "온라인", paymentId: id,
     paymentStatus: "paid", approvedAt: "2024-11-12", educationStart: "2024-11-01", educationEnd: "2024-11-11",
     studyCourseTitle: "가상 재범방지교육", workbookVersion: workbookId, productId: "prison-education-advanced",
     materials: [{ id: "file", title: "가상 작성자료", type: "반성문", reviewStatus: "reviewed" }],
@@ -643,4 +645,56 @@ test("교육 종료일이 지나지 않았거나 기간이 뒤바뀐 신청은 �
   assert.equal(workflow.prisonEducationPeriodComplete({ educationStart: "2026-12-01", educationEnd: "2026-12-07" }, "2026-12-06"), false);
   assert.equal(workflow.prisonEducationPeriodComplete({ educationStart: "2026-12-01", educationEnd: "2026-12-07" }, "2026-12-07"), true);
   assert.match(snapshot.content.certificateBody, /^위 사람은 본 기관에서 실시한 「재산범죄 재범방지교육」 과정에 참여하여/);
+});
+
+test("관리자가 직접 등록한 교육생은 등록과 동시에 교육 이수 승인되고 온라인 신청은 기존 승인 절차를 유지한다", async () => {
+  const { admin, store } = createIsolatedWorker();
+  const official = { templateVersion: workflow.PRISON_OFFICIAL_TEMPLATE };
+  const create = await admin("create", {
+    application: { ...person, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-1" },
+    productId: "prison-education-basic", source: "계좌이체", paidAmount: 299000, paid: true,
+    educationStart: "2026-11-01", educationEnd: "2026-11-21", reason: "가상 직접 등록",
+  });
+  assert.equal(create.status, 201);
+  const { id } = await payload(create);
+  const stored = store.read("prisonApplications", id).data;
+  assert.equal(stored.registration, "admin");
+  assert.equal(stored.stage, "교육 이수 승인");
+  assert.ok(stored.approvedAt);
+  const detail = await payload(await admin("application?id=" + id));
+  assert.ok(detail.history.some((row) => row.action === "교육 이수 승인" && row.reason === "직접 등록 건 자동 승인"));
+  // No written materials and no approval step: both documents are issued straight away.
+  for (const kind of ["completion", "detail"]) {
+    const prepared = await admin("prepare?id=" + id, { kind, ...official });
+    assert.equal(prepared.status, 200, kind);
+  }
+  // Changing the period keeps a direct registration approved.
+  const info = await admin("info?id=" + id, { application: { ...person, deliveryType: "교정시설", facility: "가상 수용기관", prisonerNumber: "A-1" },
+    educationStart: "2026-11-02", educationEnd: "2026-11-22", reason: "기간 정정" });
+  assert.equal(info.status, 200);
+  assert.ok(store.read("prisonApplications", id).data.approvedAt);
+
+  // Registered before this change: no payment ID, stage before approval. Shown and issued as approved, record unchanged.
+  const legacy = "legacy-manual";
+  store.write([{ collection: "prisonApplications", id: legacy, version: null, data: {
+    ...person, id: legacy, source: "계좌이체", paymentId: null, stage: "신청 접수", approvedAt: null, paymentStatus: "paid",
+    educationStart: "2026-11-01", educationEnd: "2026-11-10", studyCourseTitle: "재산범죄 재범방지교육", workbookVersion: "",
+    productId: "prison-education-basic", materials: [], requiredTypes: ["반성문"], documents: {},
+  } }]);
+  assert.equal((await payload(await admin("application?id=" + legacy))).application.stage, "교육 이수 승인");
+  assert.ok((await payload(await admin("applications"))).applications.some((row) => row.id === legacy && row.stage === "교육 이수 승인"));
+  assert.equal(store.read("prisonApplications", legacy).data.stage, "신청 접수");
+  assert.equal((await admin("prepare?id=" + legacy, { kind: "completion", ...official })).status, 200);
+
+  // A direct registration still needs payment confirmed before issuance.
+  const unpaid = await payload(await admin("create", { application: person, productId: "prison-education-basic", source: "계좌이체", paidAmount: 0,
+    educationStart: "2026-11-01", educationEnd: "2026-11-10", reason: "가상 미입금 등록" }));
+  assert.equal((await admin("prepare?id=" + unpaid.id, { kind: "completion", ...official })).status, 409);
+
+  // Online checkout applications keep the approval step and material review.
+  const online = { source: "온라인", paymentId: "order-1", approvedAt: null, paymentStatus: "paid", educationStart: "2026-11-01", educationEnd: "2026-11-10", stage: "신청 접수" };
+  assert.equal(workflow.isManualPrisonRegistration(online), false);
+  assert.equal(workflow.isPrisonEducationApproved(online, [], ["반성문"]), false);
+  assert.equal(workflow.presentPrisonApplication(online).stage, "신청 접수");
+  assert.equal(workflow.isPrisonEducationApproved({ ...online, approvedAt: "2026-11-11" }, [{ type: "반성문", reviewStatus: "reviewed" }], ["반성문"]), true);
 });

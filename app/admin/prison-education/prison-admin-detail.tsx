@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import PrisonApplicationFields, { type PrisonApplicationFieldsValue } from "@/app/components/prison-application-fields";
 import { formatApplicationKrw } from "@/lib/course/application-products";
 import { getPrisonDocumentTemplate, prisonFieldSections } from "@/lib/prison/course-templates";
-import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, canApprovePrisonEducation, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
+import { PRISON_DOCUMENTS, PRISON_STAGES, getPrisonDocumentKinds, isManualPrisonRegistration, isPrisonEducationApproved, getOfficialPrisonDraft, restorePrisonDocumentDrafts, prisonEducationPeriodComplete, prisonKoreaDate, hasOfficialPrisonDraft, PRISON_OFFICIAL_TEMPLATE, PRISON_TEMPLATE_FIELDS } from "@/lib/prison/workflow";
 import { buildPrisonPdf, prisonDocumentFields, prisonOpinionFields, type PrisonDocumentKind, type PrisonDraftFields } from "@/lib/prison/pdf";
 import {
   callPrisonApi, downloadPrisonBlob, prisonFilePath, safeFilename,
@@ -100,10 +100,12 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
   const kinds = getPrisonDocumentKinds(record.productId);
   const missing = kinds.filter((kind) => !record.documents[kind]?.currentVersion);
   const template = getPrisonDocumentTemplate(record, book);
-  const approved = Boolean(record.approvedAt && canApprovePrisonEducation(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes));
+  const manual = isManualPrisonRegistration(record);
+  const approved = isPrisonEducationApproved(record, record.materials.map((file) => ({ ...file, type: file.type || "" })), record.requiredTypes);
+  const paid = record.paymentStatus === "paid";
   const facilityChecked = record.deliveryType !== "교정시설" || Boolean(record.facility && record.prisonerNumber);
   const periodComplete = prisonEducationPeriodComplete(record);
-  const preparable = (kind: PrisonDocumentKind) => approved && facilityChecked && periodComplete &&
+  const preparable = (kind: PrisonDocumentKind) => approved && paid && facilityChecked && periodComplete &&
     hasOfficialPrisonDraft(kind, getOfficialPrisonDraft(kind, record.documents[kind], template));
   const selectedMissing = missing.filter((kind) => selected.includes(kind));
   const canBatch = selectedMissing.length > 0 && selectedMissing.every(preparable);
@@ -236,10 +238,12 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
             <select name="stage" className={inputClass} defaultValue={record.stage}>{PRISON_STAGES.slice(0, 8).filter((stage) => stage !== "교재 발송 완료").map((stage) => <option key={stage}>{stage}</option>)}</select>
             <Field name="reason" label="변경 사유" required /><button className={buttonClass} disabled={busy}>상태 저장</button>
           </form>
-          <form className="grid gap-3 rounded-lg border border-slate-200 p-4" onSubmit={(event) => void mutate("approve", fieldsFrom(event), "교육 이수를 승인했습니다.")}>
+          {manual ? <div className="grid content-start gap-2 rounded-lg border border-slate-200 p-4">
+            <h3 className="font-bold">교육 이수 승인</h3><p className="text-sm text-slate-700">직접 등록한 교육생은 등록과 동시에 교육 이수 승인으로 처리됩니다. 별도 승인 절차가 필요 없습니다.</p>
+          </div> : <form className="grid gap-3 rounded-lg border border-slate-200 p-4" onSubmit={(event) => void mutate("approve", fieldsFrom(event), "교육 이수를 승인했습니다.")}>
             <h3 className="font-bold">교육 이수 승인</h3><p className="text-sm text-slate-700">결제 확인과 교육기간, 필수 제출자료의 검토가 완료되어야 합니다. 필수 자료 {record.requiredTypes.join(", ") || "과정 공통"}.</p>
             <Field name="reason" label="이수 승인 근거" required /><button className={primaryClass} disabled={busy || record.paymentStatus !== "paid"}>교육 이수 승인</button>
-          </form>
+          </form>}
         </div>
         <form className="grid gap-3 rounded-lg border border-slate-200 p-4 sm:grid-cols-2" onSubmit={(event) => {
           event.preventDefault();
@@ -273,6 +277,7 @@ export default function PrisonAdminDetail({ id, courses }: { id: string; courses
           <p>{record.studentName} · {dateOnly(record.studentBirthDate)} · {record.facility || "수용기관 미등록"} · {record.prisonerNumber || "수용번호 없음"}</p>
           <p>{record.studyCourseTitle} · {record.productTitle} · {dateOnly(record.educationStart)} ~ {dateOnly(record.educationEnd)}</p>
           {!facilityChecked && <p role="status">교정시설 신청 건은 수용기관과 수용번호를 확인해 주세요.</p>}
+          {!paid && <p role="status">결제상태가 결제 완료여야 발급할 수 있습니다. 결제정보 탭에서 입금 확인 후 결제 완료로 바꿔 주세요.</p>}
           {!periodComplete && <p role="status">교육기간({record.educationStart || "시작일 없음"} ~ {record.educationEnd || "종료일 없음"})이 끝난 뒤에 정식 발급할 수 있습니다. 미리보기는 가능합니다.</p>}
         </div>
         <fieldset className="flex flex-wrap gap-3">
