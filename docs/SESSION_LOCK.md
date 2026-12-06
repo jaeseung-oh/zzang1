@@ -77,3 +77,4 @@
 | 2026-12-06 | Claude Code | 광고 결제 원장 유입경로 세분화 운영 반영 (API Worker c4d5914b, dec06a, 라우터 251200e2) | 정상 완료 |
 | 2026-12-06 | Claude Code | 광고 원장 구글 검색광고 파란색 dec06b 운영 반영 | 정상 완료 |
 | 2026-12-06 | Claude Code | Codex·Claude Code 자동 협업 환경 구축 (scripts/ai-collab, Hook, bubblewrap 복구) | 정상 완료 |
+| 2026-12-06 | Codex | 공개 SEO 및 협업 재검증 | 격리 브랜치에 기록. 운영 칼럼 API 503으로 배포 보류 |
