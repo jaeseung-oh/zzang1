@@ -64,8 +64,9 @@ function PrisonPaper({ snapshot, preview, onReady }: {
   const sections = fields.flatMap(([key, heading]) => prisonFieldSections(content[key], heading))
     .map((section, index) => opinion ? section : { ...section, heading: `${index + 1}) ${section.heading}` });
   const confirmation = [
-    ...(snapshot.confirmed ? ["전문교재 기반 서면교육 참여 및 기관 교육 이수 승인 확인"] : ["기관 교육 이수 승인 확인 전"]),
-    ...(snapshot.requiredMaterialsReviewed ? ["과정별 필수 작성자료 제출 및 검토 완료 확인"] : []),
+    // Plain wording for written self-study (user directive 2026-12-07); the submitted-material review
+    // is part of this one line.
+    ...(snapshot.confirmed ? ["서면교육 및 작성내용 확인 완료"] : ["서면교육 및 작성내용 확인 전"]),
     ...(!opinion && content.completion ? [content.completion] : []),
   ];
   return <DetailPages title={opinion ? snapshot.title : undefined} sections={sections} bullets={false}
