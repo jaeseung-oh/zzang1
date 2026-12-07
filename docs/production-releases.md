@@ -16,7 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
-## 2026-12-07 Prison course order by estimated demand (dec07order)
+## 2026-12-07 Main page course icon order and intro line (general dec07home, dec07home2)
+
+| Field | Record |
+| --- | --- |
+| Time | dec07home ~12:05 UTC, dec07home2 ~12:25 UTC (Claude Code) |
+| Source | Pages `d3008ad` then `8495651`; router `13f199f` then `1944fd8`. Clean clones. |
+| Scope | Main page 사건유형별 교육 안내: intro line now 국내 최대 규모, 21개 사건유형별 재범방지교육과정을 운영합니다. 내 사건 유형을 선택해 교육내용을 확인하세요. PC and mobile icon grids share `lib/course/home-course-order.ts` (estimated demand; first eight keep the mobile grid's earlier priority). Prison course order restored (`fd7bc07`; API back on `8e423b16`, same code). |
+| Build | `prepare-pages --general-release-id dec07home2`. Artifact SHA-256 `706f233c11068b96a7f513d684e0686b72e5d32189ae5ae93c86f48b3f7bcaa1`. Browser 104/104, no retries. (dec07home `79395c96…`, 104/104.) |
+| Pages | General fixed origin `5a51b599-7b5a-4c63-ad14-bca215f966f2` (dec07home2). dec07home `f3f4bda6` kept as asset origin. Canonical `4c92e156` unchanged. |
+| Workers | Router `017f482d-b7ee-4605-9fc5-a1ca038eda47` 100% (alias `dec07home2`), `GENERAL_ASSET_ORIGINS` adds dec07home and dec07home2. API `8e423b16` 100%. |
+| Tests | Static 407/407. Live main page PC and mobile: new intro, same 21-icon order, no page errors. Route audit 24/24. |
+| Rollback | Router `--promote-version 129cf902-647b-4d8e-b91e-f48b714188c6` (dec07home) or `bb7a516f-81e1-43cb-85c5-8308a8652fd7` (dec07col main page). |
+
+## 2026-12-07 Prison course order by estimated demand (dec07order, reverted)
 
 | Field | Record |
 | --- | --- |
