@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { homeCourseRank } from "@/lib/course/home-course-order";
 import Link from "next/link";
 import BusinessInquiry from "./components/business-inquiry";
 import { buttonClass } from "@/app/components/ui/button-styles";
@@ -1338,22 +1339,8 @@ function MobileHomePage({
   );
 }
 
-const homeCourseOrder = [
-  "dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "violence-prevention", "fraud-prevention",
-  "drug-rehab-prevention", "gambling-relapse-prevention", "unlicensed-driving-prevention", "voice-phishing-prevention",
-  "prostitution-prevention", "hangover-driving-prevention", "digital-crime", "reckless-retaliatory-driving-prevention",
-  "property-crime-prevention", "domestic-violence-prevention", "defamation-insult-prevention", "obstruction-public-duty-prevention",
-  "school-violence-prevention", "gambling-venue-prevention", "corporate-crime-prevention", "legal-compliance-awareness",
-];
-
-function homeCourseRank(id: string) {
-  const rank = homeCourseOrder.indexOf(id);
-  return rank === -1 ? homeCourseOrder.length : rank;
-}
-
 export default function HomePage() {
-  // Main page course icons, roughly most purchased first (user directive 2026-12-07; an estimate, not
-  // counted from payment records). Courses missing from the list keep their catalog order at the end.
+  // Main page course icons follow the shared order in lib/course/home-course-order.ts.
   const listedCourses = [...platformCourseCategories].sort((a, b) => homeCourseRank(a.id) - homeCourseRank(b.id));
   const duiCourse =
     listedCourses.find((course) => course.id === "dui") || listedCourses[0];

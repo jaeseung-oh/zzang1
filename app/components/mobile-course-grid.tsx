@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { homeCourseRank } from "@/lib/course/home-course-order";
 import { type ReactNode } from "react";
 import CourseGuideLink from "./course-guide-link";
 import { publicCourseGuide } from "@/lib/course/public-course-guide";
 
 type MobileCourse = { id: string; slug: string; shortTitle: string };
 
-const priorityIds = ["dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "violence-prevention", "fraud-prevention", "prostitution-prevention", "voice-phishing-prevention", "gambling-relapse-prevention"];
 
 const courseImageSrc: Record<string, string> = {
   "property-crime-prevention": "/images/%EC%9E%AC%EC%82%B0%EB%B2%94%EC%A3%84.png",
@@ -43,10 +43,7 @@ export function CourseIcon({ id }: { id: string }) {
 }
 
 export default function MobileCourseGrid({ courses }: { courses: MobileCourse[] }) {
-  const ordered = [...courses].sort((a, b) => {
-    const ai = priorityIds.indexOf(a.id); const bi = priorityIds.indexOf(b.id);
-    return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
-  });
+  const ordered = [...courses].sort((a, b) => homeCourseRank(a.id) - homeCourseRank(b.id));
   return <section id="mobile-course-grid" className="scroll-mt-24 bg-[#F5F7FA] px-3 py-8 md:hidden" aria-labelledby="mobile-course-title">
     <div className="mx-auto max-w-md">
       <h2 id="mobile-course-title" className="text-[22px] font-black tracking-[-0.025em] text-[#16243A]">사건유형을 선택하세요</h2>
