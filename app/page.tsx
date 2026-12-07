@@ -1338,8 +1338,23 @@ function MobileHomePage({
   );
 }
 
+const homeCourseOrder = [
+  "dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "violence-prevention", "fraud-prevention",
+  "drug-rehab-prevention", "gambling-relapse-prevention", "unlicensed-driving-prevention", "voice-phishing-prevention",
+  "prostitution-prevention", "hangover-driving-prevention", "digital-crime", "reckless-retaliatory-driving-prevention",
+  "property-crime-prevention", "domestic-violence-prevention", "defamation-insult-prevention", "obstruction-public-duty-prevention",
+  "school-violence-prevention", "gambling-venue-prevention", "corporate-crime-prevention", "legal-compliance-awareness",
+];
+
+function homeCourseRank(id: string) {
+  const rank = homeCourseOrder.indexOf(id);
+  return rank === -1 ? homeCourseOrder.length : rank;
+}
+
 export default function HomePage() {
-  const listedCourses = platformCourseCategories;
+  // Main page course icons, roughly most purchased first (user directive 2026-12-07; an estimate, not
+  // counted from payment records). Courses missing from the list keep their catalog order at the end.
+  const listedCourses = [...platformCourseCategories].sort((a, b) => homeCourseRank(a.id) - homeCourseRank(b.id));
   const duiCourse =
     listedCourses.find((course) => course.id === "dui") || listedCourses[0];
   const { basic, advanced } = getMainProductPair(duiCourse);
@@ -1490,7 +1505,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <SectionTitle
                 title="사건유형별 교육 안내"
-                body="내 사건 유형에 맞는 교육 목적을 확인한 뒤 상세페이지에서 교육내용을 살펴보세요."
+                body="국내 최대 규모, 21개 사건유형별 재범방지교육과정을 운영합니다. 내 사건 유형을 선택해 교육내용을 확인하세요."
                 className="max-w-2xl"
               />
               <Link
