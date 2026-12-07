@@ -16,6 +16,24 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-07 Prison course order by estimated demand (dec07order)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-07 ~12:10 UTC (Claude Code) |
+| Source | `d835a5a` (`lib/prison/workflow.js` `PRISON_DEFAULT_COURSES` order only), clean `main`. |
+| Scope | Prison application screens list courses in the API order; reordered to an estimate of demand (payment records were not readable from this workspace). Pages and router unchanged; the prison page swaps to the API order after load. |
+| Workers | API `reset-edu-kakao-auth` `4f5718a8-2f61-4758-8480-d415a9bea5bd` 100% (alias `prison-order`). |
+| Tests | Static 407/407. Preview: courses 21 in new order, admin 403 without auth, `/api/me` 200. Live `/prison-education/` PC and mobile show the new order. |
+| Rollback | API `--promote-version 8e423b16-b81a-41d5-9c4a-f670f93dbbb3`. |
+
+## 2026-12-07 Google Ads purchase conversion review (no deployment)
+
+| Field | Record |
+| --- | --- |
+| Source | `5ef0df8`: `docs/google-ads-conversion.md`, `scripts/verify-live-ads-conversion.mjs`. No production change. |
+| Result | Live general (`9a7abc3b`) and prison (`4c92e156`) completion bundles already send `AW-18408125908/8QAaCN7_lMUdENTr1slE` (the "구매 (2)" snippet). Live check PC and mobile: one event, label/value/KRW/SHA-256 transaction ID match, no repeat on reload or revisit, none for unpaid virtual accounts, Naver purchase beacon once. Google requests were answered locally and never reached Google Ads. |
+
 ## 2026-12-07 Prison reissue uses current course text; plain confirmation line (dec07re)
 
 | Field | Record |
