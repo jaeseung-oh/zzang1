@@ -484,7 +484,13 @@ test("자동 양식으로 발급한 상세내역서는 정정 발급할 수 있�
 });
 
 const writtenEducation = (text) => text.replaceAll("강의 내용을", "교재 내용을").replaceAll("강의의", "교재의")
-  .replaceAll("인지행동대본에서", "인지행동 교재에서").replaceAll("준법의식대본에서", "준법의식 교재에서");
+  .replaceAll("인지행동대본에서", "인지행동 교재에서").replaceAll("준법의식대본에서", "준법의식 교재에서")
+  .replaceAll("해당 행동기술을 교육에서 설명하였음.", "해당 행동기술은 작성자료를 통해 스스로 적용해 보도록 하였음.")
+  .replaceAll("교육에서 설명한", "교재에서 설명한").replaceAll("교육에서 설명하였", "교재에서 학습하도록 하였")
+  .replaceAll("준법의식교육에서는", "준법의식 교재에서는").replaceAll("준법의식 교육에서는", "준법의식 교재에서는")
+  .replaceAll("의사소통 교육에서는", "의사소통 단원에서는").replaceAll("인지행동교육을 통해", "인지행동 교재를 통해")
+  .replaceAll("하는 교육을 실시하였", "하도록 구성하였").replaceAll("도록 교육하였", "도록 구성하였").replaceAll("도록 설명하였", "도록 안내하였")
+  .replaceAll("교육하였", "학습하도록 하였").replaceAll("설명하였", "살펴보도록 하였");
 
 test("21개 수용자교육 과정 모두 제공된 수용자 교재 문구 또는 기존 온라인 공식 문서 문구만으로 수료증과 상세내역서를 자동 생성한다", () => {
   // Supplied prison workbook text: 재산범죄 8 areas in order, both certificate bodies verbatim.
@@ -513,6 +519,8 @@ test("21개 수용자교육 과정 모두 제공된 수용자 교재 문구 또�
     }
     assert.equal(lines, source.length, course.id + " every course paragraph is used once");
     assert.doesNotMatch(JSON.stringify(template.content), /강의|대본|동영상|온라인 교육/);
+    // Written self-study: the documents must not say the center taught or explained in person.
+    assert.doesNotMatch(JSON.stringify(template.content), /교육하였|설명하였|교육을 실시|교육에서/, course.id);
     const online = basicCompletionCertificateBodies[course.id === "digital-crime-prevention" ? "digital-crime" : course.id];
     if (supplied) assert.equal(template.content.certificateBody, supplied.certificateBody, course.id + " supplied certificate text is used verbatim");
     else if (online) assert.equal(template.content.certificateBody, online.replace("」 과정에 참여하여", "」 전문교재 기반 서면교육 과정에 참여하여"));
