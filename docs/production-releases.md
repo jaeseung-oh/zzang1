@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-07 Prison completion detail wording for written self-study (dec07txt)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-07 09:36 UTC (Claude Code) |
+| Source | API and Pages `dc0d63e642c3218e0c64cdf88fb5f56522423203`, router `be0101acfe4205861796b7a18b593bb4dbc8bd3d`, clean `main`. |
+| Scope | Prison completion detail text no longer says the center taught or explained in person (교육하였음, 설명하였음, 교육을 실시하였음, ~교육에서). 재산범죄 text reworded by hand in `lib/prison/course-content.js`; the other 20 prison courses convert the online-course verbs in `writtenEducation` (`lib/prison/course-templates.js`). Online course documents unchanged. Already issued documents and saved drafts keep their stored text. |
+| Build | `prepare-pages --prison-release-id dec07txt`, Node 22.21.1. Artifact SHA-256 `a02e60915c62ceea9db561f6f9ff87553a3ec93269f13260b66062886f7aef40`. Evidence `~/.local/state/resetedu/release-evidence/{api-dec07txt-preview,api-dec07txt-promote,prison-dec07txt-pages,prison-dec07txt-router-preview,prison-dec07txt-router-promote}`. |
+| Pages | Prison admin fixed origin `fd90084d-ebaf-4538-aa81-80caa1a396f9` (branch `prison-dec07txt`). Canonical and prison public origin `4c92e156` unchanged. |
+| Workers | API `reset-edu-kakao-auth` `440adfaf-007d-4c4e-9440-77f65a2e78d1` 100% (alias `prison-txt`). Router `resetedu-home-card-release` `1d8d1c66-f5ad-4b71-b69c-ce7023fe398c` 100% (alias `prison-dec07txt`), `PRISON_ADMIN_PAGES_ORIGIN=fd90084d`, asset fallback adds fd90084d before 7093f01e. |
+| Tests | Static 407/407. Browser 104 (103 + 1 passed on retry), 0 skipped, 0 failed. API preview: public 200 and admin 403 without auth, same as production. Live: route audit 24/24 (only `/admin/prison-education/` moved to webpack `253d9ac26abbe692`), new admin chunk 200 and 304 on revalidation, prior `7093f01e` admin chunk still 200. No real issuance. |
+| Rollback | Router `--promote-version a41886d6-a9ac-45f8-9f8a-398034c53daf` (admin `7093f01e`; config `releases/home-cards/wrangler.prison-dec07txt-rollback.toml` also keeps the new assets), then API `--promote-version db2c6e6a-9050-4af2-8c87-f60d86d8322e` if needed. |
+
 ## 2026-12-06 Prison admin issuance and reload stability (dec07iss)
 
 | Field | Record |
