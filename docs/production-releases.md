@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-07 Prison reissue uses current course text; plain confirmation line (dec07re)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-07 10:30 UTC (Claude Code) |
+| Source | API `26013db` + `42b9bb0` (deployed at `42b9bb07e121e51eaa241830104166029ec5cf70`), Pages `42b9bb0`, router `821ccc18549aba33218c0359d67736768fdc5bc4`, clean `main`. |
+| Scope | (1) A first automatic issuance stores the text as a draft with `automatic: true`, and reissues reused it, so dec07txt wording never reached reissued documents. `getOfficialPrisonDraft` now returns the current course template for automatic drafts, and the upload handler records the issued text on them. Admin-saved drafts (no marker) keep their text. (2) Detail confirmation lines replaced by one line 서면교육 및 작성내용 확인 완료 (확인 전 before approval), `lib/prison/document-paper.tsx`. |
+| Build | `prepare-pages --prison-release-id dec07re`, Node 22.21.1. Artifact SHA-256 `60a10a07e5ccf54eb6aa9d11e160ca40111dfd5aa391fceb681dbb84437c11bf`. Evidence `~/.local/state/resetedu/release-evidence/{api-dec07re-*,prison-dec07re-*}`. |
+| Pages | Prison admin fixed origin `81653146-468e-4b51-9a73-6ac32c8ccfaf` (branch `prison-dec07re`). Canonical `4c92e156` unchanged. |
+| Workers | API `8e423b16-b81a-41d5-9c4a-f670f93dbbb3` 100% (alias `prison-re`). Router `bb7a516f-81e1-43cb-85c5-8308a8652fd7` 100% (alias `prison-dec07re`), admin origin `81653146`, asset fallback adds it before fd90084d. |
+| Tests | Static 407/407 (new reissue test fails on the previous code). Browser 104 (103 + 1 retry), 0 skipped or failed. Live route audit 24/24, new and previous admin chunks 200. Codex review not run: usage limit. No real issuance. |
+| Rollback | Router `--promote-version 1d8d1c66-f5ad-4b71-b69c-ce7023fe398c`, API `--promote-version 440adfaf-007d-4c4e-9440-77f65a2e78d1`. |
+
 ## 2026-12-07 Prison completion detail wording for written self-study (dec07txt)
 
 | Field | Record |
