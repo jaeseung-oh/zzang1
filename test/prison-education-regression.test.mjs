@@ -462,8 +462,19 @@ test("자동 양식으로 발급한 상세내역서는 정정 발급할 수 있�
   const saved = store.read("prisonApplications", id).data.documents.detail;
   assert.equal(saved.automatic, true);
   assert.equal(workflow.hasOfficialPrisonDraft("detail", saved), true);
+  // Issued before a wording fix: the stored automatic draft holds the old text. A corrected reissue
+  // uses the course's current text (user directive 2026-12-07) and records it on the draft.
+  const outdated = { ...saved.content, curriculum: "### 가상 영역\n이전 문구로 교육하였음." };
+  store.write([{ collection: "prisonApplications", id, data: { documents: { detail: { ...saved, content: outdated } } },
+    version: store.read("prisonApplications", id).version }]);
+  assert.equal(workflow.getOfficialPrisonDraft("detail", { ...saved, content: outdated }, { source: "s", content }).content.curriculum, content.curriculum);
+  assert.equal(workflow.getOfficialPrisonDraft("detail", { draftStatus: "ready", content: outdated }, { source: "s", content }).content.curriculum, outdated.curriculum,
+    "a draft an admin saved keeps its own text");
 
   const corrected = await issue("detail", "가상 기간 정정");
+  assert.equal(corrected.content.curriculum, content.curriculum);
+  assert.equal(store.read("prisonApplications", id).data.documents.detail.content.curriculum, content.curriculum);
+  assert.equal(store.read("prisonApplications", id).data.documents.detail.automatic, true);
   assert.notEqual(corrected.number, first.number);
   assert.equal(corrected.contentSource, "가상 교재 v1 1–4쪽");
   assert.deepEqual(await payload(await verify(first.number)), { verified: false });

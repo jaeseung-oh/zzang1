@@ -5575,11 +5575,14 @@ async function uploadPrisonFile(request, env, headers, id, actor) {
         const previousNumber = draft.currentNumber;
         const previous = previousNumber && await readPrisonRecord(env, 'prisonDocumentNumbers', previousNumber);
         await prisonObjectRequest(env, path, { file });
-        const documents = { ...old.documents, [kind]: { ...draft, currentVersion: fileId, currentNumber: number, issuedAt: now } };
+        // An automatic draft records the text it was issued with, which may be newer course wording.
+        const issuedDraft = draft.automatic === true ? { ...draft, content: reservation.data.snapshot.content,
+            contentSource: reservation.data.snapshot.contentSource || draft.contentSource || '' } : draft;
+        const documents = { ...old.documents, [kind]: { ...issuedDraft, currentVersion: fileId, currentNumber: number, issuedAt: now } };
         const allIssued = getPrisonDocumentKinds(old.productId).every((type) => documents[type]?.currentVersion);
         await commitPrisonRecords(env, [
             { collection: 'prisonApplications', id, version: record.version, data: { documents, updatedAt: now, ...(allIssued ? { stage: '문서 발급 완료' } : {}),
-                [PRISON_DRAFT_BACKUP]: { ...(old[PRISON_DRAFT_BACKUP] || {}), [kind]: { content: draft.content, updatedAt: draft.updatedAt || now } } } },
+                [PRISON_DRAFT_BACKUP]: { ...(old[PRISON_DRAFT_BACKUP] || {}), [kind]: { content: issuedDraft.content, updatedAt: draft.updatedAt || now } } } },
             { collection: 'prisonDocumentVersions', id: fileId, version: null, data: {
                 ...header, applicationId: id, kind, number, issuedAt: now, issuerUid: actor, snapshot: reservation.data.snapshot,
                 reason: reservation.data.reason, previousNumber: previousNumber || null,
@@ -5712,7 +5715,7 @@ async function preparePrisonDocument(env, headers, record, kind, reason, actor, 
         content: draft.content,
         ...(official ? {
             prisonerNumber: application.prisonerNumber || '', facility: application.facility || '',
-            workbookLabel: workbook?.data.versionLabel || '', contentSource: previous ? (previous.automatic === true ? previous.contentSource || '' : '') : template?.source || '',
+            workbookLabel: workbook?.data.versionLabel || '', contentSource: previous ? (previous.automatic === true ? draft.contentSource || '' : '') : template?.source || '',
             confirmed: true, requiredMaterialsReviewed: prisonMaterialsReviewed(application.materials, application.requiredTypes),
             submittedMaterials: application.materials.filter((file) => file.active !== false && file.reviewStatus === 'reviewed')
                 .map((file) => file.title || file.type || file.name),
