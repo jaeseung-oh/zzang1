@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-08 Organic search SEO (general dec08seo)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-08 08:33 UTC router promote (Claude Code) |
+| Source | Pages `1bf333a9e633647c567cfcda0997b51fac5f2842` (SEO commits `9f8ccb6`..`c1b179b`), router `1ff4bab82468b6c38f6a1258fb3239faca3af8d4`. Clean clone, `main`. |
+| Scope | Removed claims of 시험평가결과서 and 충동조절교육; replaced 국내 최대 규모 intro line; favicon/icon/logo; home title, description, EducationalOrganization + WebSite JSON-LD; per-course titles/descriptions (`lib/seo/course-seo.ts`), Course + BreadcrumbList JSON-LD and related-column links on course pages; five new columns; `seo:check` and content tests; `docs/seo/`. No change to checkout, payment, auth, admin, prison or ad conversion code. |
+| Build | `prepare-pages --general-release-id dec08seo`, Node 22.21.1. Artifact SHA-256 `a9d55f2cc64cf52a375903cf50ce5b3882b3daf0f2a0322143fb18599b24abe3`. Browser 104/104, no retries. Evidence `~/.local/state/resetedu/release-evidence/general-dec08seo{,-router-preview,-router-promote}`. |
+| Pages | General fixed origin `038dc6c5-fcd0-4442-958c-3065195f3ab6` (branch `general-dec08seo`). Canonical `4c92e156` unchanged. |
+| Workers | Router `00cb3476-7145-4458-bce2-327ff8c88809` 100% (alias `dec08seo`); `GENERAL_ASSET_ORIGINS` keeps all prior general origins and adds dec08seo. API `8e423b16` unchanged. |
+| Tests | Static 412/412. `seo:check` on artifact: 41 URLs, 0 errors, 6 warnings (short legal-page descriptions, two H1 on `/courses/`). Live: 41/41 sitemap URLs 200, RSS 7 items, favicon/icon/logo 200, title, intro line, `AW-18408125908`, naver-site-verification present. Route audit 24/24 PC+mobile, general routes on dec08seo webpack, checkout/payment/verify/prison/admin on their prior builds. |
+| Known | `/images/resetedu-justice-scales-hero-v1.png` 404 (also 404 on dec07home and dec07home2): file is excluded by `.gitignore` `resetedu-*.png`, so clean builds lack it. Decorative, aria-hidden. Not fixed in this release. |
+| Rollback | Router `--promote-version 017f482d-b7ee-4605-9fc5-a1ca038eda47` (dec07home2). |
+
 ## 2026-12-07 Main page course icon order and intro line (general dec07home, dec07home2)
 
 | Field | Record |
