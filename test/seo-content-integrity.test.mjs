@@ -141,7 +141,8 @@ test("column document-sample figures point to committed sample images", () => {
 
 test("column tables size columns by column count instead of fixing every column to half width", () => {
   const page = read("app/columns/[slug]/page.tsx");
-  assert.match(page, /head\.length === 2 \? "w-1\/2"/);
+  assert.match(page, /head\.length === 2 && !labelFirst \? "w-1\/2"/);
+  assert.match(page, /min-w-\[640px\] md:min-w-0/);
   assert.doesNotMatch(page, /className="w-1\/2 border-b-2/);
   assert.match(page, /break-keep border-b border-slate-200/);
 });
