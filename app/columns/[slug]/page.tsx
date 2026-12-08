@@ -52,11 +52,16 @@ function Inline({ text }: { text: string }) {
 function ColumnTable({ block }: { block: string }) {
   const rows = block.split("\n").filter((line) => !/^\|[\s|:-]+\|$/.test(line)).map((line) => line.replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim()));
   const [head, ...body] = rows;
+  // Two-column tables split evenly. Wider tables size columns by content, and a
+  // short first column (numbers such as 순서) stays narrow so long text has room.
+  const shortFirst = head.length > 2 && rows.every((row) => (row[0] || "").length <= 4);
+  const widthClass = (cellIndex: number) =>
+    head.length === 2 ? "w-1/2" : shortFirst && cellIndex === 0 ? "w-12 whitespace-nowrap" : "";
   return (
     <div className="column-table my-7 overflow-x-auto">
       <table className="w-full border-collapse text-left text-[15px] leading-7 md:text-base">
-        <thead><tr>{head.map((cell) => <th key={cell} scope="col" className="w-1/2 border-b-2 border-[#173968] bg-[#F3F6FB] px-3 py-3 align-top font-bold text-[#173968] md:px-4">{cell}</th>)}</tr></thead>
-        <tbody>{body.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className="border-b border-slate-200 px-3 py-3 align-top text-slate-800 md:px-4">{cell}</td>)}</tr>)}</tbody>
+        <thead><tr>{head.map((cell, cellIndex) => <th key={cell} scope="col" className={`${widthClass(cellIndex)} break-keep border-b-2 border-[#173968] bg-[#F3F6FB] px-3 py-3 align-top font-bold text-[#173968] md:px-4`}>{cell}</th>)}</tr></thead>
+        <tbody>{body.map((row, index) => <tr key={index}>{row.map((cell, cellIndex) => <td key={cellIndex} className={`${widthClass(cellIndex)} break-keep border-b border-slate-200 px-3 py-3 align-top text-slate-800 md:px-4`}>{cell}</td>)}</tr>)}</tbody>
       </table>
     </div>
   );
