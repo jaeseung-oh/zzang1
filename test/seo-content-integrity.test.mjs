@@ -1,0 +1,103 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import test from "node:test";
+import vm from "node:vm";
+import ts from "typescript";
+
+// SEO content rules from docs/seo/SEO_GUIDE.md: unique titles and descriptions,
+// valid column links and sources, and no claims about features the site does not have.
+const read = (file) => fs.readFileSync(new URL("../" + file, import.meta.url), "utf8");
+function load(file, dependencies = {}, globals = {}) {
+  const { outputText } = ts.transpileModule(read(file), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } });
+  const exports = {};
+  vm.runInNewContext(outputText, { exports, require: (name) => dependencies[name], ...globals }, { filename: file });
+  return exports;
+}
+
+const courses = load("lib/course/platform-courses.ts", {
+  "@/lib/course/application-products": load("lib/course/application-products.ts", { "@/lib/course/family-education": load("lib/course/family-education.ts") }),
+  "@/lib/course/daily-reflection-marketing": load("lib/course/daily-reflection-marketing.ts"),
+});
+const { courseSeo, getCourseSeo } = load("lib/seo/course-seo.ts");
+const catalog = load("lib/columns/catalog.ts", {
+  "./initial": load("lib/columns/initial.ts"),
+  "./dui-relapse-prevention-plan": load("lib/columns/dui-relapse-prevention-plan.ts"),
+  "./library": load("lib/columns/library.ts"),
+  react: { cache: (fn) => fn },
+}, { process: { env: {} }, Intl, Date });
+
+// Things the site does not offer. Public copy must not claim them.
+const unsupportedClaims = [/시험\s*평가/, /시험평가결과서/, /충동조절\s*교육/, /종합평가서/, /국가\s*공인\s*심리상담사/, /국가자격\s*심리상담사/, /(감형|무죄|기소유예|집행유예)\s*(을|를)?\s*보장(합니다|해 드|해드|됩니다|\s|$)/];
+const publicSourceFiles = [
+  "app/page.tsx", "app/layout.tsx", "app/about/page.tsx", "app/courses/page.tsx", "app/courses/[slug]/page.tsx",
+  "app/components/course-premium-content.tsx", "app/components/course-detail-redesign.tsx", "app/components/home-premium-intro.tsx",
+  "app/components/prison-education-redesign.tsx", "lib/seo/course-seo.ts", "lib/columns/initial.ts",
+  "lib/columns/dui-relapse-prevention-plan.ts", "lib/columns/library.ts", "lib/course/platform-courses.ts",
+];
+
+test("every public course has its own search title and description", () => {
+  const entries = courses.platformCourseCategories.map((course) => getCourseSeo(course));
+  assert.equal(courses.platformCourseCategories.length, Object.keys(courseSeo).length, "one entry per course");
+  for (const course of courses.platformCourseCategories) assert.ok(courseSeo[course.slug], course.slug);
+  for (const slug of Object.keys(courseSeo)) assert.ok(courses.platformCourseCategories.some((course) => course.slug === slug), "unknown slug " + slug);
+  assert.equal(new Set(entries.map((entry) => entry.title)).size, entries.length, "duplicate title");
+  assert.equal(new Set(entries.map((entry) => entry.description)).size, entries.length, "duplicate description");
+  for (const { title, description } of entries) {
+    assert.ok(title.length <= 60, "title too long: " + title);
+    assert.ok(description.length >= 60 && description.length <= 160, "description length: " + description);
+    assert.match(title, /리셋 재범방지교육센터$/);
+  }
+});
+
+test("published columns have unique SEO fields, real covers, valid course links and checked https sources", async () => {
+  const columns = await catalog.getColumns();
+  const courseSlugs = new Set(courses.platformCourseCategories.map((course) => course.slug));
+  const columnSlugs = new Set(columns.map((column) => column.slug));
+  assert.ok(columns.length >= 7);
+  assert.equal(columnSlugs.size, columns.length);
+  assert.equal(new Set(columns.map((column) => column.seoTitle)).size, columns.length, "duplicate seoTitle");
+  assert.equal(new Set(columns.map((column) => column.description)).size, columns.length, "duplicate description");
+  for (const column of columns) {
+    assert.match(column.slug, /^[a-z0-9-]+$/);
+    assert.ok(fs.existsSync(new URL("../public" + column.cover, import.meta.url)), column.cover);
+    assert.ok(column.coverAlt?.length > 5, column.slug + " coverAlt");
+    assert.ok(column.updatedAt >= column.publishedAt, column.slug + " updatedAt");
+    for (const link of column.relatedCourses || []) assert.ok(courseSlugs.has(link.slug), column.slug + " -> " + link.slug);
+    for (const slug of column.relatedColumns || []) assert.ok(columnSlugs.has(slug), column.slug + " -> column " + slug);
+    for (const reference of column.references || []) assert.match(reference.url, /^https:\/\//);
+    for (const [, href] of column.body.matchAll(/\[\[button:(\/[\w/-]+)\|/g)) {
+      const course = href.match(/^\/courses\/([\w-]+)\/$/)?.[1];
+      if (course) assert.ok(courseSlugs.has(course), column.slug + " button " + href);
+    }
+  }
+  for (const column of columns.filter((entry) => entry.relatedCourses?.length)) {
+    assert.match(column.body, /특정한 수사·재판 결과나 처벌 감경을 보장하지 않습니다/, column.slug + " disclaimer");
+  }
+});
+
+test("course pages link back to columns that name them", async () => {
+  const linked = await catalog.getColumnsForCourse("gambling-relapse-prevention");
+  assert.ok(linked.some((column) => column.slug === "gambling-cognitive-distortions-relapse-prevention"));
+  assert.equal((await catalog.getColumnsForCourse("no-such-course")).length, 0);
+});
+
+test("public copy does not claim features the site does not have", () => {
+  for (const file of publicSourceFiles) {
+    const source = read(file);
+    for (const pattern of unsupportedClaims) assert.doesNotMatch(source, pattern, file + " " + pattern);
+  }
+});
+
+test("site icons, logo and structured data are wired", () => {
+  for (const file of ["app/icon.png", "app/apple-icon.png", "public/favicon.ico", "public/images/brand/logo-512.png"]) {
+    assert.ok(fs.statSync(new URL("../" + file, import.meta.url)).size > 0, file);
+  }
+  const home = read("app/page.tsx");
+  assert.match(home, /"@type": "WebSite"/);
+  assert.match(home, /logo: "https:\/\/resetedu\.kr\/images\/brand\/logo-512\.png"/);
+  assert.match(read("app/layout.tsx"), /naver-site-verification/);
+  const coursePage = read("app/courses/[slug]/page.tsx");
+  assert.match(coursePage, /"@type": "Course"/);
+  assert.match(coursePage, /"@type": "BreadcrumbList"/);
+  assert.match(coursePage, /getCourseSeo\(course\)/);
+});

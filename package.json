@@ -11,7 +11,8 @@
     "cf:deploy:pages": "python3 scripts/cloudflare-deploy.py pages",
     "cf:dev": "wrangler dev --config wrangler.worker.toml",
     "test": "node --test test/*.mjs",
-    "test:browser": "playwright test"
+    "test:browser": "playwright test",
+    "seo:check": "node scripts/seo-audit.mjs out"
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.8",

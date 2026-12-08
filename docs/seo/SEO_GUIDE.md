@@ -1,0 +1,99 @@
+# SEO 운영 및 유지관리 가이드
+
+Codex와 Claude Code가 번갈아 작업해도 같은 SEO 정책을 유지하기 위한 문서다. 2026-12-08 Claude Code가 작성했다.
+
+## 1. 원칙
+
+- 화면에 보이는 사실만 메타데이터와 구조화 데이터에 넣는다. 숨김 텍스트, 사용자와 검색로봇에 다른 내용 제공, 키워드 반복, meta keywords 금지.
+- 사이트에 없는 기능이나 자료를 쓰지 않는다. 아래 "사실 확인 목록"에 없는 표현은 사용자 확인 후 추가한다.
+- 처벌 감경, 기소유예, 집행유예 등 결과를 보장하는 표현 금지. 법률 자문·의료 치료를 대체한다는 표현 금지.
+- 광고 랜딩 URL, 광고 전환 코드(`trackGoogleAdsPurchaseConversionOnce`, 네이버 전환, transaction_id 중복 방지)는 SEO 작업에서 건드리지 않는다.
+- 변경하지 않은 페이지의 `updatedAt`/lastmod를 올리지 않는다. 내용을 실제로 고쳤을 때만 올린다.
+- 같은 검색 의도는 한 페이지가 맡는다(키워드 매핑: [KEYWORD_MAP.md](KEYWORD_MAP.md)).
+
+## 2. 사실 확인 목록 (2026-12-08 소스 및 사용자 확인 기준)
+
+| 항목 | 상태 | 근거 |
+|---|---|---|
+| 심리상담사 1급 자격 보유 운영진 | 사실(사용자 확인 2026-12-08) | `app/about/page.tsx`. 발급기관·등록번호는 표시하지 않는다. 국가자격·국가공인·의료 면허로 오인될 표현 금지 |
+| 사건유형별 온라인 과정 21개 | 사실 | `lib/course/platform-courses.ts` |
+| 기본 수료과정: 수료증·재발방지계획서·실천계획서·서약서 | 사실 | `lib/course/application-products.ts` |
+| 심화이수과정: 인지행동기반(CBT) 교육·이수증, 준법의식 교육·수료증, 반성문 자기점검·작성 참고자료, 교육소감문, 교육이수 상세내역서 | 사실 | 같은 파일 `advancedMaterialIncludes` |
+| 심리상담 종합과정: 서면 또는 유선 심리상담, 심리상담 의견서, 기관 탄원서, 실천·성찰 일일기록지 | 사실 | `COUNSELING_PRODUCT_INCLUDES` |
+| 가족참여 과정 | 사실 | `/family-education/`, `family-counseling` 상품 |
+| 수용자 서면교육(교재·워크북), 기관종합의견서(심화솔루션과정) | 사실 | `prisonEducationProducts` |
+| 수료증 발급번호와 서류 진위확인 | 사실 | `/verify-document/` |
+| 시험 응시·시험평가·시험평가결과서 | **없음** (사용자 확인). 2026-12-08 기존 문구 2곳에서 삭제 |
+| 충동조절교육(별도 과정) | **없음** (사용자 확인). 칼럼 문구에서 삭제. 일부 과정의 학습 항목 안에 '충동' 관련 내용이 있는 것은 실제 교재 내용이므로 유지 |
+| 종합평가서 | 없음. 수용자 '기관종합의견서'만 있음 |
+| 자체 개발 교재 | 미확인. 수용자 전문교재·워크북은 있으나 '자체 개발' 표현은 사용자 확인 전 사용 금지 |
+| 아동학대, 마약 판매·유통 전용 과정 | 없음. 과정을 만들지 않았다 |
+| 12단계 회복 프로그램, 심리상담소견서, 인지행동개선훈련 | 센터가 제공하지 않음. 칼럼 주제로 쓸 때는 일반 정보로만 다룬다 |
+| 유튜브 영상 | 없음. VideoObject 미적용 |
+| 실제 칼럼 작성자·검수자 개인 | 미확인. 기관 명의(`리셋재범방지교육센터`)로 표시 |
+| "국내 최대 규모" (메인 문구) | 근거 미확인. 표시광고법상 객관적 근거 필요. 사용자 확인 필요 |
+
+## 3. 구성 요소와 파일
+
+| 기능 | 파일 | 자동 여부 |
+|---|---|---|
+| 사이트맵 | `app/sitemap.ts` | 과정 목록·공개 칼럼 자동 포함. 칼럼 lastmod는 `updatedAt` |
+| RSS | `app/rss.xml/route.ts` | 공개 칼럼 자동 포함 |
+| robots | `app/robots.ts` | 전체 허용 + 사이트맵. 비공개 화면은 각 `layout.tsx`의 `robots: noindex`와 인증으로 보호 |
+| 파비콘 | `app/icon.png`, `app/apple-icon.png`, `public/favicon.ico` | 로고 원본 `public/images/리셋에듀센터 로고만1.png`에서 생성 |
+| 사이트 소유확인 | `app/layout.tsx`의 `naver-site-verification` | 유지 필수 |
+| 메인 제목·설명, Organization·WebSite JSON-LD | `app/page.tsx` | 수동 |
+| 과정별 제목·설명 | `lib/seo/course-seo.ts` | 과정마다 수동 1항목. 누락 시 테스트 실패 |
+| 과정 Course·BreadcrumbList JSON-LD, 관련 칼럼 | `app/courses/[slug]/page.tsx`, `app/components/course-detail-redesign.tsx` | 자동(칼럼의 `relatedCourses`에서 역링크) |
+| 칼럼 Article·BreadcrumbList JSON-LD, 관련 과정·칼럼, 참고자료 | `app/columns/[slug]/page.tsx` | 자동 |
+| 칼럼 본문 | `lib/columns/*.ts` 또는 관리자 칼럼 저장소(`/api/columns`, 같은 slug면 저장소 우선) | |
+| 유입 분류 | `lib/marketing/attribution-model.js` | 네이버·구글 자연검색, 네이버 블로그, 직접, 미확인 구분. 관리자 결제 귀속 원장에서 확인 |
+
+## 4. 교육과정을 추가할 때
+
+1. `lib/course/platform-courses.ts`에 과정을 추가한다(기존 절차).
+2. `lib/seo/course-seo.ts`에 같은 slug로 `title`(60자 이내, `| 리셋 재범방지교육센터`로 끝남)과 `description`(60~160자)을 추가한다. 그 과정의 실제 학습 항목과 사건 유형을 쓴다. 다른 과정 문장을 복사해 범죄명만 바꾸지 않는다.
+3. 사이트맵·Course JSON-LD·Breadcrumb·canonical은 자동이다.
+4. `npm test`(`test/seo-content-integrity.test.mjs`가 누락·중복을 잡는다).
+
+## 5. 전문가 칼럼을 추가할 때
+
+1. `lib/columns/library.ts`에 객체를 추가하고 `lib/columns/catalog.ts`의 `builtInColumns`에 넣는다. 형식은 기존 칼럼과 같다. 공개 전에는 `status: "draft"`.
+2. 필수: `slug`(영문 소문자·하이픈), `seoTitle`, `description`, `summary`, `cover`(public에 실제 파일), `coverAlt`, `publishedAt`, `updatedAt`, `relatedCourses`(실제 과정 slug), `references`(직접 열어 확인한 https 출처), 본문 끝 면책 문구.
+3. 검색 의도의 핵심 답을 본문 앞부분에 둔다. 다른 칼럼·과정과 같은 의도를 겨냥하지 않는지 KEYWORD_MAP에서 확인한다.
+4. 사이트맵·RSS·과정 페이지의 관련 칼럼은 자동 반영된다. 관리자 저장소에서 발행하면 저장소의 배포 훅으로 재빌드된다.
+5. 초안 목록: [column-drafts.md](column-drafts.md). 네이버 블로그용 재구성: [naver-blog-drafts.md](naver-blog-drafts.md).
+
+## 6. 검사 명령
+
+| 명령 | 내용 |
+|---|---|
+| `npm test` | 정적 테스트 전체. SEO 관련: `seo-regression`, `seo-content-integrity`, `expert-column-*` |
+| `npm run build && npm run seo:check` | `out/` 기준: 사이트맵 URL별 페이지 존재, title·description·canonical·noindex·H1·JSON-LD 문법·img alt, 중복 title·description, robots·RSS·파비콘 |
+| `curl -A "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)" -I https://resetedu.kr/` | 검색로봇 응답 확인(배포 후) |
+
+## 7. 배포 전후 검증
+
+배포는 [release-runbook.md](../release-runbook.md)를 따른다. SEO 변경 후 추가로 확인한다.
+
+- 운영 `robots.txt`, `sitemap.xml`(Content-Type `application/xml`), `rss.xml`(`application/rss+xml`) HTTP 200
+- 사이트맵의 모든 URL HTTP 200, 리다이렉트 없음, canonical 자기참조
+- `/favicon.ico`, `/icon.png` HTTP 200
+- 메인 `naver-site-verification` 메타 유지, Google Ads 태그(`AW-18408125908`)와 전환 라벨 유지
+- 구조화 데이터: Google 리치 결과 테스트(https://search.google.com/test/rich-results)와 Schema Markup Validator(https://validator.schema.org/)에 운영 URL 입력
+
+## 8. 검색엔진 도구에서 사람이 할 일 (계정 접근 필요)
+
+네이버 서치어드바이저(https://searchadvisor.naver.com/)
+- 사이트 관리 → 요청 → 사이트맵 제출: `https://resetedu.kr/sitemap.xml`, RSS 제출: `https://resetedu.kr/rss.xml`
+- 웹 페이지 수집 요청: 신규 칼럼 5개 URL과 메인
+- 검증 → 웹 페이지 최적화로 메인·과정 페이지 점검, 수집 현황에서 오류 확인
+
+Google Search Console(https://search.google.com/search-console/)
+- 도메인 속성 소유확인이 없으면 DNS TXT로 추가(Cloudflare DNS). HTML 태그 방식이면 값을 받아 `app/layout.tsx`의 `metadata.verification.google`에 넣는다
+- Sitemaps에 `sitemap.xml` 제출, URL 검사로 신규 칼럼 색인 요청
+- 실적 보고서의 검색어·평균 순위는 이 도구에서만 확인한다. 추정치를 만들지 않는다
+
+## 9. 금지 목록
+
+검색어 반복 삽입, 숨김 텍스트, 클로킹, 자동 트래픽·클릭, 허위 후기, 무의미한 대량 페이지, 범죄명만 바꾼 칼럼 대량 발행, 백링크 구매, meta keywords, 허위 수정일, 경쟁기관 콘텐츠 복제, 허위 전문가·자격, 의미 없는 지역별 페이지.
