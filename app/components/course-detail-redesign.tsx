@@ -1,4 +1,6 @@
 import Link from "next/link";
+import FaqAccordion from "@/app/components/faq-accordion";
+import { commonCourseFaqs, getCourseFaqs } from "@/lib/faq/faq-content";
 import { publicCourseGuide } from "@/lib/course/public-course-guide";
 import CourseViewEvent from "@/app/components/analytics/course-view-event";
 import CourseDocumentGallery, {
@@ -26,9 +28,6 @@ import {
   type CourseCategory,
 } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
-import {
-  DAILY_REFLECTION_FAQS,
-} from "@/lib/course/daily-reflection-marketing";
 
 const intents: Record<
   string,
@@ -262,41 +261,6 @@ function ProductDocumentSection({ title, items, tone, showDescriptions = false }
   );
 }
 
-const faqs = [
-  ...DAILY_REFLECTION_FAQS,
-  [
-    "재범방지교육 수료증과 양형자료는 왜 준비하나요?",
-    "재범방지교육 수료증, 인지행동기반 재발방지교육 이수증과 준법의식교육 수료증은 실제 교육 참여 사실을 보여주고, 반성문·재발방지계획서·실천계획서는 잘못에 대한 인식과 향후 재범 예방계획을 구체적으로 설명합니다. 상담문서는 실제 상담에서 확인된 개인 상황과 재범방지 노력 등을 전문가와 기관의 관점에서 정리합니다.",
-  ],
-  [
-    "수료증과 양형자료를 수사기관·법원 등에 제출할 수 있나요?",
-    "교육 수료증, 추가 교육이수증, 재발방지계획서, 실천계획서 등은 실제 교육이수 사실과 재범방지 노력을 정리한 양형자료로 수사기관·법원 등에 제출할 수 있습니다. 자료에는 실제 이수내용과 본인의 상황을 정확하게 반영해야 하며, 양형자료의 구체적인 평가와 반영 여부는 사건 및 관계기관의 판단에 따라 달라집니다.",
-  ],
-  [
-    "재범방지교육 이수가 진지한 반성과 어떤 관련이 있나요?",
-    "대법원 양형위원회의 여러 범죄유형별 양형기준에서는 범행 인정의 구체적 경위와 피해 회복 또는 재범방지를 위한 자발적 노력 등을 진지한 반성 판단에 참고할 수 있다고 설명합니다. 서류의 개수보다 실제 반성과 실천 노력의 내용이 중요합니다.",
-  ],
-  [
-    "기본 수료과정과 심화이수과정은 무엇이 다른가요?",
-    "기본과정은 사건유형별 수료증과 재발방지계획서·실천계획서·서약서를 준비합니다. 심화과정은 기본 전체에 인지행동기반 재발방지교육 이수증, 준법의식교육 수료증, 반성문 참고자료, 교육소감문과 상세내역서를 더합니다.",
-  ],
-  [
-    "심리상담 종합과정은 일반 교육과정과 무엇이 다른가요?",
-    "심화이수과정 전체에 서면 또는 유선 개별 심리상담을 추가합니다. 실제 상담내용을 바탕으로 맞춤형 심리상담의견서와 기관탄원서를 작성·제공합니다.",
-  ],
-  [
-    "교육을 완료하면 모든 서류를 바로 발급받을 수 있나요?",
-    "교육 수료증과 이수자료는 실제 교육 정상 이수 후 확인할 수 있습니다. 계획서·서약서는 제공되는 예시문과 참고자료를 바탕으로 실제 상황에 맞게 작성하며, 상담의견서와 기관탄원서는 실제 상담과 내용 검토가 완료된 뒤 별도로 작성·제공됩니다.",
-  ],
-  [
-    "재발방지계획서와 반성문은 처음부터 직접 작성해야 하나요?",
-    "리셋재범방지교육센터는 재발방지계획서, 실천계획서, 서약서 및 반성문 작성에 활용할 수 있는 예시문과 참고자료를 제공합니다. 제공되는 자료를 바탕으로 본인의 실제 사건 경위와 생활환경, 재범방지 계획을 반영하여 수정·보완해 작성할 수 있습니다.",
-  ],
-  [
-    "양형자료를 제출하면 특정한 법적 결과가 보장되나요?",
-    "양형자료의 제출 및 활용 여부와 실제 양형상 반영 정도는 사건의 구체적인 내용과 수사기관·법원의 판단에 따라 달라질 수 있으며, 교육이수나 서류 제출만으로 특정한 법적 결과가 보장되지는 않습니다.",
-  ],
-] as const;
 
 export type CourseRelatedColumn = { href: string; title: string; summary: string };
 
@@ -316,6 +280,7 @@ export default function CourseDetailRedesign({
   const audienceTopic = course.id === "gambling-relapse-prevention" ? "도박 관련" : course.shortTitle;
   const audienceType = caseTypes ? `${caseTypes.join("·")} 등 ${audienceTopic}` : audienceTopic;
   const docs = documents(course);
+  const courseFaqItems = getCourseFaqs(course.slug);
   const heroDocumentNames = docs.basic
     .slice(0, 3)
     .map((document) => document.title)
@@ -675,23 +640,11 @@ export default function CourseDetailRedesign({
       <section className="bg-[#F5F8FC] px-5 py-10 sm:px-6 sm:py-16">
         <div className="mx-auto max-w-[1120px]">
           <p className="text-xs font-black tracking-[.14em] text-[#176B68]">FAQ</p>
-          <h2 className="mt-3 text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
-            자주 묻는 질문
+          <h2 id="course-faq" className="mt-3 break-keep text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
+            {course.title} 자주 묻는 질문
           </h2>
-          <div className="mt-6 grid gap-3">
-            {faqs.map(([question, answer]) => (
-              <details
-                key={question}
-                className="rounded-xl border border-[#E2E8F0] bg-white p-4"
-              >
-                <summary className="cursor-pointer text-[15px] font-black leading-6">
-                  {question}
-                </summary>
-                <p className="mt-3 break-keep text-sm leading-7 text-[#334155]">
-                  {answer}
-                </p>
-              </details>
-            ))}
+          <div className="mt-6">
+            <FaqAccordion items={[...courseFaqItems, ...commonCourseFaqs]} primaryCount={courseFaqItems.length || undefined} moreLabel="과정 공통 질문 더 보기" />
           </div>
         </div>
       </section>

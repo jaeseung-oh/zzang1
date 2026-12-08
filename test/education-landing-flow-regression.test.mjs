@@ -131,6 +131,7 @@ test("prison education places the product comparison before the method and carri
   assert.match(prison, /env\(safe-area-inset-bottom\)/);
 });
 test("all general course routes use one purpose-first detail template", () => {
+  const courseFaqSource = fs.readFileSync(new URL("../lib/faq/faq-content.ts", import.meta.url), "utf8");
   assert.match(coursePage, /<CourseDetailRedesign course=\{course\}/);
   const purpose = courseDetail.indexOf("이런 분들이 신청합니다");
   const documents = courseDetail.indexOf('id="course-documents"');
@@ -181,7 +182,7 @@ test("all general course routes use one purpose-first detail template", () => {
     /return "\/checkout\/order\?" \+ query\.toString\(\)/,
   );
   assert.match(platformCourses, /categoryId: course\.id/);
-  assert.match(courseDetail, /실제 상담과 내용 검토가 완료된 뒤/);
+  assert.match(courseFaqSource, /실제 상담과 내용 검토가 완료된 뒤/);
   assert.match(courseDetail, /심리상담 종합과정 전용자료 안내/);
   assert.match(courseDetail, /수사기관·법원 등에 재범방지 노력과 상담 경과를 설명하는 양형자료로 제출/);
   assert.match(courseDetail, /재범방지 실천·성찰 일일기록지/);
@@ -192,7 +193,7 @@ test("all general course routes use one purpose-first detail template", () => {
     /본인이 직접 작성|기본 실천자료 3종|추가 교육이수 및 작성자료 5종/,
   );
   assert.match(courseDetail, /제공되는 예시문을 참고해 본인 상황에 맞게 작성/);
-  assert.match(courseDetail, /양형자료를 제출하면 특정한 법적 결과가 보장되나요/);
+  assert.match(courseFaqSource, /양형자료를 제출하면 특정한 법적 결과가 보장되나요/);
   assert.match(courseDetail, /양형자료는/);
   assert.match(courseDetail, /개수보다 내용/);
   assert.match(courseDetail, /text-\[#B91C1C\].*진지한 반성과 재범방지를 위한 구체적인 노력이 중요/);
