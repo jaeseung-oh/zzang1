@@ -1,7 +1,7 @@
 import { cache } from "react";
 import { duiRelapsePreventionPlanColumn } from "./dui-relapse-prevention-plan";
 import { initialColumn } from "./initial";
-import { drugRelapsePreventionPlanColumn, gamblingCognitiveDistortionsColumn, inmateSentencingMaterialsColumn, sentencingMaterialsGuideColumn, whatIsRecidivismPreventionEducationColumn } from "./library";
+import { certificateIssuanceColumn, drugRelapsePreventionPlanColumn, familyApplicationForInmatesColumn, gamblingCognitiveDistortionsColumn, inmateSentencingMaterialsColumn, legalComplianceEducationColumn, sentencingMaterialsGuideColumn, whatIsRecidivismPreventionEducationColumn } from "./library";
 
 export type ColumnReference = { title: string; publisher: string; url: string };
 export type ColumnCourseLink = { slug: string; description: string; cta: string };
@@ -25,6 +25,9 @@ export const builtInColumns: Column[] = [
   gamblingCognitiveDistortionsColumn as Column,
   drugRelapsePreventionPlanColumn as Column,
   inmateSentencingMaterialsColumn as Column,
+  certificateIssuanceColumn as Column,
+  familyApplicationForInmatesColumn as Column,
+  legalComplianceEducationColumn as Column,
 ];
 
 export const columnsPath = "/columns/";

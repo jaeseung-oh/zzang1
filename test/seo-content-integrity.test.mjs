@@ -125,3 +125,16 @@ test("follow-up SEO: expertise line, prison intent, legal-page descriptions, sin
   assert.match(rss, /<h\$\{heading\[1\]\.length\}>/);
   assert.match(rss, /<lastBuildDate>/);
 });
+
+test("column document-sample figures point to committed sample images", () => {
+  const figures = read("app/components/columns/column-figures.tsx");
+  const library = read("lib/columns/library.ts");
+  const used = [...new Set([...library.matchAll(/\[\[figure:(doc-[\w-]+)\]\]/g)].map((match) => match[1]))];
+  assert.ok(used.length >= 4);
+  for (const name of used) assert.ok(figures.includes(`"${name}": {`), `missing document set ${name}`);
+  for (const file of figures.match(/file: "[\w-]+\.webp"/g).map((match) => match.slice(7, -1))) {
+    assert.ok(fs.existsSync(new URL("../public/images/columns/documents/" + file, import.meta.url)), file);
+  }
+  // Samples are labelled as samples on the page.
+  assert.match(figures, /견본<\/span>/);
+});

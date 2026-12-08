@@ -82,7 +82,64 @@ function PlanSteps() {
   );
 }
 
+// Real document samples (admin preview copies: placeholder names, PREVIEW issue numbers).
+const documentBase = "/images/columns/documents/";
+const documentSets: Record<string, { items: { file: string; label: string; width: number; height: number }[]; caption: string }> = {
+  "doc-online-set": {
+    items: [
+      { file: "completion-certificate.webp", label: "재범방지교육 수료증", width: 600, height: 844 },
+      { file: "cbt-certificate.webp", label: "인지행동기반 재발방지교육 이수증", width: 502, height: 726 },
+      { file: "completion-detail.webp", label: "교육이수 상세내역서", width: 507, height: 720 },
+    ],
+    caption: "온라인 과정 발급자료 견본입니다. 실제 문서에는 수강생 본인의 정보, 수료일자와 고유 발급번호가 표시됩니다.",
+  },
+  "doc-counseling-set": {
+    items: [
+      { file: "counseling-opinion.webp", label: "심리상담의견서", width: 497, height: 727 },
+      { file: "petition.webp", label: "기관 탄원서", width: 487, height: 692 },
+    ],
+    caption: "심리상담 종합과정 발급자료 양식 견본입니다. 실제 문서는 상담 내용과 확인된 사실을 바탕으로 개별 작성됩니다.",
+  },
+  "doc-legal-compliance": {
+    items: [
+      { file: "legal-compliance-certificate.webp", label: "준법의식 교육 수료증", width: 572, height: 832 },
+      { file: "completion-detail.webp", label: "교육이수 상세내역서", width: 507, height: 720 },
+    ],
+    caption: "준법의식 교육 수료증과 교육이수 상세내역서 견본입니다. 상세내역서에는 수강한 과정의 주요 교육내용이 정리됩니다.",
+  },
+  "doc-reflection-essay": {
+    items: [{ file: "reflection-essay.webp", label: "교육소감문 작성 안내와 예시", width: 600, height: 748 }],
+    caption: "교육소감문 작성자료 견본입니다. 예시문을 그대로 옮기지 않고 교육에서 알게 된 점과 본인의 실천계획을 직접 쓰도록 안내합니다.",
+  },
+  "doc-prison-workbook": {
+    items: [{ file: "prison-workbook.webp", label: "수용자 교육 워크북", width: 482, height: 677 }],
+    caption: "센터가 자체 개발한 수용자 교육 워크북 표지입니다. 수용자는 사건유형별 교재와 워크북으로 학습하고 작성자료를 직접 씁니다.",
+  },
+};
+
+function DocumentSamples({ name }: { name: string }) {
+  const set = documentSets[name];
+  const columns = set.items.length === 3 ? "grid-cols-3" : set.items.length === 2 ? "grid-cols-2" : "mx-auto max-w-[320px] grid-cols-1";
+  return (
+    <figure className="column-figure my-9 rounded-xl bg-[#F5F7FA] p-4 sm:p-6">
+      <div className={`grid gap-3 sm:gap-6 ${columns}`}>
+        {set.items.map((item) => (
+          <div key={item.file}>
+            <div className="relative">
+              <img src={documentBase + item.file} alt={`${item.label} 견본`} width={item.width} height={item.height} loading="lazy" decoding="async" className="block h-auto w-full rounded-sm border border-slate-200 bg-white shadow-sm" />
+              <span className="absolute left-2 top-2 rounded bg-[#173968] px-1.5 py-0.5 text-[11px] font-bold text-white sm:text-xs">견본</span>
+            </div>
+            <p className="mt-2 break-keep text-center text-[13px] font-semibold leading-5 text-[#173968] sm:text-[15px]">{item.label}</p>
+          </div>
+        ))}
+      </div>
+      <figcaption className={captionClass}>{set.caption}</figcaption>
+    </figure>
+  );
+}
+
 export function ColumnFigure({ name }: { name: string }) {
+  if (documentSets[name]) return <DocumentSamples name={name} />;
   if (name === "dui-reasons") return <ReasonsChart />;
   if (name === "plan-steps") return <PlanSteps />;
   if (name === "letter-vs-plan") {
