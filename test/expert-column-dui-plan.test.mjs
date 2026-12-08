@@ -15,7 +15,7 @@ function load(file, dependencies = {}, globals = {}) {
 const { duiRelapsePreventionPlanColumn: column } = load("lib/columns/dui-relapse-prevention-plan.ts");
 const initial = load("lib/columns/initial.ts");
 const catalog = load("lib/columns/catalog.ts", {
-  "./initial": initial, "./dui-relapse-prevention-plan": { duiRelapsePreventionPlanColumn: column }, react: { cache: (fn) => fn },
+  "./initial": initial, "./dui-relapse-prevention-plan": { duiRelapsePreventionPlanColumn: column }, "./library": load("lib/columns/library.ts"), react: { cache: (fn) => fn },
 }, { process: { env: {} }, Intl, Date });
 
 test("DUI relapse prevention plan column keeps its URL, SEO fields and the existing column", async () => {
@@ -28,9 +28,12 @@ test("DUI relapse prevention plan column keeps its URL, SEO fields and the exist
   const slugs = columns.map((entry) => entry.slug);
   assert.equal(new Set(slugs).size, slugs.length, "no duplicate slugs");
   assert.ok(slugs.includes(initial.initialColumn.slug), "existing column kept");
-  assert.equal(slugs[0], column.slug, "newest first");
+  const dates = columns.map((entry) => entry.publishedAt);
+  assert.equal(JSON.stringify(dates), JSON.stringify([...dates].sort().reverse()), "newest first");
+  assert.ok(slugs.includes(column.slug));
   const related = await catalog.getRelatedColumns(column);
-  assert.equal(JSON.stringify(related.map((entry) => entry.slug)), JSON.stringify([initial.initialColumn.slug]));
+  assert.equal(related[0].slug, initial.initialColumn.slug, "chosen related column first");
+  assert.ok(related.every((entry) => entry.slug !== column.slug));
 });
 
 test("column body keeps all seven sections, the example and the disclaimer, without placeholder text", () => {

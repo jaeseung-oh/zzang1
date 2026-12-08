@@ -31,7 +31,7 @@ const courses = load("lib/course/platform-courses.ts", {
 const initial = load("lib/columns/initial.ts");
 const fixture = { ...initial.initialColumn, slug: "published-test", title: "교육 & <반성>", body: "전체 본문\n\n<script>unsafe</script>" };
 const catalog = load("lib/columns/catalog.ts", {
-  "./initial": initial, "./dui-relapse-prevention-plan": load("lib/columns/dui-relapse-prevention-plan.ts"), react: { cache: (fn) => fn },
+  "./initial": initial, "./dui-relapse-prevention-plan": load("lib/columns/dui-relapse-prevention-plan.ts"), "./library": load("lib/columns/library.ts"), react: { cache: (fn) => fn },
 }, {
   process: { env: { COLUMN_BUILD_API_URL: "https://example.invalid" } },
   AbortSignal,
