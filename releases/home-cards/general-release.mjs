@@ -69,3 +69,12 @@ export function validateStaticAsset(response, path) {
     }
     return response;
 }
+
+// Fixed Pages preview origins answer with "X-Robots-Tag: noindex". Production
+// general pages served from them must not pass that header on to crawlers.
+export function withoutPreviewNoindex(response, general, preview) {
+    if (!general || preview || response.headers.get("X-Robots-Tag")?.trim().toLowerCase() !== "noindex") return response;
+    const headers = new Headers(response.headers);
+    headers.delete("X-Robots-Tag");
+    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}

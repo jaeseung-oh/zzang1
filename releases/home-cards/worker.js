@@ -1,6 +1,6 @@
 import content from "./content.json";
 import { canonicalHostRedirect } from "./canonical-host.mjs";
-import { generalReleaseRoute, validateStaticAsset } from "./general-release.mjs";
+import { generalReleaseRoute, validateStaticAsset, withoutPreviewNoindex } from "./general-release.mjs";
 
 import installCards from "./install-cards.txt";
 import courseIcons from "./course-icons.txt";
@@ -243,12 +243,7 @@ export default {
         const adminPath = /^\/admin(?:\/|$)/.test(url.pathname);
         const needsAccountBar = request.method === "GET" && !adminPath;
         function rewriteAccountBar(response) {
-            if (cutover?.general && !env.PREVIEW_ORIGIN &&
-                response.headers.get("X-Robots-Tag")?.trim().toLowerCase() === "noindex") {
-                const headers = new Headers(response.headers);
-                headers.delete("X-Robots-Tag");
-                response = new Response(response.body, { status: response.status, headers });
-            }
+            response = withoutPreviewNoindex(response, cutover?.general, env.PREVIEW_ORIGIN);
             if (!needsAccountBar || !response.ok || !response.headers.get("Content-Type")?.includes("text/html")) return response;
             return rewriteHtml(response, publicAccountBar(new HTMLRewriter()));
         }
@@ -278,9 +273,9 @@ export default {
             const previewOrigin = new URL(env.PREVIEW_ORIGIN);
             url.host = previewOrigin.host;
         }
-        const upstream = courseGuideResponse || (env.COURSE_GUIDE_PAGES_ORIGIN
+        const upstream = withoutPreviewNoindex(courseGuideResponse || (env.COURSE_GUIDE_PAGES_ORIGIN
             ? await forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, url.pathname)
-            : await fetch(new Request(url, request)));
+            : await fetch(new Request(url, request))), cutover?.general, env.PREVIEW_ORIGIN);
         if (!isHome && !isCourseList) return rewriteAccountBar(upstream);
         if (!upstream.ok || !upstream.headers.get("Content-Type")?.includes("text/html")) return upstream;
         const rewriter = publicAccountBar(new HTMLRewriter());

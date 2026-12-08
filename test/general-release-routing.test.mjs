@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generalReleaseRoute, validateStaticAsset } from "../releases/home-cards/general-release.mjs";
+import { generalReleaseRoute, validateStaticAsset, withoutPreviewNoindex } from "../releases/home-cards/general-release.mjs";
 
 const env = {
     GENERAL_RELEASE_ID: "r1",
@@ -48,4 +48,20 @@ test("assets reject HTML fallback, redirects and incorrect types", () => {
     assert.equal(validateStaticAsset(response("application/javascript", 307), "/_next/static/x.js").status, 404);
     assert.equal(validateStaticAsset(response("application/javascript"), "/_next/static/x.css").status, 404);
     assert.equal(validateStaticAsset(response("text/css"), "/_next/static/x.css").status, 200);
+});
+
+test("production general pages drop the preview noindex header, previews and other values keep it", () => {
+    const page = (value) => new Response("<html></html>", { status: 200, headers: { "Content-Type": "text/html", ...(value ? { "X-Robots-Tag": value } : {}) } });
+    assert.equal(withoutPreviewNoindex(page("noindex"), true, undefined).headers.get("X-Robots-Tag"), null);
+    assert.equal(withoutPreviewNoindex(page("noindex"), true, undefined).status, 200);
+    assert.equal(withoutPreviewNoindex(page("noindex"), true, "https://zzang1.pages.dev").headers.get("X-Robots-Tag"), "noindex");
+    assert.equal(withoutPreviewNoindex(page("noindex"), undefined, undefined).headers.get("X-Robots-Tag"), "noindex");
+    assert.equal(withoutPreviewNoindex(page("noindex, nofollow"), true, undefined).headers.get("X-Robots-Tag"), "noindex, nofollow");
+});
+
+test("the router applies the noindex strip to the home and course-list branch as well", async () => {
+    const fs = await import("node:fs");
+    const worker = fs.readFileSync(new URL("../releases/home-cards/worker.js", import.meta.url), "utf8");
+    assert.match(worker, /const upstream = withoutPreviewNoindex\(courseGuideResponse/);
+    assert.match(worker, /response = withoutPreviewNoindex\(response, cutover\?\.general, env\.PREVIEW_ORIGIN\)/);
 });
