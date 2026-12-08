@@ -4,7 +4,9 @@ import { notFound } from "next/navigation";
 import { buttonClass, type ButtonVariant } from "@/app/components/ui/button-styles";
 import CourseViewEvent from "@/app/components/analytics/course-view-event";
 import CourseDetailRedesign from "@/app/components/course-detail-redesign";
-import { publicCourseGuide } from "@/lib/course/public-course-guide";
+import { columnHref, getColumnsForCourse } from "@/lib/columns/catalog";
+import { siteOrigin } from "@/lib/seo/public-pages";
+import { getCourseSeo } from "@/lib/seo/course-seo";
 import MobileProductSelector from "@/app/components/mobile-product-selector";
 import { productTierButtonClass, productTierCardClass, productTierDescriptionClass, productTierPriceClass, productTierTitleClass, type ProductTier } from "@/app/components/product-tier-styles";
 import { COUNSELING_PRODUCT_DESCRIPTION, COUNSELING_PRODUCT_HIGHLIGHT, COUNSELING_PRODUCT_SUBTITLE, formatApplicationKrw, isCounselingProductId, type ApplicationProduct } from "@/lib/course/application-products";
@@ -206,15 +208,12 @@ export async function generateMetadata({ params }: CourseIntroPageProps): Promis
   const { slug } = await params;
   const course = getPlatformCourseBySlug(slug);
   if (!course) return { title: "교육과정 | 리셋 재범방지교육센터" };
-  const caseTypes = publicCourseGuide[course.id]?.caseTypes;
-  const description = caseTypes
-    ? `${course.seo.description} ${caseTypes.slice(0, 2).join("·")} 등을 다룹니다.`
-    : course.seo.description;
+  const { title, description } = getCourseSeo(course);
   return {
-    title: course.seo.title,
+    title: { absolute: title },
     description,
     alternates: { canonical: "/courses/" + course.slug + "/" },
-    openGraph: { title: course.seo.title, description, url: "https://resetedu.kr/courses/" + course.slug + "/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
+    openGraph: { title, description, url: "https://resetedu.kr/courses/" + course.slug + "/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
   };
 }
 
@@ -222,7 +221,37 @@ export default async function CourseIntroPage({ params }: CourseIntroPageProps) 
   const { slug } = await params;
   const course = getPlatformCourseBySlug(slug);
   if (!course) notFound();
-  return <CourseDetailRedesign course={course} />;
+  const relatedColumns = (await getColumnsForCourse(course.slug)).map((column) => ({ href: columnHref(column.slug), title: column.title, summary: column.summary }));
+  const url = siteOrigin + "/courses/" + course.slug + "/";
+  const offers = getHeroProducts(course).map((product) => ({ "@type": "Offer", name: product.title, price: product.price, priceCurrency: "KRW", category: "Paid", url }));
+  const schema = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Course",
+      name: course.title,
+      description: getCourseSeo(course).description,
+      url,
+      inLanguage: "ko",
+      provider: { "@type": "EducationalOrganization", name: "리셋 재범방지교육센터", url: siteOrigin + "/" },
+      offers,
+      hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online" },
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      itemListElement: [
+        { "@type": "ListItem", position: 1, name: "홈", item: siteOrigin + "/" },
+        { "@type": "ListItem", position: 2, name: "교육과정", item: siteOrigin + "/courses/" },
+        { "@type": "ListItem", position: 3, name: course.title, item: url },
+      ],
+    },
+  ];
+  return (
+    <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
+      <CourseDetailRedesign course={course} relatedColumns={relatedColumns} />
+    </>
+  );
 }
 
 async function LegacyCourseIntroPage({ params }: CourseIntroPageProps) {

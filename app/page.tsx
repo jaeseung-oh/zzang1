@@ -33,15 +33,17 @@ import {
 import { operatorInfoRows, siteInfo } from "@/lib/site-info";
 import { DAILY_REFLECTION_FAQS } from "@/lib/course/daily-reflection-marketing";
 
+const homeTitle = "재범방지교육·양형자료 전문 | 리셋 재범방지교육센터";
+const homeDescription =
+  "심리상담사 1급 자격을 보유한 운영진이 운영하는 리셋 재범방지교육센터. 음주운전·성범죄·마약·도박·사기 등 사건유형별 온라인 재범방지교육과 수료증, 재발방지계획서, 심리상담의견서, 수용자 서면교육을 안내합니다.";
+
 export const metadata: Metadata = {
-  title: "리셋 재범방지교육센터",
-  description:
-    "음주운전, 폭력범죄, 성범죄, 도박중독, 마약중독 재범방지 온라인 교육을 제공하는 리셋 재범방지교육센터입니다.",
-  alternates: { canonical: "/" },
+  title: { absolute: homeTitle },
+  description: homeDescription,
+  alternates: { canonical: "/", types: { "application/rss+xml": "/rss.xml" } },
   openGraph: {
-    title: "리셋 재범방지교육센터",
-    description:
-      "음주운전, 폭력범죄, 성범죄, 도박중독, 마약중독, 디지털범죄 재범방지 온라인 교육",
+    title: homeTitle,
+    description: homeDescription,
     url: "https://resetedu.kr/",
     siteName: "리셋 재범방지교육센터",
     locale: "ko_KR",
@@ -49,17 +51,35 @@ export const metadata: Metadata = {
   },
 };
 
-const organizationJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "Organization",
-  name: "리셋 재범방지교육센터",
-  alternateName: "리셋 재범방지교육센터",
-  url: "https://resetedu.kr/",
-  parentOrganization: {
-    "@type": "Organization",
-    name: "보듬심리상담센터",
+// 화면에 표시되는 기관명·주소·연락처와 같은 사실만 넣는다(docs/seo/SEO_GUIDE.md).
+const organizationJsonLd = [
+  {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    "@id": "https://resetedu.kr/#organization",
+    name: "리셋 재범방지교육센터",
+    alternateName: ["리셋재범방지교육센터", "리셋에듀"],
+    url: "https://resetedu.kr/",
+    logo: "https://resetedu.kr/images/brand/logo-512.png",
+    email: siteInfo.supportEmail,
+    telephone: siteInfo.supportPhone,
+    address: { "@type": "PostalAddress", streetAddress: siteInfo.address, addressCountry: "KR" },
+    parentOrganization: {
+      "@type": "Organization",
+      name: siteInfo.businessName,
+    },
   },
-};
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "@id": "https://resetedu.kr/#website",
+    name: "리셋 재범방지교육센터",
+    alternateName: "리셋재범방지교육센터",
+    url: "https://resetedu.kr/",
+    inLanguage: "ko-KR",
+    publisher: { "@id": "https://resetedu.kr/#organization" },
+  },
+];
 
 const processFaqs = [
   ...DAILY_REFLECTION_FAQS,

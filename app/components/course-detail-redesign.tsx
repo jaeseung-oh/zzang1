@@ -297,10 +297,14 @@ const faqs = [
   ],
 ] as const;
 
+export type CourseRelatedColumn = { href: string; title: string; summary: string };
+
 export default function CourseDetailRedesign({
   course,
+  relatedColumns = [],
 }: {
   course: CourseCategory;
+  relatedColumns?: CourseRelatedColumn[];
 }) {
   const intent = intents[course.id] || {
     headline: `${course.shortTitle} 사건, 제출할 양형자료를 준비하고 계신가요?`,
@@ -599,6 +603,30 @@ export default function CourseDetailRedesign({
           </div>
         </div>
       </section>
+
+      {relatedColumns.length ? (
+        <section className="px-5 py-10 sm:px-6 sm:py-14" aria-labelledby="course-related-columns">
+          <div className="mx-auto max-w-[1120px]">
+            <p className="text-xs font-black tracking-[.14em] text-[#176B68]">COLUMN</p>
+            <h2 id="course-related-columns" className="mt-3 text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
+              {course.shortTitle} 관련 전문가 칼럼
+            </h2>
+            <ul className="mt-6 grid gap-3 md:grid-cols-3">
+              {relatedColumns.map((column) => (
+                <li key={column.href} className="rounded-xl border border-[#E2E8F0] bg-white p-5">
+                  <Link href={column.href} className="break-keep text-[16px] font-black leading-6 text-[#173968] hover:underline">
+                    {column.title}
+                  </Link>
+                  <p className="mt-2 line-clamp-3 break-keep text-sm leading-6 text-[#475569]">{column.summary}</p>
+                </li>
+              ))}
+            </ul>
+            <Link href="/columns/" className="mt-5 inline-flex min-h-11 items-center text-sm font-bold text-[#2457C5] hover:underline">
+              재범방지교육·양형자료 전문가 칼럼 전체 보기
+            </Link>
+          </div>
+        </section>
+      ) : null}
 
       <section className="bg-[#F5F8FC] px-5 py-10 sm:px-6 sm:py-16">
         <div className="mx-auto max-w-[1120px]">

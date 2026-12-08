@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { duiRelapsePreventionPlanColumn } from "./dui-relapse-prevention-plan";
 import { initialColumn } from "./initial";
+import { drugRelapsePreventionPlanColumn, gamblingCognitiveDistortionsColumn, inmateSentencingMaterialsColumn, sentencingMaterialsGuideColumn, whatIsRecidivismPreventionEducationColumn } from "./library";
 
 export type ColumnReference = { title: string; publisher: string; url: string };
 export type ColumnCourseLink = { slug: string; description: string; cta: string };
@@ -19,6 +20,11 @@ export type Column = Omit<typeof initialColumn, "status"> & {
 export const builtInColumns: Column[] = [
   { ...initialColumn, status: "published" },
   duiRelapsePreventionPlanColumn as Column,
+  whatIsRecidivismPreventionEducationColumn as Column,
+  sentencingMaterialsGuideColumn as Column,
+  gamblingCognitiveDistortionsColumn as Column,
+  drugRelapsePreventionPlanColumn as Column,
+  inmateSentencingMaterialsColumn as Column,
 ];
 
 export const columnsPath = "/columns/";
@@ -51,4 +57,11 @@ export async function getRelatedColumns(column: Column, limit = 3) {
   const sameCategory = others.filter((entry) => !chosen.includes(entry) && column.category && entry.category === column.category);
   const sharedTag = others.filter((entry) => !chosen.includes(entry) && !sameCategory.includes(entry) && entry.tags?.some((tag) => column.tags?.includes(tag)));
   return [...chosen, ...sameCategory, ...sharedTag].slice(0, limit);
+}
+
+// Course pages link back to the columns that name them as a related course.
+export async function getColumnsForCourse(courseSlug: string, limit = 3) {
+  return (await getColumns())
+    .filter((column) => column.relatedCourses?.some((course) => course.slug === courseSlug))
+    .slice(0, limit);
 }
