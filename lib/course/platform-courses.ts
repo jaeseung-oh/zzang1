@@ -890,6 +890,15 @@ export const processSteps = [
   ],
 ] as const;
 
+// The added courses above share one template for whyNeeded/learningPoints.
+// Public pages show that data only for courses with their own content, so the
+// same list is not repeated under different crime names.
+const templatedLearningCourseIds = new Set<string>(addedPlatformCourses.map(([id]) => id));
+
+export function hasCourseSpecificLearning(course: Pick<CourseCategory, "id">) {
+  return !templatedLearningCourseIds.has(course.id);
+}
+
 export function getPlatformCourseBySlug(slug: string) {
   return (
     platformCourseCategories.find((course) => course.slug === slug) || null

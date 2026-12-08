@@ -21,6 +21,7 @@ import {
   getApplyHref,
   getMainProductPair,
   getPlatformCourseProducts,
+  hasCourseSpecificLearning,
   platformCourseCategories,
   type CourseCategory,
 } from "@/lib/course/platform-courses";
@@ -379,6 +380,19 @@ export default function CourseDetailRedesign({
             <p className="mt-5 max-w-3xl break-keep border-l-3 border-[#A87937] pl-4 text-[15px] font-medium leading-7 text-[#475569] sm:text-base">
               <EmphasizedCopy text={`${course.title}을 이수하고 ${heroDocumentNames} 등 수사기관·법원 등에 제출할 양형자료를 준비할 수 있습니다.`} />
             </p>
+            <dl className="mt-5 grid max-w-3xl grid-cols-2 gap-2 text-[13px] leading-5 sm:grid-cols-4" aria-label="과정 핵심 정보">
+              {[
+                ["교육비", topProducts.map((product) => formatApplicationKrw(product.price)).join(" · ")],
+                ["수강방법", "결제 후 PC·모바일 온라인 수강"],
+                ["수료증", "이수 후 발급 · 발급번호 진위확인"],
+                ["운영", "심리상담사 1급 운영 기관"],
+              ].map(([label, value]) => (
+                <div key={label} className="rounded-xl border border-[#D9E1EB] bg-white px-3 py-2.5">
+                  <dt className="text-[11px] font-black text-[#176B68]">{label}</dt>
+                  <dd className="mt-0.5 break-keep font-bold text-[#102A43]">{value}</dd>
+                </div>
+              ))}
+            </dl>
             <h2 className="mt-8 text-[18px] font-black tracking-[-.02em] text-[#102A43]">
               이런 분들이 신청합니다
             </h2>
@@ -441,6 +455,36 @@ export default function CourseDetailRedesign({
           </p>
         </div>
       </section>
+
+      {hasCourseSpecificLearning(course) ? (
+        <section className="px-5 pb-10 sm:px-6 sm:pb-16" aria-labelledby="course-curriculum">
+          <div className="mx-auto max-w-[1120px]">
+            <p className="text-xs font-black tracking-[.14em] text-[#176B68]">CURRICULUM</p>
+            <h2 id="course-curriculum" className="mt-3 text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
+              {course.title} 주요 학습내용
+            </h2>
+            <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">{course.summary}</p>
+            <div className="mt-6 grid gap-4 lg:grid-cols-[.9fr_1.1fr]">
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#FFF9F2] p-5">
+                <h3 className="text-[17px] font-black text-[#102A43]">{course.shortTitle} 재범 위험요인 점검</h3>
+                <ul className="mt-3 grid gap-2 text-[14px] leading-6 text-[#334155]">
+                  {course.whyNeeded.map((item) => (
+                    <li key={item} className="flex gap-2"><span aria-hidden="true" className="font-black text-[#A87937]">·</span><span className="break-keep">{item}</span></li>
+                  ))}
+                </ul>
+              </div>
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F5F8FC] p-5">
+                <h3 className="text-[17px] font-black text-[#102A43]">학습 순서와 실천방법</h3>
+                <ol className="mt-3 grid gap-2 text-[14px] leading-6 text-[#334155] sm:grid-cols-2">
+                  {course.learningPoints.map((item, index) => (
+                    <li key={item} className="flex gap-2"><span className="font-black text-[#176B68]">{index + 1}.</span><span className="break-keep">{item}</span></li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : null}
 
       <section
         id="course-documents"
