@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import FaqAccordion from "@/app/components/faq-accordion";
+import { prisonFaqs } from "@/lib/faq/faq-content";
 import { useState } from "react";
 import {
   formatApplicationKrw,
@@ -26,16 +28,6 @@ const steps = [
   ["직접 학습 및 작성", "교육생이 전문교재를 학습하고 자기성찰 및 재범방지계획 등 관련 자료를 직접 작성합니다."],
   ["회신 및 검토", "회신 자료로 교육 이수 여부를 검토합니다. 심화솔루션과정은 개별 기관종합의견서를 추가로 작성합니다."],
   ["문서 발급", "이수기준과 검토 절차를 충족하면 신청한 상품에 해당하는 교육 문서를 발급합니다."],
-];
-const questions = [
-  ["가족이나 변호사가 대리신청할 수 있나요?", "네. 가족, 보호자 및 변호인이 대신 신청할 수 있습니다. 신청 시 실제 교육생의 정보를 별도로 등록합니다."],
-  ["구치소나 교도소에서도 교육을 받을 수 있나요?", "네. 전문교재 기반 서면교육으로 진행합니다. 신청 전 교정시설별 우편 및 반입 규정을 확인해 주세요."],
-  ["기본과정과 심화솔루션과정의 차이는 무엇인가요?", "심화솔루션과정은 기본과정의 모든 구성에 개인별 맞춤형 기관종합의견서가 추가됩니다."],
-  ["기관종합의견서는 어떤 서류인가요?", prisonEducationOpinionDescription],
-  ["교육비를 결제하면 수료증이 바로 발급되나요?", "전문교재 학습과 작성자료 회신을 거쳐 교육기관이 이수기준 충족 여부를 확인한 후 관련 문서를 발급합니다."],
-  ["발급자료를 재판에 제출할 수 있나요?", "교육 이수 사실과 자기성찰, 재범방지 노력을 확인하는 자료로 제출할 수 있습니다. 적용 여부는 제출받는 기관의 판단에 따릅니다."],
-  ["재판 일정이 정해져 있는데 신청할 수 있나요?", "자료 제출기한이 정해져 있으면 신청 전에 문의해 주세요. 교재 준비, 우편 전달 및 교육자료 검토에 필요한 기간을 안내합니다."],
-  ["교재가 반송되면 어떻게 되나요?", "시설 반입 제한이나 미수령으로 자료가 반송되면 환불을 요청할 수 있습니다. 교재비와 실제 발송 비용 등은 환불규정을 확인해 주세요."],
 ];
 
 function checkoutHref(productId: string, courseId: string) {
@@ -172,9 +164,9 @@ export default function PrisonEducationRedesign() {
 
       <section className="py-10 sm:py-14">
         <div className={container}>
-          <h2 className={heading}>자주 묻는 질문</h2>
-          <div className="mt-5 divide-y divide-slate-200 border-y border-slate-200">
-            {questions.map(([question, answer]) => <details key={question} className="py-4"><summary className="cursor-pointer break-keep font-bold text-[#173968]">{question}</summary><p className="mt-2 break-keep text-sm leading-6 text-slate-700">{answer}</p></details>)}
+          <h2 id="prison-faq" className={heading}>수용자 재범방지교육 자주 묻는 질문</h2>
+          <div className="mt-5">
+            <FaqAccordion items={prisonFaqs} />
           </div>
           <div className="mt-5 flex flex-wrap gap-4 text-sm font-bold text-[#173968]">
             <Link href="/refund-policy/">환불규정</Link>
