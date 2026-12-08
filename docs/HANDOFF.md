@@ -4,6 +4,24 @@
 
 ---
 
+## SEO 후속 보완 + /courses/ noindex 긴급 수정 운영 배포 (2026-12-08T09:45Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 일반 Pages `deb409e0`(dec08seo2), 라우터 `50933182` 100%, API `8e423b16`. 롤백 라우터 `00cb3476`(dec08seo) |
+| 소스 | Pages `f5323ad`, 라우터 `f7d5960`, 이후 기록 커밋 |
+| 검증 | 정적 415/415, 브라우저 104/104, `seo:check` 0 오류 0 경고, 운영 `npm run seo:live` 41/41 색인 허용(4개 UA), 비공개 10개 noindex 유지, 경로 감사 24/24 |
+
+### 완료한 작업
+- `/courses/` 운영 응답의 `X-Robots-Tag: noindex` 제거. 원인: Pages 고정 배포 주소가 붙이는 noindex를 라우터의 홈·과정목록 분기가 그대로 전달(`withoutPreviewNoindex`로 수정, 테스트 추가). 기록은 `docs/production-releases.md`.
+- 직전 검사가 놓친 이유: `seo:check`는 로컬 `out/` HTML만 보고, 헤더는 Cloudflare에서 붙어 빌드 결과물에 없다. 배포 후 확인은 상태 코드와 HTML만 봤다. → `scripts/seo-live-audit.mjs`(`npm run seo:live`)가 운영 응답 헤더·meta·4개 UA·비공개 경로·미리보기 주소를 검사하고 발견 시 종료 코드 1.
+- 메인 저울 배경 404 해결(WebP 60KB), SEO 경고 6건 처리(`docs/seo/SEO_GUIDE.md` 9절), 센터소개 전문성 문구, RSS 본문 마크업, 칼럼 상호 링크, 초안 24편 분류(공개 0편), 41개 URL 표 `docs/seo/URL_AUDIT.md`, 수집 요청 목록 `docs/seo/CRAWL_REQUEST_URLS.md`.
+
+### 미완료
+- `/prison-education/`, `/verify-document/` SEO 개선은 소스에만 있음. 두 페이지는 수용자 결제 화면과 같은 고정 빌드에서 제공되어, 별도 수용자 릴리스(수용자 결제 회귀·롤백 계획)로 반영해야 함. 그때까지 `seo:live`는 `/verify-document/` 1건을 보고함.
+- 사람: 구글 서치 콘솔에서 `/courses/` 색인 재요청, 네이버·구글에 sitemap/RSS 제출.
+- 칼럼 초안 24편: 사실관계 검토 전 비공개 유지.
+
 ## 자연검색 SEO 보완 운영 배포 완료 (2026-12-08T08:45Z, Claude Code)
 
 | 항목 | 현재 상태 |

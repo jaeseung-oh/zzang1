@@ -16,6 +16,21 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-08 SEO follow-up and /courses/ noindex fix (general dec08seo2)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-08 09:29:57 UTC router promote (Claude Code) |
+| Source | Pages `f5323ad90afe0f6f374a93000e78bc64dcd1e9f2`, router `f7d5960b3b18b9e449b5c3f76c3ee78de06e786d` (config `7b458e6`, noindex fix `6210e41`). Clean clone, `main`. |
+| Cause fixed | Every hashed Pages deployment URL answers `X-Robots-Tag: noindex`. The router removed it in `rewriteAccountBar`, but the home/course-list branch of `releases/home-cards/worker.js` returned the upstream headers unchanged, so `https://resetedu.kr/courses/` sent `noindex` to every crawler (Search Console URL inspection 2026-12-08 18:10 KST: "색인 생성 허용 여부: 아니요"). The branch exists since at least `cac5460` (2026-12-04); `/courses/` was the only sitemap URL affected. Fix: `withoutPreviewNoindex` in `general-release.mjs`, used by both branches; it removes only the exact value `noindex` on production general routes, so `noindex, nofollow, noarchive` from `public/_headers` and the router's admin header stay. |
+| Scope | Router noindex fix; hero image as committed WebP (`public/images/home/justice-scales-hero.webp`, 60 KB); descriptions for terms, privacy, refund, reviews, verify-document; hidden mobile course-list title h1 → h2; About expertise line and differentiators; RSS headings/lists/links and lastBuildDate; column cross-links; prison page metadata/JSON-LD (source only, see below); `scripts/seo-live-audit.mjs`. No change to checkout, payment, auth, admin, prison routing or ad conversion code. |
+| Build | `prepare-pages --general-release-id dec08seo2`, Node 22.21.1. Artifact SHA-256 `a00c3ff8bf1da6b1990a4eb3d52722d7c8629705da60e4773a4fc59968253049`. Browser 104/104 (0 skipped, 0 flaky). Evidence `~/.local/state/resetedu/release-evidence/general-dec08seo2{,-router-preview,-router-promote}`. |
+| Pages | General fixed origin `deb409e0-4f95-4ffe-acd7-3d5a753a0306` (branch `general-dec08seo2`). Canonical `4c92e156` unchanged. |
+| Workers | Router `50933182-0ac3-4e81-beed-4890433d17fd` 100% (alias `dec08seo2`), before `00cb3476` 100%. `GENERAL_ASSET_ORIGINS` 11 origins (all prior kept). API `8e423b16` unchanged. |
+| Tests | Static 415/415 (25 HTML-output tests run against the release `out/`). `seo:check` on artifact: 41 URLs, 0 errors, 0 warnings. Live `seo-live-audit`: 41/41 HTTP 200, no `noindex`/`none` in header or meta for browser, Googlebot Smartphone, Google-InspectionTool and Yeti User-Agents; 10 private paths keep noindex; fixed preview origins keep noindex; ad-parameter URLs canonicalize to the clean URL. One finding: `/verify-document/` short description and no canonical (prison build). Route audit 24/24 PC+mobile, checkout/payment/prison/admin/verify on their prior builds. Home hero 200, CLS 0.0005 PC / 0.0018 mobile. |
+| Not live | `/prison-education/` and `/verify-document/` come from the prison fixed origin (`PRISON_PAGES_ORIGIN` 4c92e156) together with prison checkout and payment success; their SEO source changes wait for a dedicated prison release. |
+| Rollback | Router `--promote-version 00cb3476-7145-4458-bce2-327ff8c88809` (dec08seo), or `017f482d-b7ee-4605-9fc5-a1ca038eda47` (dec07home2). |
+
 ## 2026-12-08 Organic search SEO (general dec08seo)
 
 | Field | Record |
