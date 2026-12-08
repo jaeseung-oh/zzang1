@@ -17,6 +17,19 @@ function generalAdminPages(env) {
     }
 }
 
+// Public information pages listed here move from their pinned builds to the current
+// general release. Their checkout, payment and admin pages stay pinned.
+const movablePublicPages = new Set(["/prison-education/", "/verify-document/"]);
+export function generalPublicPages(env) {
+    if (!env.GENERAL_RELEASE_ID || !releaseIdPattern.test(env.GENERAL_RELEASE_ID)) return new Set();
+    try {
+        const pages = JSON.parse(env.GENERAL_PUBLIC_PAGES || "[]");
+        return new Set((Array.isArray(pages) ? pages : []).filter((page) => movablePublicPages.has(page)));
+    } catch {
+        return new Set();
+    }
+}
+
 export function generalReleaseRoute(request, env, prisonPages) {
     if (!["GET", "HEAD"].includes(request.method)) return null;
     const url = new URL(request.url);
@@ -39,10 +52,11 @@ export function generalReleaseRoute(request, env, prisonPages) {
 
     const flight = request.headers.get("RSC") === "1" && path.endsWith(".txt");
     const page = path.replace(/\/index\.(?:html|txt)$/, "/").replace(/\.txt$/, "/").replace(/\/?$/, "/");
-    const prison = prisonPages.has(page) && page !== "/verify-document/";
+    const moved = generalPublicPages(env).has(page);
+    const prison = prisonPages.has(page) && page !== "/verify-document/" && !moved;
     const admin = /^\/admin(?:\/|$)/.test(page);
     const generalAdmin = admin && !prison && releaseIdPattern.test(env.GENERAL_RELEASE_ID) && generalAdminPages(env).has(page);
-    const legacy = isPaymentPath(page) || /^\/api(?:\/|$)/.test(page) || page === "/verify-document/" || page === "/naver-tracking/";
+    const legacy = isPaymentPath(page) || /^\/api(?:\/|$)/.test(page) || (page === "/verify-document/" && !moved) || page === "/naver-tracking/";
     const isolated = prison || (admin && !generalAdmin) || legacy;
     const expected = isolated ? null : env.GENERAL_RELEASE_ID;
     // A separately pinned prison admin build must not exchange Flight data with the other admin build.

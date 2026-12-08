@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { generalReleaseRoute, validateStaticAsset, withoutPreviewNoindex } from "../releases/home-cards/general-release.mjs";
+import { generalPublicPages, generalReleaseRoute, validateStaticAsset, withoutPreviewNoindex } from "../releases/home-cards/general-release.mjs";
 
 const env = {
     GENERAL_RELEASE_ID: "r1",
@@ -64,4 +64,26 @@ test("the router applies the noindex strip to the home and course-list branch as
     const worker = fs.readFileSync(new URL("../releases/home-cards/worker.js", import.meta.url), "utf8");
     assert.match(worker, /const upstream = withoutPreviewNoindex\(courseGuideResponse/);
     assert.match(worker, /response = withoutPreviewNoindex\(response, cutover\?\.general, env\.PREVIEW_ORIGIN\)/);
+});
+
+test("listed public prison and verification pages move to the general release; checkout, payment and admin stay pinned", () => {
+    const allPrisonPages = new Set(["/prison-education/", "/prison-education/checkout/", "/prison-education/payment/success/", "/admin/prison-education/", "/verify-document/"]);
+    const route = (path, headers, bindings) =>
+        generalReleaseRoute(new Request("https://resetedu.kr" + path, { headers }), bindings, allPrisonPages);
+    const moved = { ...env, GENERAL_PUBLIC_PAGES: JSON.stringify(["/prison-education/", "/verify-document/", "/prison-education/checkout/", "/admin/prison-education/"]) };
+    assert.deepEqual(route("/prison-education/", {}, moved), { origin: env.GENERAL_PAGES_ORIGIN, general: true });
+    assert.deepEqual(route("/verify-document/", {}, moved), { origin: env.GENERAL_PAGES_ORIGIN, general: true });
+    assert.equal(route("/prison-education/index.txt", flight("r1"), moved).origin, env.GENERAL_PAGES_ORIGIN);
+    // Pages outside the allowed set are ignored even if configured.
+    assert.equal(route("/prison-education/checkout/", {}, moved), null);
+    assert.equal(route("/prison-education/payment/success/", {}, moved), null);
+    assert.ok(route("/prison-education/checkout/index.txt", flight("r1"), moved).redirect);
+    assert.equal(route("/admin/prison-education/", {}, moved), null);
+    assert.deepEqual(route("/checkout/", {}, moved), { origin: env.COURSE_GUIDE_PAGES_ORIGIN });
+    assert.equal(generalPublicPages(moved).size, 2);
+    // Without the setting nothing moves.
+    assert.equal(route("/prison-education/", {}, env), null);
+    assert.deepEqual(route("/verify-document/", {}, env), { origin: env.COURSE_GUIDE_PAGES_ORIGIN });
+    assert.equal(generalPublicPages({ ...moved, GENERAL_RELEASE_ID: "" }).size, 0);
+    assert.equal(generalPublicPages({ ...moved, GENERAL_PUBLIC_PAGES: "not json" }).size, 0);
 });

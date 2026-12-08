@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import vm from "node:vm";
-import { generalReleaseRoute } from "../releases/home-cards/general-release.mjs";
+import { generalPublicPages, generalReleaseRoute } from "../releases/home-cards/general-release.mjs";
 
 const prisonPages = new Set(["/prison-education/", "/prison-education/checkout/", "/prison-education/payment/success/", "/admin/prison-education/", "/verify-document/"]);
 const env = {
@@ -31,7 +31,7 @@ assert.ok(start > 0 && end > start);
 async function load(available) {
     const calls = [];
     const context = {
-        Response, Headers, URL, prisonPages, JSON, Array,
+        Response, Headers, URL, prisonPages, JSON, Array, generalPublicPages,
         forward: async (request, origin, path) => {
             calls.push(origin + path);
             const hit = available[origin]?.includes(path);
@@ -93,4 +93,23 @@ test("a browser revalidation of a prison asset gets 304 from the build that has 
     assert.equal((await revalidate("/__prison-release/_next/static/chunks/old.js")).status, 304);
     assert.equal((await revalidate("/__prison-release/_next/static/chunks/new.js")).status, 304);
     assert.equal(calls.filter((call) => call.endsWith("/old.js")).length, 1, "stops at the first build that answers 304");
+});
+
+test("moved public pages leave the pinned prison route; prison checkout and payment success stay on it", async () => {
+    const { serve, calls } = await load({ "https://prison.pages.dev": ["/prison-education/checkout/"] });
+    const bindings = { PRISON_PAGES_ORIGIN: "https://prison.pages.dev", GENERAL_RELEASE_ID: "r1", GENERAL_PUBLIC_PAGES: JSON.stringify(["/prison-education/", "/verify-document/"]) };
+    assert.equal(serve("/prison-education/", bindings), null);
+    const checkout = await serve("/prison-education/checkout/", bindings);
+    assert.equal(checkout.headers.get("X-ResetEdu-Prison-Release"), "scoped");
+    assert.equal(calls.at(-1), "https://prison.pages.dev/prison-education/checkout/");
+    assert.equal((await serve("/prison-education/payment/success/", bindings)).status, 400);
+    const unmoved = await serve("/prison-education/", { PRISON_PAGES_ORIGIN: "https://prison.pages.dev" });
+    assert.equal(unmoved.headers.get("X-ResetEdu-Prison-Release"), "scoped");
+});
+
+test("the moved prison page keeps the pinned route's security headers", () => {
+    for (const header of ["X-Frame-Options\", \"DENY", "frame-ancestors 'none'", "Strict-Transport-Security"]) {
+        assert.ok(source.includes(header), header);
+    }
+    assert.match(source, /pagePath === "\/prison-education\/" && generalPublicPages\(env\)\.has\(pagePath\)/);
 });
