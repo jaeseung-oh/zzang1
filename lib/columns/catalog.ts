@@ -62,9 +62,21 @@ export async function getRelatedColumns(column: Column, limit = 3) {
   return [...chosen, ...sameCategory, ...sharedTag].slice(0, limit);
 }
 
-// Course pages link back to the columns that name them as a related course.
+// General guides that apply to every course: what the education is, how
+// sentencing materials are prepared, and how certificates are submitted.
+export const generalGuideColumnSlugs = [
+  "what-is-recidivism-prevention-education",
+  "sentencing-materials-guide",
+  "certificate-issuance-and-submission",
+] as const;
+
+// Course pages link back to the columns that name them as a related course
+// first; remaining slots fall back to the general guides, never to "latest".
 export async function getColumnsForCourse(courseSlug: string, limit = 3) {
-  return (await getColumns())
-    .filter((column) => column.relatedCourses?.some((course) => course.slug === courseSlug))
-    .slice(0, limit);
+  const columns = await getColumns();
+  const topical = columns.filter((column) => column.relatedCourses?.some((course) => course.slug === courseSlug));
+  const guides = generalGuideColumnSlugs
+    .map((slug) => columns.find((column) => column.slug === slug))
+    .filter((column): column is Column => Boolean(column) && !topical.includes(column as Column));
+  return [...topical, ...guides].slice(0, limit);
 }

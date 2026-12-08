@@ -77,8 +77,12 @@ test("published columns have unique SEO fields, real covers, valid course links 
 
 test("course pages link back to columns that name them", async () => {
   const linked = await catalog.getColumnsForCourse("gambling-relapse-prevention");
-  assert.ok(linked.some((column) => column.slug === "gambling-cognitive-distortions-relapse-prevention"));
-  assert.equal((await catalog.getColumnsForCourse("no-such-course")).length, 0);
+  assert.equal(linked[0].slug, "gambling-cognitive-distortions-relapse-prevention", "topical column comes first");
+  // Courses without a topical column get the general guides, not the latest columns.
+  const fallback = (await catalog.getColumnsForCourse("fraud-prevention")).map((column) => column.slug);
+  assert.equal(fallback.join(","), catalog.generalGuideColumnSlugs.join(","));
+  const published = await catalog.getColumns();
+  for (const slug of catalog.generalGuideColumnSlugs) assert.ok(published.some((column) => column.slug === slug), slug + " is published");
 });
 
 test("public copy does not claim features the site does not have", () => {
