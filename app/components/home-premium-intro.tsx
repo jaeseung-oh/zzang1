@@ -282,7 +282,7 @@ export default function HomePremiumIntro({ children }: { children?: ReactNode })
             </div>
             <div className={styles.heroAssurance}>
               <p className={styles.materials}>수료증 <span aria-hidden="true">·</span> 심화교육 이수자료 <span aria-hidden="true">·</span> 심리상담의견서 <span aria-hidden="true">·</span> 기관탄원서</p>
-              <p className={styles.trustLine}>1시간 이내 수강 <span aria-hidden="true">|</span> 교육 수료증 등 고품질 양형자료 즉시 발급 <span aria-hidden="true">|</span> 모바일·태블릿·PC 어디서나 수강 가능 <span aria-hidden="true">|</span> 전문 심리상담 <span aria-hidden="true">|</span> 수용자 교육 진행</p>
+              <p className={styles.trustLine}>1시간 이내 수강 <span aria-hidden="true">|</span> 교육 수료증 등 고품질 양형자료 즉시 발급 <span aria-hidden="true">|</span> 발급번호 진위확인 <span aria-hidden="true">|</span> 모바일·태블릿·PC 어디서나 수강 가능 <span aria-hidden="true">|</span> 심리상담사 1급 운영 전문 심리상담 <span aria-hidden="true">|</span> 수용자 서면교육 진행</p>
               <p className={styles.documentNote}>개별 심리상담의견서 및 기관탄원서는 심리상담 종합과정에서 상담과 검토 완료 후 제공됩니다.</p>
               <p className="mt-2 break-keep text-xs font-semibold leading-5 text-slate-300"><strong className="text-white">양형자료, 수료증에서 끝내지 마세요.</strong> 종합과정에서는 매일의 실천·성찰을 기록해 A4 PDF로 정리할 수 있습니다. <Link href="/courses/?plan=counseling" className="ml-1 font-black text-[#E2C48B] underline underline-offset-4">자세히 보기</Link></p>
             </div>
