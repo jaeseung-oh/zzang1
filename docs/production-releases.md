@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-08 Column table column widths (general dec08tbl3)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-08 11:39:00 UTC router promote (Claude Code) |
+| Source | Pages `d123925` (table fix `18834e8`, `db2d7d1`, `d123925`), router `f080afa`. Clean clone of `main`. Intermediate previews dec08tbl (`3c910b34`) and dec08tbl2 (`d767a8d2`) were uploaded and checked but never routed. |
+| Scope | `app/columns/[slug]/page.tsx` `ColumnTable`: every header cell was `w-1/2`, so three-column tables squeezed the last column to one word per line. Short label columns (≤10 characters) now shrink to content, other two-column tables split evenly, wider tables size by content, four-column tables keep 640px and scroll on phones, Korean words do not break. |
+| Build | `prepare-pages --general-release-id dec08tbl3`. Artifact SHA-256 `544a445095a34adea45d3730da9d8897c49eb36a18c2cfcfe8c5e0bc0273ee67`. Browser 104/104. Receipts `~/.local/state/resetedu/release-evidence/general-dec08tbl3*-receipts`. |
+| Pages | General fixed origin `20c705fe-f27a-4d2a-bc99-10293c2589bb` (branch `general-dec08tbl3`). Canonical `4c92e156` unchanged. |
+| Workers | Router `fccde558-1946-43b3-be36-c90d8f3809d2` 100% (alias `dec08tbl3`), 13 general asset origins. API unchanged. |
+| Tests | Static 419 (394 + 25 HTML-output on release `out/`). Every column table measured on PC and mobile on the preview. Live `seo:live` 44/44 indexable, 0 findings. Route audit 24/24. |
+| Rollback | Router `--promote-version c2e0e745-1229-455f-8959-7331f3172eb0` (dec08col). |
+
 ## 2026-12-08 Columns with real document samples (general dec08col) and /verify-document/ on the general build
 
 | Field | Record |
