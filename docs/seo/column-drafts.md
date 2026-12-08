@@ -152,7 +152,7 @@
 
 | 분류 | 초안 | 공개 전 필요한 것 |
 |---|---|---|
-| A. 사이트 자료만으로 작성 가능, 사실관계 단순 | #3, #5, #13, #26, #29 | 본문 작성 후 운영자 확인(발급 절차·과정 내용이 현재 사이트와 같은지) |
+| A. 사이트 자료만으로 작성 가능, 사실관계 단순 | #5, #13 (공개: #3, #26, #29 → 아래) | 본문 작성 후 운영자 확인(발급 절차·과정 내용이 현재 사이트와 같은지) |
 | B. 확인된 공식·학술 출처 있음, 심리·중독 내용 검토 필요 | #12, #16, #22, #23, #25 | 심리상담사 1급 운영진의 내용 검토 |
 | C. 공식 출처 추가 확인 필요 | #15(디지털성범죄피해자지원센터), #17(NA 등 회복 모임), #21(금융감독원·경찰청), #30(가족 지지 학술자료) | 출처 원문 확인 후 B로 이동 |
 | D. 법률 판단이 들어감 | #7, #8, #10, #14 | 처벌 구간·처분 종류 등은 법령·양형기준 원문 확인, 가능하면 변호사 검토 |
@@ -174,3 +174,15 @@
 | inmate-sentencing-materials | 수용 중 양형자료 | 자체 개발 교재 반영(사용자 확인) |
 
 7편 모두 seoTitle·description이 서로 다르며 `test/seo-content-integrity.test.mjs`가 중복과 결과 보장 표현을 막는다. 존재하지 않는 판례·논문·통계는 없다(인용 학술자료 4건 DOI 확인, 법령 링크 접속 확인).
+
+## 3차 공개 (2026-12-08)
+
+사이트 소스로 사실을 모두 확인한 3편을 공개했다. 법률·심리 판단이 들어가는 내용은 넣지 않았다.
+
+| 초안 | slug | 근거로 확인한 사이트 자료 |
+|---|---|---|
+| #3 | `certificate-issuance-and-submission` | `app/certificate/page.tsx`(수료조건, 항목, 발급번호), `lib/course/application-products.ts`(과정별 구성), `/verify-document/` |
+| #29 | `family-application-for-inmates` | `app/components/prison-education-redesign.tsx` FAQ, `prisonBasicIncludes`, 환불규정 7조 |
+| #26 | `legal-compliance-education` | `lib/course/completion-detail-content.ts` 준법의식 8개 단원, 준법의식 과정 구성, 모든 심화이수과정의 준법의식교육 포함 |
+
+칼럼 그림은 실제 발급자료 견본(관리자 미리보기본: 성명 "관리자 미리보기"·김○○·홍길동, 발급번호 PREVIEW)을 쓴다. `app/components/columns/column-figures.tsx`의 `documentSets`, 파일은 `public/images/columns/documents/`. 실제 회원 문서 이미지는 쓰지 않는다. 수용자 칼럼에는 온라인 과정 양식을 수용자 서류처럼 보이게 넣지 않는다(수용자 워크북 표지만 사용).

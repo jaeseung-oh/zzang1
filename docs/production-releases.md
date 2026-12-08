@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-08 Columns with real document samples (general dec08col) and /verify-document/ on the general build
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-08 10:05:57 UTC router `020b05c5` (dec08verify); 10:36:31 UTC router `c2e0e745` (dec08col). Claude Code. |
+| Source | Router `3d01ace` (dec08verify), Pages `7471543`, router `d93a9df` (dec08col). Clean clones of `main`. |
+| Incident | 10:00:39 UTC router `f32ff363` (source `40b622f`) also moved `/prison-education/` to the general build. That build's apply button opens `/checkout/order/` instead of `/prison-education/checkout/` (`NEXT_PUBLIC_PRISON_API_BASE_URL` is set only in the pinned prison build 4c92e156). Found in the post-promote browser check; router back to `50933182` at 10:02:25 UTC (~2 min). Prison checkout, payment success and admin were never moved. `3d01ace` limits the code allow-list to `/verify-document/` and a test pins the prison page. |
+| Scope | dec08verify: `GENERAL_PUBLIC_PAGES=["/verify-document/"]` serves the verification page from the general build (same form code and lookup API as 9a7abc3b; canonical and description now live). dec08col: three new columns (certificate issuance, family application for inmates, legal compliance education), `[[figure:doc-*]]` document-sample figures and covers made from admin preview samples (`public/images/columns/documents/`). |
+| Build | `prepare-pages --general-release-id dec08col`, Node 22.21.1. Artifact SHA-256 `786b8e5e8b65a0079994bf222f90f0f48dfb4cf189d0196df6e4a7f91b4a5ad1`. Browser 104/104 (0 skipped, 0 flaky). Release directory on /tmp (home disk full); receipts copied to `~/.local/state/resetedu/release-evidence/general-dec08col*-receipts`. dec08verify evidence `~/.local/state/resetedu/release-evidence/general-dec08pub-*`, `general-dec08verify-*`. |
+| Pages | General fixed origin `6fcacdcd-3b01-41fb-933c-73e737a3019e` (branch `general-dec08col`). Canonical `4c92e156` unchanged. |
+| Workers | Router `c2e0e745-1229-455f-8959-7331f3172eb0` 100% (alias `dec08col`), 12 general asset origins. API `8e423b16` unchanged. |
+| Tests | Static 418 (393 + 25 HTML-output tests run on the release `out/`). `seo:check` 44 URLs 0/0. Live `seo:live` 44/44 indexable for four User-Agents, 0 findings; private pages keep noindex. Route audit 24/24 PC+mobile. Verification lookup on PC and mobile shows the not-found message for an unknown number. Codex review: usage limit. |
+| Rollback | Router `--promote-version 020b05c5-d49f-4555-8bfa-109a44e4a0fc` (dec08verify), then `50933182-0ac3-4e81-beed-4890433d17fd` (dec08seo2). |
+
 ## 2026-12-08 SEO follow-up and /courses/ noindex fix (general dec08seo2)
 
 | Field | Record |

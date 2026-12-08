@@ -112,8 +112,12 @@ Google Search Console(https://search.google.com/search-console/)
 | 6 | /courses/ | H1 2개: 모바일 목록 `mobile-courses-purchase.tsx`와 데스크톱 `desktop-course-finder.tsx` | 첫 화면에서 모바일 목록은 CSS로 숨겨지고 과정 찾기 화면의 H1이 보인다. 숨은 H1이 주제 신호를 흐림 | 숨은 모바일 목록 제목을 h2로 변경. 과정 선택 후 화면의 h1(선택 과정명)은 그대로 |
 | 7 | /courses/ | **운영 응답에 `X-Robots-Tag: noindex`**. 고정 Pages 미리보기 주소가 붙이는 헤더를 라우터가 일반 페이지에서는 지우지만, 홈·과정 목록 분기(`releases/home-cards/worker.js`)에서는 지우지 않았음 | 교육과정 목록이 검색 색인에서 제외될 수 있었던 실제 결함 | `withoutPreviewNoindex`(`general-release.mjs`)로 두 분기 모두 처리, 테스트 추가 |
 | 8 | / | 배경 저울 이미지 404: `.gitignore`의 `resetedu-*.png`로 원본이 커밋되지 않음 | 깨진 이미지 요청 | `public/images/home/justice-scales-hero.webp`(60KB, 원본 1.47MB)로 커밋. `.gitignore` 규칙은 유지 |
-| 9 | /verify-document/ | canonical 없음. 수용자 전용 고정 빌드(`PRISON_PAGES_ORIGIN` 4c92e156)가 제공 | 중복 URL 판단을 검색엔진에 맡김 | 현재 소스에는 canonical이 있다. 수용자 릴리스 때 반영 |
+| 9 | /verify-document/ | canonical 없음. 결제 화면과 같은 이전 일반 빌드(`COURSE_GUIDE_PAGES_ORIGIN` 9a7abc3b)가 제공 | 중복 URL 판단을 검색엔진에 맡김 | 라우터 `GENERAL_PUBLIC_PAGES`로 현재 일반 빌드에서 제공(2026-12-08 dec08verify). 조회 코드와 조회 API가 두 빌드에서 같음을 확인 |
 
-### 수용자 고정 빌드가 제공하는 페이지
+### 수용자 공개 페이지(/prison-education/)는 아직 고정 빌드
 
-`/prison-education/`, `/prison-education/checkout/`, `/prison-education/payment/success/`, `/verify-document/`는 라우터가 수용자 고정 빌드에서 가져온다. 이 중 두 공개 페이지의 SEO 개선(제목 "수용자 재범방지교육 | 교도소·구치소 서면교육", 교도소·구치소·구속 중 양형자료·가족 대리신청 설명, Course·BreadcrumbList 구조화 데이터, 자체 개발 교재 문구, 수용 중 양형자료 칼럼 링크, 진위확인 설명)은 소스에 커밋되어 있다. 운영에 반영하려면 수용자 결제 화면까지 함께 새 빌드로 바뀌므로, 수용자 결제 회귀 검증과 롤백 계획을 갖춘 별도 수용자 릴리스로 진행한다. 현재 운영 수용자 페이지는 제목·설명·canonical·H1이 정상이고 수용자·교도소·구치소·서면교육·양형자료·가족 키워드가 본문에 있다.
+`/prison-education/`, `/prison-education/checkout/`, `/prison-education/payment/success/`는 수용자 고정 빌드(`PRISON_PAGES_ORIGIN` 4c92e156)에서 제공된다. 이 페이지의 SEO 개선(제목 "수용자 재범방지교육 | 교도소·구치소 서면교육", 대리신청 설명, Course·BreadcrumbList, 자체 개발 교재 문구, 칼럼 링크)은 소스에만 있다.
+
+일반 빌드에서 제공하면 안 된다. 신청 버튼 주소가 `NEXT_PUBLIC_PRISON_API_BASE_URL`에 따라 정해지는데(`app/components/prison-education-redesign.tsx` `checkoutHref`), 일반 빌드에는 이 값이 없어 수용자 전용 신청(`/prison-education/checkout/`) 대신 일반 결제(`/checkout/order/`)로 연결된다. 2026-12-08 10:00:39–10:02:25 UTC 라우터 `f32ff363`이 이렇게 운영됐다가 `50933182`로 복구됐다(약 2분). 라우터 코드의 허용 목록은 이제 `/verify-document/`만 허용하고 테스트가 이를 고정한다.
+
+반영하려면: 고정 빌드 4c92e156과 같은 `NEXT_PUBLIC_PRISON_API_BASE_URL`(공개 번들 기준 API 호스트는 `reset-edu-kakao-auth` workers.dev)로 수용자 전용 빌드를 만들고, `/prison-education/`만 새 원본으로 보내는 라우터 설정과 수용자 자산 원본 추가, 신청 버튼 주소·수용자 결제 진입 검증을 거친다. 빌드 설정값은 운영자 확인 후 넣는다.

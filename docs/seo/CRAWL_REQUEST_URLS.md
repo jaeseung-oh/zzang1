@@ -1,6 +1,6 @@
 # 네이버·구글 수집 요청용 URL 목록
 
-운영 사이트 `https://resetedu.kr/sitemap.xml`에 실제로 있는 URL 41개만 정리했다(2026-12-08 확인, 모두 HTTP 200). 각 블록을 그대로 복사해 쓰면 된다.
+운영 사이트 `https://resetedu.kr/sitemap.xml`에 실제로 있는 URL 44개만 정리했다(2026-12-08 확인, 모두 HTTP 200). 각 블록을 그대로 복사해 쓰면 된다.
 
 ## 먼저 할 일: 사이트맵·RSS 제출
 
@@ -20,9 +20,12 @@ https://resetedu.kr/about/
 https://resetedu.kr/columns/
 ```
 
-## 2순위: 공개 전문가 칼럼 (7개, 최신순)
+## 2순위: 공개 전문가 칼럼 (10개, 최신순)
 
 ```
+https://resetedu.kr/columns/certificate-issuance-and-submission/
+https://resetedu.kr/columns/family-application-for-inmates/
+https://resetedu.kr/columns/legal-compliance-education/
 https://resetedu.kr/columns/drug-relapse-prevention-plan/
 https://resetedu.kr/columns/gambling-cognitive-distortions-relapse-prevention/
 https://resetedu.kr/columns/inmate-sentencing-materials/
