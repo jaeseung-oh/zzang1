@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-08 Trust facts, support hours, course curriculum, review states (general dec08trust2)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-08 13:49:21 UTC router promote (Claude Code) |
+| Source | Pages `1209eea` (`5bd60c9` reviews, `7e594e6` hours, `19b3e72` trust line, `d72ce35` course facts/curriculum, `f251e45` prison title (source only), `22f81c8` tests, `0781391` column fallback, `1209eea` column ranking), router `2abbea4`. Clean clone of `main`. Preview dec08trust (`bf07106d`) uploaded and checked, never routed. |
+| Scope | Home reviews: loading/error states no longer say "no reviews". Home and checkout show official hours (연중무휴 10:00-23:00) instead of "24시간 상담". Home trust line: 심리상담사 1급 운영, 발급번호 진위확인, 수용자 서면교육. Course hero: price/수강방법/수료증/운영 facts. Course curriculum (whyNeeded, learningPoints) for the 15 courses with their own data; the 6 templated courses are excluded. Related columns: course-specific first, then the three general guides (14 courses had none). |
+| Build | `prepare-pages --general-release-id dec08trust2`, Node 22.21.1. Artifact SHA-256 `781ea4da932b268c9c8fc45f63fa0e0d7ef7ff780515e7b2827442ed8fd119f8`. Browser 104/104 (0 skipped, 0 flaky). `seo-audit` on out/ 44 URLs 0/0. Receipts `~/.local/state/resetedu/release-evidence/general-dec08trust2-receipts`. |
+| Pages | General fixed origin `3ff3d507-f53d-4349-9fb5-87668f95394c` (branch `general-dec08trust2`). Canonical `4c92e156` unchanged. |
+| Workers | Router `78227318-7ff8-47c6-9424-d34ee485aa63` 100% (alias `dec08trust2`), 14 general asset origins. API unchanged. |
+| Tests | Static 398 pass/0 fail (+25 HTML-output on release out/). Live `seo:live` 44/44, 0 findings. Route audit 24/24. Live PC/mobile: reviews render (7 approved), hours, trust line, course facts, curriculum, DUI column first, Ads tag and Naver verification present. |
+| Rollback | Router `--promote-version fccde558-1946-43b3-be36-c90d8f3809d2` (dec08tbl3). |
+
 ## 2026-12-08 Column table column widths (general dec08tbl3)
 
 | Field | Record |

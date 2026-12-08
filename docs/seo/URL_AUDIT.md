@@ -1,6 +1,6 @@
 # 공개 URL SEO 전수 점검
 
-- 점검 시각: 2026-12-08T10:37:26.999Z
+- 점검 시각: 2026-12-08T13:50:08.580Z
 - 대상: https://resetedu.kr/sitemap.xml 의 URL 44개, 네이버 검색로봇(Yeti) User-Agent, 읽기 전용 GET/HEAD
 - 생성: `node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md`
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.
@@ -21,27 +21,27 @@
 | /terms/ | 200 | 이용약관 / 리셋 재범방지교육센터 | 80 | 리셋 재범방지교육센터 이용약관 | self | index 허용 | allowed | - | 5799 | 4 | 0 | 0 | OK |
 | /privacy-policy/ | 200 | 개인정보처리방침 / 리셋 재범방지교육센터 | 88 | 개인정보처리방침 | self | index 허용 | allowed | - | 4525 | 4 | 0 | 0 | OK |
 | /refund-policy/ | 200 | 환불규정 / 리셋 재범방지교육센터 | 75 | 결제 및 환불규정 | self | index 허용 | allowed | - | 3494 | 4 | 0 | 0 | OK |
-| /courses/dui-prevention/ | 200 | 음주운전 재범방지교육·양형자료 온라인 과정 / 리셋 재범방지교육센터 | 106 | 음주운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7339 | 21 | 3 | 0 | OK |
-| /courses/fraud-prevention/ | 200 | 사기 재범방지교육(투자·차용·보험사기) 온라인 과정 / 리셋 재범방지교육센터 | 95 | 사기 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6912 | 20 | 0 | 0 | OK |
-| /courses/violence-prevention/ | 200 | 폭력범죄 재범방지교육(폭행·상해·협박) 온라인 과정 / 리셋 재범방지교육센터 | 87 | 폭력 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6880 | 21 | 0 | 0 | OK |
-| /courses/gambling-relapse-prevention/ | 200 | 도박중독 재발방지교육(불법·온라인도박) 온라인 과정 / 리셋 재범방지교육센터 | 90 | 도박 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7081 | 21 | 1 | 0 | OK |
-| /courses/sexual-offense-prevention/ | 200 | 성범죄 재범방지교육(강제추행·강간) 온라인 과정 / 리셋 재범방지교육센터 | 102 | 성범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7057 | 21 | 1 | 0 | OK |
-| /courses/prostitution-prevention/ | 200 | 성매매 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 95 | 성매매 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6897 | 20 | 0 | 0 | OK |
-| /courses/drug-addiction-relapse-prevention/ | 200 | 마약중독 재범방지교육·재발방지계획 온라인 과정 / 리셋 재범방지교육센터 | 93 | 마약류 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7139 | 20 | 1 | 0 | OK |
-| /courses/digital-crime-prevention/ | 200 | 디지털범죄 재범방지교육(해킹·개인정보 침해) / 리셋 재범방지교육센터 | 93 | 온라인 범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7024 | 20 | 0 | 0 | OK |
-| /courses/reckless-retaliatory-driving-prevention/ | 200 | 난폭운전·보복운전 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 90 | 난폭·보복운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7010 | 20 | 0 | 0 | OK |
-| /courses/defamation-insult-prevention/ | 200 | 악플·모욕·명예훼손 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 92 | 명예훼손·모욕 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7128 | 20 | 0 | 0 | OK |
-| /courses/unlicensed-driving-prevention/ | 200 | 무면허운전 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 98 | 무면허운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6902 | 20 | 0 | 0 | OK |
-| /courses/hangover-driving-prevention/ | 200 | 숙취운전 재발방지교육 온라인 과정 / 리셋 재범방지교육센터 | 97 | 숙취운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7052 | 20 | 1 | 0 | OK |
-| /courses/voice-phishing-prevention/ | 200 | 보이스피싱 재범방지교육(현금수거책·계좌대여) / 리셋 재범방지교육센터 | 89 | 보이스피싱 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6976 | 20 | 0 | 0 | OK |
-| /courses/digital-sexual-crime-prevention/ | 200 | 디지털성범죄 재범방지교육(불법촬영·딥페이크) / 리셋 재범방지교육센터 | 93 | 디지털성범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7087 | 20 | 0 | 0 | OK |
-| /courses/legal-compliance-awareness/ | 200 | 준법의식 교육 온라인 과정·수료증 / 리셋 재범방지교육센터 | 99 | 형사사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7188 | 20 | 3 | 0 | OK |
-| /courses/obstruction-public-duty-prevention/ | 200 | 공무집행방해 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 85 | 공무집행방해 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6938 | 20 | 0 | 0 | OK |
-| /courses/gambling-venue-prevention/ | 200 | 도박장개설죄 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 86 | 도박장개설죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7090 | 20 | 1 | 0 | OK |
-| /courses/corporate-crime-prevention/ | 200 | 기업범죄 재범방지교육(업무상횡령·배임·담합) / 리셋 재범방지교육센터 | 90 | 기업범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6958 | 20 | 0 | 0 | OK |
-| /courses/property-crime-prevention/ | 200 | 재산범죄 재범방지교육(절도·횡령·재물손괴) / 리셋 재범방지교육센터 | 91 | 재산범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6882 | 20 | 0 | 0 | OK |
-| /courses/school-violence-prevention/ | 200 | 학교폭력 재발방지교육 온라인 과정 / 리셋 재범방지교육센터 | 91 | 학교폭력 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6847 | 20 | 0 | 0 | OK |
-| /courses/domestic-violence-prevention/ | 200 | 가정폭력 재발방지교육 온라인 과정 / 리셋 재범방지교육센터 | 95 | 가정폭력 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 6864 | 20 | 0 | 0 | OK |
+| /courses/dui-prevention/ | 200 | 음주운전 재범방지교육·양형자료 온라인 과정 / 리셋 재범방지교육센터 | 106 | 음주운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7741 | 21 | 3 | 0 | OK |
+| /courses/fraud-prevention/ | 200 | 사기 재범방지교육(투자·차용·보험사기) 온라인 과정 / 리셋 재범방지교육센터 | 95 | 사기 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7954 | 20 | 3 | 0 | OK |
+| /courses/violence-prevention/ | 200 | 폭력범죄 재범방지교육(폭행·상해·협박) 온라인 과정 / 리셋 재범방지교육센터 | 87 | 폭력 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7921 | 21 | 3 | 0 | OK |
+| /courses/gambling-relapse-prevention/ | 200 | 도박중독 재발방지교육(불법·온라인도박) 온라인 과정 / 리셋 재범방지교육센터 | 90 | 도박 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7964 | 21 | 3 | 0 | OK |
+| /courses/sexual-offense-prevention/ | 200 | 성범죄 재범방지교육(강제추행·강간) 온라인 과정 / 리셋 재범방지교육센터 | 102 | 성범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7952 | 21 | 3 | 0 | OK |
+| /courses/prostitution-prevention/ | 200 | 성매매 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 95 | 성매매 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 8006 | 20 | 3 | 0 | OK |
+| /courses/drug-addiction-relapse-prevention/ | 200 | 마약중독 재범방지교육·재발방지계획 온라인 과정 / 리셋 재범방지교육센터 | 93 | 마약류 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7939 | 20 | 3 | 0 | OK |
+| /courses/digital-crime-prevention/ | 200 | 디지털범죄 재범방지교육(해킹·개인정보 침해) / 리셋 재범방지교육센터 | 93 | 온라인 범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 8157 | 20 | 3 | 0 | OK |
+| /courses/reckless-retaliatory-driving-prevention/ | 200 | 난폭운전·보복운전 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 90 | 난폭·보복운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 8072 | 20 | 3 | 0 | OK |
+| /courses/defamation-insult-prevention/ | 200 | 악플·모욕·명예훼손 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 92 | 명예훼손·모욕 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 8191 | 20 | 3 | 0 | OK |
+| /courses/unlicensed-driving-prevention/ | 200 | 무면허운전 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 98 | 무면허운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7882 | 20 | 3 | 0 | OK |
+| /courses/hangover-driving-prevention/ | 200 | 숙취운전 재발방지교육 온라인 과정 / 리셋 재범방지교육센터 | 97 | 숙취운전 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7872 | 20 | 3 | 0 | OK |
+| /courses/voice-phishing-prevention/ | 200 | 보이스피싱 재범방지교육(현금수거책·계좌대여) / 리셋 재범방지교육센터 | 89 | 보이스피싱 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 8019 | 20 | 3 | 0 | OK |
+| /courses/digital-sexual-crime-prevention/ | 200 | 디지털성범죄 재범방지교육(불법촬영·딥페이크) / 리셋 재범방지교육센터 | 93 | 디지털성범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 8114 | 20 | 3 | 0 | OK |
+| /courses/legal-compliance-awareness/ | 200 | 준법의식 교육 온라인 과정·수료증 / 리셋 재범방지교육센터 | 99 | 형사사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7739 | 20 | 3 | 0 | OK |
+| /courses/obstruction-public-duty-prevention/ | 200 | 공무집행방해 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 85 | 공무집행방해 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7516 | 20 | 3 | 0 | OK |
+| /courses/gambling-venue-prevention/ | 200 | 도박장개설죄 재범방지교육 온라인 과정 / 리셋 재범방지교육센터 | 86 | 도박장개설죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7489 | 20 | 3 | 0 | OK |
+| /courses/corporate-crime-prevention/ | 200 | 기업범죄 재범방지교육(업무상횡령·배임·담합) / 리셋 재범방지교육센터 | 90 | 기업범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7534 | 20 | 3 | 0 | OK |
+| /courses/property-crime-prevention/ | 200 | 재산범죄 재범방지교육(절도·횡령·재물손괴) / 리셋 재범방지교육센터 | 91 | 재산범죄 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7458 | 20 | 3 | 0 | OK |
+| /courses/school-violence-prevention/ | 200 | 학교폭력 재발방지교육 온라인 과정 / 리셋 재범방지교육센터 | 91 | 학교폭력 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7423 | 20 | 3 | 0 | OK |
+| /courses/domestic-violence-prevention/ | 200 | 가정폭력 재발방지교육 온라인 과정 / 리셋 재범방지교육센터 | 95 | 가정폭력 사건, 제출할 양형자료 를 준비하고 계신가요? | self | index 허용 | allowed | Course, BreadcrumbList | 7440 | 20 | 3 | 0 | OK |
 | /columns/certificate-issuance-and-submission/ | 200 | 재범방지교육 수료증 발급방법·제출 전 확인사항 / 리셋재범방지교육센터 | 94 | 재범방지교육 수료증 발급방법과 제출 전에 확인할 것 | self | index 허용 | allowed | Article, BreadcrumbList | 3277 | 5 | 3 | 0 | OK |
 | /columns/drug-relapse-prevention-plan/ | 200 | 마약중독 재발방지계획서 작성방법과 예시 / 리셋재범방지교육센터 | 105 | 마약중독 재발방지계획서 작성방법: 고위험 상황부터 지지체계까지 | self | index 허용 | allowed | Article, BreadcrumbList | 3673 | 5 | 3 | 0 | OK |
 | /columns/family-application-for-inmates/ | 200 | 수용자 재범방지교육 가족 대리신청 방법·진행 순서 / 리셋재범방지교육센터 | 103 | 수용자 재범방지교육 가족 대리신청 방법과 진행 순서 | self | index 허용 | allowed | Article, BreadcrumbList | 2661 | 4 | 1 | 0 | OK |
@@ -49,7 +49,7 @@
 | /columns/inmate-sentencing-materials/ | 200 | 구치소·교도소 수용자 양형자료 준비방법 / 리셋재범방지교육센터 | 110 | 구치소·교도소 수용 중 양형자료 준비방법과 가족이 도울 수 있는 일 | self | index 허용 | allowed | Article, BreadcrumbList | 3276 | 5 | 2 | 0 | OK |
 | /columns/legal-compliance-education/ | 200 | 준법의식 교육이란? 교육 내용·이수방법·발급자료 / 리셋재범방지교육센터 | 102 | 준법의식 교육이란? 교육 내용과 이수방법 | self | index 허용 | allowed | Article, BreadcrumbList | 2807 | 5 | 2 | 0 | OK |
 | /columns/sentencing-materials-guide/ | 200 | 형사재판 양형자료 종류와 준비 순서 총정리 / 리셋재범방지교육센터 | 100 | 형사재판 양형자료에는 어떤 것이 있을까? 종류와 준비 순서 | self | index 허용 | allowed | Article, BreadcrumbList | 3904 | 4 | 4 | 0 | OK |
-| /columns/what-is-recidivism-prevention-education/ | 200 | 재범방지교육이란? 교육 대상·이수방법·의무교육과의 차이 / 리셋재범방지교육센터 | 108 | 재범방지교육이란? 교육 대상과 이수방법, 법정 의무교육과의 차이 | self | index 허용 | allowed | Article, BreadcrumbList | 4195 | 5 | 3 | 0 | OK |
+| /columns/what-is-recidivism-prevention-education/ | 200 | 재범방지교육이란? 교육 대상·이수방법·의무교육과의 차이 / 리셋재범방지교육센터 | 108 | 재범방지교육이란? 교육 대상과 이수방법, 법정 의무교육과의 차이 | self | index 허용 | allowed | Article, BreadcrumbList | 4222 | 5 | 3 | 0 | OK |
 | /columns/dui-relapse-prevention-plan/ | 200 | 음주운전 재발방지계획서 작성 방법 및 예시 / 리셋재범방지교육센터 | 95 | 음주운전 재발방지계획서, 어떤 내용이 들어가야 할까요? | self | index 허용 | allowed | Article, BreadcrumbList | 7136 | 5 | 3 | 0 | OK |
 | /columns/importance-of-recidivism-prevention-education/ | 200 | 형사사건 재범방지교육, 어떤 교육을 받느냐가 중요한 이유 / 리셋재범방지교육센터 | 108 | 형사사건 재범방지교육, 어떤 교육을 받느냐가 중요한 이유 | self | index 허용 | allowed | Article, BreadcrumbList | 5193 | 4 | 0 | 0 | OK |
 
@@ -82,7 +82,6 @@
 | 주소 | 상태 | X-Robots-Tag | 결과 |
 |---|---|---|---|
 | https://zzang1.pages.dev/courses/ | 200 | - | Pages 기본 주소(운영 도메인 아님, 참고) |
-| https://6fcacdcd.zzang1.pages.dev/courses/ | 200 | noindex | noindex 유지 |
 
 ## RSS (https://resetedu.kr/rss.xml)
 
