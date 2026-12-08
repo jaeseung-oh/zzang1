@@ -14,9 +14,9 @@ globs = ["**/course-premium.css", "**/account-bar.css"]
 fallthrough = true
 
 [vars]
-GENERAL_RELEASE_ID = "dec07home2"
-GENERAL_PAGES_ORIGIN = "https://5a51b599.zzang1.pages.dev"
-GENERAL_ASSET_ORIGINS = "{\"dec05b\":\"https://707610b3.zzang1.pages.dev\",\"dec05c\":\"https://f5fa12ec.zzang1.pages.dev\",\"dec05d\":\"https://7a0f847a.zzang1.pages.dev\",\"dec06a\":\"https://c4a053f5.zzang1.pages.dev\",\"dec06b\":\"https://d9ee4241.zzang1.pages.dev\",\"dec06seo\":\"https://21f7b564.zzang1.pages.dev\",\"dec07col\":\"https://09406e9d.zzang1.pages.dev\",\"dec07home\":\"https://f3f4bda6.zzang1.pages.dev\",\"dec07home2\":\"https://5a51b599.zzang1.pages.dev\"}"
+GENERAL_RELEASE_ID = "dec08seo"
+GENERAL_PAGES_ORIGIN = "https://038dc6c5.zzang1.pages.dev"
+GENERAL_ASSET_ORIGINS = "{\"dec05b\":\"https://707610b3.zzang1.pages.dev\",\"dec05c\":\"https://f5fa12ec.zzang1.pages.dev\",\"dec05d\":\"https://7a0f847a.zzang1.pages.dev\",\"dec06a\":\"https://c4a053f5.zzang1.pages.dev\",\"dec06b\":\"https://d9ee4241.zzang1.pages.dev\",\"dec06seo\":\"https://21f7b564.zzang1.pages.dev\",\"dec07col\":\"https://09406e9d.zzang1.pages.dev\",\"dec07home\":\"https://f3f4bda6.zzang1.pages.dev\",\"dec07home2\":\"https://5a51b599.zzang1.pages.dev\",\"dec08seo\":\"https://038dc6c5.zzang1.pages.dev\"}"
 GENERAL_ADMIN_PAGES = "[\"/admin/supabase-ledger/\"]"
 PRISON_PAGES_ORIGIN = "https://4c92e156.zzang1.pages.dev"
 PRISON_ADMIN_PAGES_ORIGIN = "https://81653146.zzang1.pages.dev"
