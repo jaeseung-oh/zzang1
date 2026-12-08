@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import FaqAccordion from "@/app/components/faq-accordion";
+import { familyFaqs } from "@/lib/faq/faq-content";
 import MobileFamilySelector from "@/app/components/mobile-family-selector";
 import { FAMILY_EDUCATION_PRICES, familyBasicIncludes, familyComprehensiveProducts, familyCourses, familyPracticeIncludes } from "@/lib/course/family-education";
 
@@ -124,6 +126,11 @@ function LegacyFamilyEducationPage() {
         </article>)}
       </div>
       <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-5 text-sm font-medium leading-6 text-slate-600">가족 탄원서 작성 및 예시자료는 가족이 실제 경험과 교육대상자의 변화, 재범방지 노력을 바탕으로 직접 작성할 수 있도록 작성방법과 가상의 예시를 제공하는 교육용 참고자료입니다. 감형·선처 또는 법원의 판단 결과를 보장하지 않습니다.</div>
+    </div></section>
+    <section className="bg-[#F5F8FC] px-4 py-10 sm:px-6 sm:py-14" aria-labelledby="family-faq"><div className="mx-auto max-w-6xl">
+      <p className="text-xs font-black tracking-[.14em] text-[#2457C5]">FAQ</p>
+      <h2 id="family-faq" className="mt-2 break-keep text-[25px] font-black sm:text-3xl">가족교육 자주 묻는 질문</h2>
+      <div className="mt-6"><FaqAccordion items={familyFaqs} /></div>
     </div></section>
   </main>;
 }
