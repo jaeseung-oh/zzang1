@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, type MouseEvent, type ReactNode } from "react";
 import { CourseRecommendation } from "@/app/components/conversion-tools";
 import styles from "./home-premium-intro.module.css";
+import { siteInfo } from "@/lib/site-info";
 
 type IconName = "clock" | "book" | "files" | "filePen" | "fileCheck" | "message" | "download" | "user" | "search" | "list";
 
@@ -74,8 +75,8 @@ function EducationDocumentShowcase() {
     <>
       <div className={styles.showcase} aria-label="실제 제공자료 미리보기">
         <div className={styles.supportNotice} aria-label="고객센터 문의 안내">
-          <span className={styles.supportLabel}>24시간 고객 상담</span>
-          <p>궁금한 사항은 언제든지 <a href="tel:01077278619">010-7727-8619</a>로 문의해 주세요.</p>
+          <span className={styles.supportLabel}>고객 상담 안내</span>
+          <p>궁금한 사항은 <a href="tel:01077278619">010-7727-8619</a>로 문의해 주세요. 상담 가능 시간: {siteInfo.supportHours.replace(/\s*\(.*\)$/, "")}</p>
           <p className={styles.supportFollowUp}>부재 시 확인하는 대로 순차적으로 연락드리겠습니다.</p>
         </div>
         <p className={styles.showcaseEyebrow}>실제 제공자료 미리보기</p>

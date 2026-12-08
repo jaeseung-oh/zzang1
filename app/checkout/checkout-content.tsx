@@ -972,7 +972,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
             </button>
 
             <div className="mt-4 rounded-xl border border-[#d3b271] bg-[#fffaf0] p-4 text-xs font-semibold leading-6 text-slate-700 sm:text-sm sm:leading-7">
-              <p className="break-keep font-black text-[#5f4514]">결제에 어려움이 있으신 경우, 24시간 언제든 고객센터({siteInfo.supportPhone})로 문의해 주세요.</p>
+              <p className="break-keep font-black text-[#5f4514]">결제에 어려움이 있으신 경우 고객센터({siteInfo.supportPhone}, {siteInfo.supportHours.replace(/\s*\(.*\)$/, "")})로 문의해 주세요.</p>
               {selectedIsCounseling ? <><p className="mt-2 break-keep">{counselingNoticeText}</p><p className="mt-1 break-keep">{counselingEvaluationNoticeText}</p></> : null}
             </div>
 
