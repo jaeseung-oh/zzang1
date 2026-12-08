@@ -97,3 +97,23 @@ Google Search Console(https://search.google.com/search-console/)
 ## 9. 금지 목록
 
 검색어 반복 삽입, 숨김 텍스트, 클로킹, 자동 트래픽·클릭, 허위 후기, 무의미한 대량 페이지, 범죄명만 바꾼 칼럼 대량 발행, 백링크 구매, meta keywords, 허위 수정일, 경쟁기관 콘텐츠 복제, 허위 전문가·자격, 의미 없는 지역별 페이지.
+
+## 9. SEO 경고 처리 기록 (2026-12-08, dec08seo2)
+
+`npm run seo:check` 경고 6건과 운영 전수 점검(`scripts/seo-live-audit.mjs`)에서 새로 찾은 항목. 검사 기준은 바꾸지 않았다.
+
+| # | 대상 URL | 원인(파일) | 검색엔진 영향 | 조치 |
+|---|---|---|---|---|
+| 1 | /terms/ | 설명 19자 "이용약관 안내" (`app/terms/page.tsx`) | 검색 결과 요약이 비어 보이거나 본문 일부로 대체됨 | 실제 약관 항목으로 80자 내외 설명 작성 |
+| 2 | /privacy-policy/ | 설명 23자 (`app/privacy-policy/page.tsx`) | 같음 | 수집 항목·보유 기간·제3자 제공 등 실제 목차로 작성 |
+| 3 | /refund-policy/ | 설명 24자 (`app/refund-policy/page.tsx`) | 같음 | 과정·상담·수용자 교육 환불 기준 안내로 작성 |
+| 4 | /reviews/ | 설명 40자 (`app/reviews/page.tsx`) | 같음 | 이용 사실 확인 후기라는 점을 살려 작성 |
+| 5 | /verify-document/ | 설명 33자 (`app/verify-document/page.tsx`) | 같음 | 수료증·상세내역서 발급번호 확인으로 작성. **운영 반영은 수용자 릴리스 때**(아래 참고) |
+| 6 | /courses/ | H1 2개: 모바일 목록 `mobile-courses-purchase.tsx`와 데스크톱 `desktop-course-finder.tsx` | 첫 화면에서 모바일 목록은 CSS로 숨겨지고 과정 찾기 화면의 H1이 보인다. 숨은 H1이 주제 신호를 흐림 | 숨은 모바일 목록 제목을 h2로 변경. 과정 선택 후 화면의 h1(선택 과정명)은 그대로 |
+| 7 | /courses/ | **운영 응답에 `X-Robots-Tag: noindex`**. 고정 Pages 미리보기 주소가 붙이는 헤더를 라우터가 일반 페이지에서는 지우지만, 홈·과정 목록 분기(`releases/home-cards/worker.js`)에서는 지우지 않았음 | 교육과정 목록이 검색 색인에서 제외될 수 있었던 실제 결함 | `withoutPreviewNoindex`(`general-release.mjs`)로 두 분기 모두 처리, 테스트 추가 |
+| 8 | / | 배경 저울 이미지 404: `.gitignore`의 `resetedu-*.png`로 원본이 커밋되지 않음 | 깨진 이미지 요청 | `public/images/home/justice-scales-hero.webp`(60KB, 원본 1.47MB)로 커밋. `.gitignore` 규칙은 유지 |
+| 9 | /verify-document/ | canonical 없음. 수용자 전용 고정 빌드(`PRISON_PAGES_ORIGIN` 4c92e156)가 제공 | 중복 URL 판단을 검색엔진에 맡김 | 현재 소스에는 canonical이 있다. 수용자 릴리스 때 반영 |
+
+### 수용자 고정 빌드가 제공하는 페이지
+
+`/prison-education/`, `/prison-education/checkout/`, `/prison-education/payment/success/`, `/verify-document/`는 라우터가 수용자 고정 빌드에서 가져온다. 이 중 두 공개 페이지의 SEO 개선(제목 "수용자 재범방지교육 | 교도소·구치소 서면교육", 교도소·구치소·구속 중 양형자료·가족 대리신청 설명, Course·BreadcrumbList 구조화 데이터, 자체 개발 교재 문구, 수용 중 양형자료 칼럼 링크, 진위확인 설명)은 소스에 커밋되어 있다. 운영에 반영하려면 수용자 결제 화면까지 함께 새 빌드로 바뀌므로, 수용자 결제 회귀 검증과 롤백 계획을 갖춘 별도 수용자 릴리스로 진행한다. 현재 운영 수용자 페이지는 제목·설명·canonical·H1이 정상이고 수용자·교도소·구치소·서면교육·양형자료·가족 키워드가 본문에 있다.

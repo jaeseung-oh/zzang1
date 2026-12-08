@@ -7,6 +7,17 @@ import fs from "node:fs";
 const origin = (process.argv[2] || "https://resetedu.kr").replace(/\/$/, "");
 const output = process.argv[3] || "docs/seo/URL_AUDIT.md";
 const userAgent = "Mozilla/5.0 (compatible; Yeti/1.1; +https://naver.me/spd)";
+// Header checks repeat with each crawler User-Agent. A changed User-Agent does not
+// reproduce a real crawler visit (IP, rendering), so Search Console stays the final check.
+const userAgents = {
+  browser: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+  googlebotSmartphone: "Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+  googleInspectionTool: "Mozilla/5.0 (compatible; Google-InspectionTool/1.0;)",
+  yeti: userAgent,
+};
+const blocksIndex = (value) => /\b(noindex|none)\b/i.test(value || "");
+// Private pages keep their noindex policy (meta tag in the page, plus headers for some).
+const privatePaths = ["/login/", "/signup/", "/dashboard/", "/checkout/", "/payment/success/", "/certificate/", "/course-room/", "/admin/", "/admin/prison-education/", "/prison-education/checkout/"];
 
 const keywordsFor = (path) => {
   if (path === "/") return ["재범방지교육", "양형자료"];
@@ -17,9 +28,9 @@ const keywordsFor = (path) => {
   return [];
 };
 
-async function get(url, method = "GET") {
+async function get(url, method = "GET", agent = userAgent) {
   try {
-    const response = await fetch(url, { method, redirect: "manual", headers: { "User-Agent": userAgent } });
+    const response = await fetch(url, { method, redirect: "manual", headers: { "User-Agent": agent } });
     return { status: response.status, headers: response.headers, text: method === "GET" ? await response.text() : "" };
   } catch (error) {
     return { status: 0, headers: new Headers(), text: "", error: String(error) };
@@ -57,8 +68,14 @@ for (const url of urls) {
   const title = attr(html, /<title>([^<]*)<\/title>/);
   const description = attr(html, /<meta name="description" content="([^"]*)"/);
   const canonical = attr(html, /<link rel="canonical" href="([^"]*)"/);
-  const robotsMeta = attr(html, /<meta name="robots" content="([^"]*)"/);
+  const robotsMeta = [attr(html, /<meta name="robots" content="([^"]*)"/), attr(html, /<meta name="googlebot" content="([^"]*)"/)].filter(Boolean).join(" / ");
   const robotsHeader = page.headers.get("x-robots-tag") || "";
+  const agentHeaders = [];
+  for (const [name, agent] of Object.entries(userAgents)) {
+    const response = name === "yeti" ? page : await get(url, "GET", agent);
+    const value = response.headers.get("x-robots-tag") || "";
+    if (response.status !== 200 || blocksIndex(value)) agentHeaders.push(`${name} ${response.status} ${value || "-"}`);
+  }
   const h1s = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((match) => visibleText(match[1]));
   const types = [];
   let jsonLdError = false;
@@ -89,7 +106,10 @@ for (const url of urls) {
   if (!title) notes.push("no title");
   if (description.length < 50 || description.length > 160) notes.push(`description ${description.length}`);
   if (canonical !== url) notes.push(`canonical ${canonical || "missing"}`);
-  if (/noindex/i.test(robotsMeta + robotsHeader)) notes.push("noindex");
+  if (blocksIndex(robotsMeta)) notes.push(`robots meta ${robotsMeta}`);
+  if (blocksIndex(robotsHeader)) notes.push(`X-Robots-Tag ${robotsHeader}`);
+  if (agentHeaders.length) notes.push(`by User-Agent: ${agentHeaders.join(", ")}`);
+  if (page.status >= 300 && page.status < 400) notes.push(`redirect ${page.headers.get("location")}`);
   if (h1s.length !== 1) notes.push(`h1 x${h1s.length}`);
   if (jsonLdError) notes.push("JSON-LD parse error");
   if (blocked) notes.push("robots.txt blocked");
@@ -97,7 +117,7 @@ for (const url of urls) {
   if (broken.length) notes.push(`broken ${broken.join(", ")}`);
   if (imagesWithoutAlt) notes.push(`img without alt x${imagesWithoutAlt}`);
   if (notes.length) problems.push(`${path}: ${notes.join("; ")}`);
-  rows.push(`| ${cell(path)} | ${page.status} | ${cell(title)} | ${description.length} | ${cell(h1s.join(" / ") || "-")} | ${canonical === url ? "self" : cell(canonical || "-")} | ${cell(robotsMeta || robotsHeader || "index")} | ${blocked ? "blocked" : "allowed"} | ${cell([...new Set(types)].join(", ") || "-")} | ${body.length} | ${courseLinks} | ${columnLinks} | ${broken.length} | ${notes.length ? cell(notes.join("; ")) : "OK"} |`);
+  rows.push(`| ${cell(path)} | ${page.status} | ${cell(title)} | ${description.length} | ${cell(h1s.join(" / ") || "-")} | ${canonical === url ? "self" : cell(canonical || "-")} | ${cell(blocksIndex(robotsMeta + robotsHeader) || agentHeaders.length ? [robotsMeta, robotsHeader, ...agentHeaders].filter(Boolean).join(" / ") : "index 허용")} | ${blocked ? "blocked" : "allowed"} | ${cell([...new Set(types)].join(", ") || "-")} | ${body.length} | ${courseLinks} | ${columnLinks} | ${broken.length} | ${notes.length ? cell(notes.join("; ")) : "OK"} |`);
 }
 
 // Ad and tracking parameters must not create new canonical URLs.
@@ -109,6 +129,26 @@ for (const path of ["/", "/courses/dui-prevention/", "/prison-education/", "/col
   const ok = page.status === 200 && canonical === origin + path;
   if (!ok) problems.push(`${path} with ad parameters: status ${page.status}, canonical ${canonical}`);
   adChecks.push(`| ${path}?utm_source=…&n_media=…&gclid=… | ${page.status} | ${cell(canonical)} | ${ok ? "OK" : "CHECK"} |`);
+}
+
+// Private pages must keep blocking indexing; preview addresses must stay noindex.
+const privateRows = [];
+for (const path of privatePaths) {
+  const page = await get(origin + path);
+  const meta = attr(page.text, /<meta name="robots" content="([^"]*)"/);
+  const header = page.headers.get("x-robots-tag") || "";
+  const ok = blocksIndex(meta) || blocksIndex(header) || (page.status >= 300 && page.status < 400) || page.status === 401 || page.status === 403;
+  if (!ok) problems.push(`${path} (private): indexable, status ${page.status}`);
+  privateRows.push(`| ${path} | ${page.status} | ${cell(meta || "-")} | ${cell(header || "-")} | ${ok ? "차단 유지" : "CHECK"} |`);
+}
+const previewOrigin = process.env.SEO_AUDIT_PREVIEW_ORIGIN || "https://zzang1.pages.dev";
+const previewRows = [];
+for (const previewUrl of [...new Set([previewOrigin, ...(process.env.SEO_AUDIT_FIXED_ORIGINS || "").split(",").filter(Boolean)])]) {
+  const page = await get(previewUrl.replace(/\/$/, "") + "/courses/", "GET");
+  const header = page.headers.get("x-robots-tag") || "";
+  const fixed = previewUrl !== previewOrigin;
+  if (fixed && !blocksIndex(header)) problems.push(`${previewUrl}: fixed preview origin is indexable`);
+  previewRows.push(`| ${previewUrl}/courses/ | ${page.status} | ${cell(header || "-")} | ${fixed ? (blocksIndex(header) ? "noindex 유지" : "CHECK") : "Pages 기본 주소(운영 도메인 아님, 참고)"} |`);
 }
 
 const rss = (await get(origin + "/rss.xml")).text;
@@ -125,7 +165,7 @@ const report = `# 공개 URL SEO 전수 점검
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.
 - 발견 항목: ${problems.length}건
 
-| URL | 상태 | Title | 설명 길이 | H1 | Canonical | Robots | robots.txt | 구조화 데이터 | 초기 본문 글자수 | 과정 링크 | 칼럼 링크 | 깨진 링크·이미지 | 비고 |
+| URL | 상태 | Title | 설명 길이 | H1 | Canonical | Robots(meta / X-Robots-Tag, 4개 UA) | robots.txt | 구조화 데이터 | 초기 본문 글자수 | 과정 링크 | 칼럼 링크 | 깨진 링크·이미지 | 비고 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 ${rows.join("\n")}
 
@@ -134,6 +174,18 @@ ${rows.join("\n")}
 | 요청 URL | 상태 | Canonical | 결과 |
 |---|---|---|---|
 ${adChecks.join("\n")}
+
+## 비공개 페이지 색인 차단 유지
+
+| 경로 | 상태 | robots meta | X-Robots-Tag | 결과 |
+|---|---|---|---|---|
+${privateRows.join("\n")}
+
+## 미리보기 배포 주소
+
+| 주소 | 상태 | X-Robots-Tag | 결과 |
+|---|---|---|---|
+${previewRows.join("\n")}
 
 ## RSS (${origin}/rss.xml)
 
@@ -149,3 +201,5 @@ ${problems.length ? problems.map((problem) => `- ${problem}`).join("\n") : "- �
 fs.writeFileSync(output, report);
 console.log(`${urls.length} URLs, ${problems.length} findings -> ${output}`);
 for (const problem of problems) console.log(" -", problem);
+// Any finding fails the check, so a deployment is not reported complete with an open issue.
+if (problems.length) process.exitCode = 1;

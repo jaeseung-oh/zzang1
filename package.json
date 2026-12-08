@@ -12,7 +12,8 @@
     "cf:dev": "wrangler dev --config wrangler.worker.toml",
     "test": "node --test test/*.mjs",
     "test:browser": "playwright test",
-    "seo:check": "node scripts/seo-audit.mjs out"
+    "seo:check": "node scripts/seo-audit.mjs out",
+    "seo:live": "node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md"
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.8",
