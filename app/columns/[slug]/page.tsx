@@ -57,7 +57,7 @@ function ColumnTable({ block }: { block: string }) {
   // Tables with four or more columns keep a readable width on phones and scroll sideways.
   const firstMax = Math.max(...rows.map((row) => (row[0] || "").length));
   const restMax = Math.max(...rows.flatMap((row) => row.slice(1).map((cell) => cell.length)));
-  const labelFirst = firstMax <= 8 && restMax > 20;
+  const labelFirst = firstMax <= 10 && restMax > 20;
   const wide = head.length >= 4;
   const widthClass = (cellIndex: number) =>
     labelFirst && cellIndex === 0 ? "w-[1%] whitespace-nowrap" : head.length === 2 && !labelFirst ? "w-1/2" : "";
