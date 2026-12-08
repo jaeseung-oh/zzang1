@@ -4,6 +4,51 @@
 
 ---
 
+## 자연검색 SEO 보완 — 커밋·푸시 완료, 운영 미배포 (2026-12-08T07:40Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 작업 AI 및 중단 UTC | Claude Code, 2026-12-08T07:40Z. 사용자가 다른 컴퓨터에서 배포하기로 함 |
+| 최신 커밋 | 소스 `c1b179b`(origin/main 푸시 완료), 이 항목은 후속 기록 커밋 |
+| 운영 | **변경 없음.** 일반 Pages `5a51b599`(dec07home2), 라우터 `017f482d` 100%, API `8e423b16`. 이번 작업은 아직 운영에 없다 |
+| 롤백 기준 | 라우터 `--promote-version 017f482d-b7ee-4605-9fc5-a1ca038eda47` |
+
+### 완료한 작업 (커밋 순서, 각각 독립적으로 되돌릴 수 있음)
+- `9f8ccb6` 사이트에 없는 기능 문구 삭제: `/courses/`의 "시험평가결과서", 첫 칼럼의 "충동조절교육"·"시험평가결과서".
+- `2688be7` 기술 SEO: 파비콘(`app/icon.png`, `app/apple-icon.png`, `public/favicon.ico`, 운영에 파비콘이 없었음), 로고 `public/images/brand/logo-512.png`, 메인 title·description("재범방지교육·양형자료 전문 | 리셋 재범방지교육센터", 심리상담사 1급 운영진 언급), 메인 EducationalOrganization·WebSite JSON-LD, 과정 21개 고유 title·description(`lib/seo/course-seo.ts`), 과정 Course·BreadcrumbList JSON-LD, 과정 페이지 "관련 전문가 칼럼" 섹션(FAQ 위).
+- `0b4c4e7` 전문가 칼럼 5편 공개(`lib/columns/library.ts`, 표지 `public/images/columns/*.webp` 자체 제작): what-is-recidivism-prevention-education, sentencing-materials-guide, gambling-cognitive-distortions-relapse-prevention, drug-relapse-prevention-plan, inmate-sentencing-materials. 출처는 모두 2026-12-08 접속 확인.
+- `b77fea2` `npm run seo:check`(scripts/seo-audit.mjs), `test/seo-content-integrity.test.mjs`, `docs/seo/`(SEO_GUIDE 사실 목록, KEYWORD_MAP 202개, column-drafts 24편, naver-blog-drafts 5편).
+- `dc65d7b` 칼럼 목록 브라우저 테스트를 "최신순"으로 수정(기존 테스트가 음주운전 칼럼이 항상 첫 번째라고 가정해 실패했음).
+- `c1b179b` 사용자 결정 반영: 메인 "국내 최대 규모" 문구 삭제 → "21개 사건유형별로 체계적인 전문 재범방지교육 강의를 갖추고 있습니다. 내 사건 유형을 선택해 교육내용을 확인하세요." 수용자 교재는 "자체 개발" 맞음(수용자 칼럼에 반영). 테스트가 "국내 최대"를 막는다.
+
+### 사용자 확인 사실 (2026-12-08)
+- 심리상담사 1급 자격 보유: 사실. 수용자 교육 교재 자체 개발: 사실.
+- 시험평가 기능, 충동조절교육(별도 과정): 없음. "국내 최대": 사용 금지.
+- 상세: `docs/seo/SEO_GUIDE.md` 2절.
+
+### 미완료 작업 — 다른 컴퓨터에서 이어서 할 일
+1. 운영 배포(일반 Pages + 라우터). dec07home2와 같은 절차, 릴리스 ID `dec08seo`(이 컴퓨터에서 준비했던 산출물은 없음. 새로 만든다):
+   - 깨끗한 clone(`c1b179b` 이후 이 기록 커밋), `.env.local` 복사(Ads 라벨 `8QAaCN7_lMUdENTr1slE`), `npm ci`, Node 22.21.1(22.16은 .ts 로딩 테스트 1개 실패).
+   - Google 태그 테스트 파일: `curl -o gtag.js "https://www.googletagmanager.com/gtag/js?id=AW-18408125908"`, `curl -o gtag-destination.js "https://www.googletagmanager.com/gtag/destination?id=AW-18408125908&l=dataLayer&cx=c"` → `RESETEDU_ADS_TEST_TAG`, `RESETEDU_ADS_TEST_DESTINATION`.
+   - 이 작업공간에서는 `FONTCONFIG_FILE`(NanumGothic `public/fonts` + DejaVu)가 필요했다. 다른 컴퓨터에 한글 글꼴이 있으면 불필요.
+   - `python3 scripts/cloudflare-deploy.py prepare-pages --general-release-id dec08seo --release-dir <저장소 밖 새 경로>` → `npm run cf:deploy:pages -- --preview --release-dir <같은 경로> --rollback-id 4c92e156-da16-4898-8be7-beb7530794f5` → 고정 UUID 확인.
+   - `releases/home-cards/wrangler.toml`: `GENERAL_RELEASE_ID="dec08seo"`, `GENERAL_PAGES_ORIGIN`=새 고정 호스트, `GENERAL_ASSET_ORIGINS`에 `"dec08seo"` 추가(기존 항목 유지) → 커밋 → `npm run cf:deploy -- --config releases/home-cards/wrangler.toml --preview-alias dec08seo --release-dir ... --rollback-id 017f482d-b7ee-4605-9fc5-a1ca038eda47` → 확인 후 `--promote-version`.
+   - 라우터는 `/favicon.ico`, `/icon.png`, `/images/...`를 일반 원본으로 보낸다(코드 변경 불필요, 운영 `/images/columns/education.webp` 200 확인).
+2. 배포 후 확인: 메인 PC·모바일(새 안내 문구, 헤더, 계정 띠), `/favicon.ico`·`/icon.png` 200, 사이트맵 41개 URL·RSS 7개 항목, 신규 칼럼 5개 200, 과정 상세의 관련 칼럼 섹션, `node scripts/audit-live-routes.mjs`, naver-site-verification·AW-18408125908 유지. `docs/production-releases.md`에 기록.
+3. 사람이 할 일: 네이버 서치어드바이저·구글 서치 콘솔에 sitemap/RSS 제출, 신규 칼럼 수집 요청(`docs/seo/SEO_GUIDE.md` 8절). 경쟁기관 검색 순위 조사는 하지 못했다(검색 도구가 네이버 결과를 제공하지 않음).
+4. 사소한 SEO 경고(배포 보류 사유 아님): `/courses/` H1 2개(모바일·데스크톱 구매 컴포넌트 각각, 구매 흐름이라 미변경), 약관·개인정보·환불·후기·진위확인 description이 짧음.
+
+### 테스트 결과
+| 검사 | 결과 |
+|---|---|
+| Node 22.21.1 `npm test` | 412/412 (`c1b179b`) |
+| `seo:check` (`dc65d7b` 빌드) | 41개 URL, 오류 0, 경고 6 |
+| 브라우저(첫 prepare, `b77fea2`) | 102/104. 실패 2 = 칼럼 목록 순서 테스트(데스크톱·모바일), `dc65d7b`에서 수정 |
+| 브라우저(수정 후 해당 스펙만, 칼럼·SEO·구조) | 60/60 |
+| 브라우저 전체(`c1b179b`) | **미실행**(사용자 요청으로 중단). 배포 전 prepare-pages에서 실행됨 |
+
+---
+
 ## 메인페이지 사건유형 아이콘 순서와 안내 문구 (2026-12-07T12:30Z, Claude Code)
 
 | 항목 | 현재 상태 |
