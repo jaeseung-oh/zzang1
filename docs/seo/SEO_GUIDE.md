@@ -121,3 +121,14 @@ Google Search Console(https://search.google.com/search-console/)
 일반 빌드에서 제공하면 안 된다. 신청 버튼 주소가 `NEXT_PUBLIC_PRISON_API_BASE_URL`에 따라 정해지는데(`app/components/prison-education-redesign.tsx` `checkoutHref`), 일반 빌드에는 이 값이 없어 수용자 전용 신청(`/prison-education/checkout/`) 대신 일반 결제(`/checkout/order/`)로 연결된다. 2026-12-08 10:00:39–10:02:25 UTC 라우터 `f32ff363`이 이렇게 운영됐다가 `50933182`로 복구됐다(약 2분). 라우터 코드의 허용 목록은 이제 `/verify-document/`만 허용하고 테스트가 이를 고정한다.
 
 반영하려면: 고정 빌드 4c92e156과 같은 `NEXT_PUBLIC_PRISON_API_BASE_URL`(공개 번들 기준 API 호스트는 `reset-edu-kakao-auth` workers.dev)로 수용자 전용 빌드를 만들고, `/prison-education/`만 새 원본으로 보내는 라우터 설정과 수용자 자산 원본 추가, 신청 버튼 주소·수용자 결제 진입 검증을 거친다. 빌드 설정값은 운영자 확인 후 넣는다.
+
+## 10. FAQ 운영 (2026-12-08)
+
+- 내용은 `lib/faq/faq-content.ts` 한 곳에만 둔다. 메인(`homeFaqs` 18개, 처음 10개 표시 후 '질문 더 보기'), 교육과정별(`courseFaqs`, 과정 slug마다 5~8개), 과정 공통(`commonCourseFaqs`, 2026-12-08 이전 과정 페이지 FAQ와 일일기록지 FAQ 보존), 가족교육(`familyFaqs`), 수용자교육(`prisonFaqs`).
+- 화면은 `app/components/faq-accordion.tsx`의 `<details>`/`<summary>`로 그린다. 질문과 답변이 모두 초기 HTML에 있고 자바스크립트 없이 열린다. 클릭할 때 답변을 만드는 방식(예: 이전 PC 메인의 `open ? <p> : null`)을 다시 쓰지 않는다. '더 보기' 영역도 `<details>`라 HTML에 있다.
+- 가격은 `APPLICATION_PRICES`·`FAMILY_EDUCATION_PRICES`에서 가져온다. 답변에 금액을 직접 쓰지 않는다(테스트가 막는다).
+- 교육과정별 문답은 그 과정의 실제 장별 내용(`lib/course/completion-detail-content.ts`)과 사건유형(`lib/course/public-course-guide.ts`)으로 쓴다. 범죄명만 바꾼 문답 금지. 새 과정을 추가하면 `courseFaqs`에 같은 slug로 5~8개를 추가해야 테스트가 통과한다.
+- 법원·검찰·보호관찰소가 명령·지정한 교육(수강명령, 이수명령, 존스쿨, 상담위탁, 학교폭력 특별교육)은 이 교육으로 대신할 수 없다고 쓴다. 결과 보장, 치료 대체, 시험평가·종합평가서 표현 금지.
+- FAQPage 구조화 데이터는 넣지 않는다. 구글 FAQ 리치 결과는 2026-05-07부터 표시되지 않는다(업계 보도 기준, Google 문서 원문은 다음 작업 때 확인). 검색에는 실제 문답 HTML과 내부 링크가 중요하다.
+- 검사: `npm test`(`test/faq-content.test.mjs`: 개수, 중복 질문·답변, 금지 표현, 링크가 실제 공개 페이지인지, 하드코딩 가격, 기존 FAQ 보존, `<details>` 렌더링). 전체 문답 검토본: `node scripts/faq-report.mjs` → [FAQ_CONTENT.md](FAQ_CONTENT.md).
+- 메인은 모바일(`md:hidden`)과 PC(`hidden md:block`) 화면을 따로 그리는 구조라 FAQ가 HTML에 두 번 있다(같은 데이터). 하나로 합치려면 메인 PC 운영기관·FAQ 2단 배치를 바꿔야 해서 이번에는 하지 않았다.
