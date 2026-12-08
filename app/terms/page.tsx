@@ -3,7 +3,7 @@ import { LegalDocument, LegalSection } from "../components/legal-document";
 
 export const metadata: Metadata = {
   title: "이용약관 | 리셋 재범방지교육센터",
-  description: "리셋 재범방지교육센터 이용약관 안내",
+  description: "리셋 재범방지교육센터 온라인 교육·심리상담 서비스의 이용 조건, 회원 가입과 탈퇴, 결제와 환불, 교육자료 이용 범위 등 이용약관을 안내합니다.",
   alternates: { canonical: "/terms/" },
 };
 

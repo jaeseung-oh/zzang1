@@ -291,6 +291,9 @@ export default function AboutPage() {
           <h1 className="mt-5 max-w-4xl break-keep text-4xl font-black leading-[1.15] text-white sm:text-5xl lg:text-6xl">
             재범방지를 위한 교육부터 양형자료까지
           </h1>
+          <p className="mt-5 max-w-4xl break-keep text-lg font-black leading-8 text-[#9be0d5] sm:text-xl">
+            심리상담사 1급이 운영하는 재범방지교육 전문기관
+          </p>
           <div className="mt-6 max-w-4xl space-y-4 text-base font-medium leading-8 text-slate-100 sm:text-lg">
             <p className="break-keep">
               리셋 재범방지교육센터는 사건 유형과 개인의 상황에 맞는
@@ -462,7 +465,7 @@ export default function AboutPage() {
           <AboutSectionHeading
             number="06"
             title="교육과 상담의 전문성을 바탕으로"
-            body={`리셋 재범방지교육센터는 ${siteInfo.businessName}가 운영하며, 심리상담사 1급 자격을 보유한 운영진이 교육 운영과 상담에 참여합니다. 교육내용과 제공자료가 단순한 형식적 수료에 머무르지 않고 실제 자기점검과 재범방지 실천으로 이어질 수 있도록 운영하고 있습니다.`}
+            body={`리셋 재범방지교육센터는 ${siteInfo.businessName}가 운영하며, 심리상담사 1급 자격을 보유한 운영진이 교육 운영과 상담에 참여합니다. 사건유형별 교육에 인지행동기반(CBT) 재범방지교육과 준법의식 교육을 연계하고, 수용자 서면교육은 센터가 자체 개발한 전문교재로 진행합니다. 발급하는 수료증과 교육이수 상세내역서는 발급번호로 진위를 확인할 수 있으며, 수용자 심화솔루션과정에는 개인별 기관종합의견서를 제공합니다. 교육내용과 제공자료가 단순한 형식적 수료에 머무르지 않고 실제 자기점검과 재범방지 실천으로 이어질 수 있도록 운영하고 있습니다.`}
           />
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
             <h3 className="text-lg font-black text-[#173968]">

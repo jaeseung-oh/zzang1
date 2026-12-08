@@ -15,7 +15,7 @@ import { prisonAssetPrefix } from "@/lib/prison/api";
 
 const workbook = prisonAssetPrefix + "/images/%EC%88%98%EA%B0%90%EC%9E%90%EA%B5%90%EC%9C%A1%20%EC%9B%8C%ED%81%AC%EB%B6%81%20%ED%91%9C%EC%A7%80.png";
 const features = [
-  ["사건유형별 전문교육", "범죄 발생 원인과 심리적 특성, 재범 위험요인을 반영한 전문교재로 자신의 행동과 사고방식을 돌아봅니다."],
+  ["사건유형별 전문교육", "범죄 발생 원인과 심리적 특성, 재범 위험요인을 반영해 센터가 자체 개발한 전문교재로 자신의 행동과 사고방식을 돌아봅니다."],
   ["교육이수상세내역서 발급", "구체적인 학습내용과 확인된 교육활동을 기록해 양형자료로 활용할 수 있도록 제공합니다."],
   ["직접 작성하는 자기성찰 자료", "재범방지계획서, 서약서, 반성문, 교육소감문 등 교육생이 직접 작성하는 자료를 제공합니다."],
   [prisonEducationOpinionTitle, "심화솔루션과정은 교육생의 자기성찰과 재범방지계획을 제출자료에 근거해 개별 검토합니다."],
@@ -28,7 +28,7 @@ const steps = [
   ["문서 발급", "이수기준과 검토 절차를 충족하면 신청한 상품에 해당하는 교육 문서를 발급합니다."],
 ];
 const questions = [
-  ["가족이나 변호사가 대신 신청할 수 있나요?", "네. 가족, 보호자 및 변호인이 대신 신청할 수 있습니다. 신청 시 실제 교육생의 정보를 별도로 등록합니다."],
+  ["가족이나 변호사가 대리신청할 수 있나요?", "네. 가족, 보호자 및 변호인이 대신 신청할 수 있습니다. 신청 시 실제 교육생의 정보를 별도로 등록합니다."],
   ["구치소나 교도소에서도 교육을 받을 수 있나요?", "네. 전문교재 기반 서면교육으로 진행합니다. 신청 전 교정시설별 우편 및 반입 규정을 확인해 주세요."],
   ["기본과정과 심화솔루션과정의 차이는 무엇인가요?", "심화솔루션과정은 기본과정의 모든 구성에 개인별 맞춤형 기관종합의견서가 추가됩니다."],
   ["기관종합의견서는 어떤 서류인가요?", prisonEducationOpinionDescription],
@@ -178,6 +178,7 @@ export default function PrisonEducationRedesign() {
           </div>
           <div className="mt-5 flex flex-wrap gap-4 text-sm font-bold text-[#173968]">
             <Link href="/refund-policy/">환불규정</Link>
+            <a href="/columns/inmate-sentencing-materials/">구치소·교도소 수용 중 양형자료 준비방법</a>
             <a href={siteInfo.supportPhoneHref}>교육 문의 {siteInfo.supportPhone}</a>
           </div>
         </div>

@@ -101,3 +101,27 @@ test("site icons, logo and structured data are wired", () => {
   assert.match(coursePage, /"@type": "BreadcrumbList"/);
   assert.match(coursePage, /getCourseSeo\(course\)/);
 });
+
+test("follow-up SEO: expertise line, prison intent, legal-page descriptions, single visible courses h1, full-text RSS", () => {
+  const about = read("app/about/page.tsx");
+  assert.match(about, /심리상담사 1급이 운영하는 재범방지교육 전문기관/);
+  assert.match(about, /자체 개발한 전문교재/);
+  assert.doesNotMatch(about, /기관종합평가서|시험평가/);
+
+  const prison = read("app/prison-education/page.tsx");
+  for (const phrase of ["수용자 재범방지교육", "교도소", "구치소", "서면", "양형자료", "대리신청"]) assert.ok(prison.includes(phrase), phrase);
+  assert.match(prison, /"@type": "Course"/);
+  assert.match(prison, /canonical: "\/prison-education\/"/);
+
+  for (const file of ["app/terms/page.tsx", "app/privacy-policy/page.tsx", "app/refund-policy/page.tsx", "app/reviews/page.tsx", "app/verify-document/page.tsx"]) {
+    const description = read(file).match(/description: "([^"]+)"/)[1];
+    assert.ok(description.length >= 60 && description.length <= 160, `${file} description ${description.length}`);
+  }
+
+  // The mobile list is hidden on first load; the course finder owns the only h1.
+  assert.doesNotMatch(read("app/components/mobile-courses-purchase.tsx"), /<h1\s+id="mobile-courses-title"/);
+
+  const rss = read("app/rss.xml/route.ts");
+  assert.match(rss, /<h\$\{heading\[1\]\.length\}>/);
+  assert.match(rss, /<lastBuildDate>/);
+});

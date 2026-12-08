@@ -344,12 +344,13 @@ export default function MobileCoursesPurchase({
           <p className="text-xs font-black text-[#23476C]">
             온라인 재범방지교육
           </p>
-          <h1
+          {/* h2: this list is hidden on first load (course-premium.css); the course finder holds the page h1. */}
+          <h2
             id="mobile-courses-title"
             className="mt-1.5 text-[25px] font-black leading-tight tracking-[-0.025em] text-[#16243A]"
           >
             교육과정 선택
-          </h1>
+          </h2>
           <p className="mt-2 text-sm leading-[1.5] text-[#627188]">
             해당하는 사건유형을 선택해 주세요.
           </p>
