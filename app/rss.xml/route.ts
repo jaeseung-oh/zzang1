@@ -7,6 +7,13 @@ const entities: Record<string, string> = {
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;",
 };
 
+// Inline markdown used in column bodies: **bold**, ***key***, [text](/path or https://...).
+function inlineHtml(value: string) {
+  return escapeXml(value)
+    .replace(/\*{2,3}([^*]+)\*{2,3}/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\((\/[\w/.-]*|https:\/\/[^)\s]+)\)/g, (_, text, href) => `<a href="${href.startsWith("/") ? siteOrigin + href : href}">${text}</a>`);
+}
+
 function escapeXml(value: string) {
   return value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
     .replace(/[&<>"']/g, (character) => entities[character]);
@@ -25,10 +32,13 @@ export async function GET() {
         return paragraph.split("\n").filter((line) => !/^\|[\s|:-]+\|$/.test(line))
           .map((line) => `<p>${escapeXml(line.replace(/^\||\|$/g, "").split("|").map((cell) => cell.trim()).join(" / "))}</p>`).join("");
       }
-      paragraph = paragraph.replace(/^#{2,3} |^> /gm, "");
+      const heading = paragraph.match(/^(#{2,3}) (.+)$/);
+      if (heading) return `<h${heading[1].length}>${inlineHtml(heading[2])}</h${heading[1].length}>`;
+      paragraph = paragraph.replace(/^> /gm, "");
       const image = paragraph.match(/^!\[([^\]]+)\]\((\/images\/[\w/.-]+)\)$/);
       if (image) return `<p><img src="${escapeXml(siteOrigin + image[2])}" alt="${escapeXml(image[1])}"></p>`;
-      return `<p>${escapeXml(paragraph).replaceAll("\n", "<br>")}</p>`;
+      if (paragraph.startsWith("- ")) return `<ul>${paragraph.split("\n").map((line) => `<li>${inlineHtml(line.replace(/^- /, ""))}</li>`).join("")}</ul>`;
+      return `<p>${inlineHtml(paragraph).replaceAll("\n", "<br>")}</p>`;
     }).join("");
     return `<item>
 <title>${escapeXml(column.title)}</title>
@@ -39,6 +49,8 @@ export async function GET() {
 </item>`;
   });
 
+  // The newest real content change, not the build time.
+  const lastModified = (await getColumns()).map((column) => column.updatedAt).sort().at(-1);
   const feed = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
 <channel>
@@ -46,6 +58,7 @@ export async function GET() {
 <link>${siteOrigin}${columnsPath}</link>
 <description>재범방지교육과 양형자료 준비를 안내하는 전문가 칼럼</description>
 <language>ko</language>
+${lastModified ? `<lastBuildDate>${new Date(lastModified + "T00:00:00+09:00").toUTCString()}</lastBuildDate>` : ""}
 <atom:link href="${siteOrigin}${columnFeedPath}" rel="self" type="application/rss+xml"/>
 ${items.join("\n")}
 </channel>
