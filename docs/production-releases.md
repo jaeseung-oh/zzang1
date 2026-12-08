@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-08 FAQ rebuild: home, 21 courses, family (general dec08faq2)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-08 14:29:52 UTC router promote (Claude Code) |
+| Source | Pages `1ca388d` (`524d916` content+accordion, `2a50060` home, `72f6ee5` courses, `148ca4f` family, `d93eec6` prison source only, `1ca388d` live mobile/family fix), router `37455c9`. Clean clone of `main`. Preview dec08faq (`d93eec6`) built and checked but not uploaded: its family FAQ sat in an unused component and the mobile home FAQ in a `{false && ...}` block. |
+| Scope | `lib/faq/faq-content.ts` (145 Q&A: home 18, 21 courses x 5-6 = 106, common 7, family 5, prison 9). `app/components/faq-accordion.tsx` `<details>` accordion: all answers in initial HTML (PC home previously rendered answers only on click; phones had no home FAQ). Home: 10 shown, 8 under "질문 더 보기". No FAQPage markup. |
+| Build | `prepare-pages --general-release-id dec08faq2`, Node 22.21.1. Artifact SHA-256 `8d1b9dfad12a0b91674827f81ab4996738472667c4e8453d13b426f17f4fcbd8`. Browser 104/104 (0 skipped, 0 flaky). `seo-audit` 44 URLs 0/0. Receipts `~/.local/state/resetedu/release-evidence/general-dec08faq2-receipts`. |
+| Pages | General fixed origin `e15c1667-df6d-4bd9-ba7d-9e1de64a9993` (branch `general-dec08faq2`). Canonical `4c92e156` unchanged. |
+| Workers | Router `320f76c7-e370-4f04-a36e-b877fe42cfca` 100% (alias `dec08faq2`), 15 general asset origins. API unchanged. |
+| Tests | Static 406 pass/0 fail (+25 on release out/). Live HTML (Yeti UA): every FAQ question and answer present on home and 22 pages. `seo:live` 44/44, 0 findings. Route audit 24/24. 25 FAQ link targets 200. PC/mobile: 10 questions at load, "더 보기" closed, tap opens answer, no overflow, no JS errors. |
+| Rollback | Router `--promote-version 78227318-7ff8-47c6-9424-d34ee485aa63` (dec08trust2), then `fccde558-1946-43b3-be36-c90d8f3809d2` (dec08tbl3). |
+
 ## 2026-12-08 Trust facts, support hours, course curriculum, review states (general dec08trust2)
 
 | Field | Record |
