@@ -53,7 +53,13 @@ test("음주운전 재발방지계획서 칼럼: 정적 HTML·SEO·목차·시�
 test("전문가 칼럼 목록은 새 칼럼을 먼저, 기존 칼럼을 함께 보여 준다", async ({ page }) => {
   await page.goto("/columns/");
   const titles = await page.locator(".column-listing-title").allTextContents();
-  expect(titles[0]).toBe("음주운전 재발방지계획서, 어떤 내용이 들어가야 할까요?");
-  expect(titles).toContain("형사사건 재범방지교육, 어떤 교육을 받느냐가 중요한 이유");
+  const dates = await page.locator(".column-listing time").evaluateAll((elements) => elements.map((element) => element.getAttribute("datetime") || ""));
+  expect(dates.length).toBe(titles.length);
+  expect(dates).toEqual([...dates].sort().reverse());
+  // Older columns stay listed after newer ones.
+  const dui = titles.indexOf("음주운전 재발방지계획서, 어떤 내용이 들어가야 할까요?");
+  const first = titles.indexOf("형사사건 재범방지교육, 어떤 교육을 받느냐가 중요한 이유");
+  expect(dui).toBeGreaterThanOrEqual(0);
+  expect(first).toBeGreaterThan(dui);
   await expect(page.getByText("재발방지계획서 작성 가이드").first()).toBeVisible();
 });
