@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import FaqAccordion from "@/app/components/faq-accordion";
+import { HOME_FAQ_PRIMARY_COUNT, HOME_FAQ_SUBTITLE, HOME_FAQ_TITLE, type FaqItem } from "@/lib/faq/faq-content";
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { productTierButtonClass, productTierCardClass, productTierDescriptionClass, productTierPriceClass, productTierTitleClass } from "./product-tier-styles";
@@ -106,7 +108,7 @@ export default function DesktopHomeExperience({
   prices: Record<Plan, string>;
   documents: readonly DocumentItem[];
   operatorInfo: readonly (readonly [string, string])[];
-  faqs: readonly (readonly [string, string])[];
+  faqs: readonly FaqItem[];
   supportEmailHref: string;
   supportEmail: string;
   supportPhoneHref: string;
@@ -117,7 +119,6 @@ export default function DesktopHomeExperience({
   const [plan, setPlan] = useState<Plan>("basic");
   const [selectedTitle, setSelectedTitle] = useState("");
   const [modalDocument, setModalDocument] = useState<DocumentItem | null>(null);
-  const [openFaq, setOpenFaq] = useState<number | null>(null);
   const galleryRef = useRef<HTMLElement>(null);
   const visibleDocuments = useMemo(
     () =>
@@ -387,34 +388,12 @@ export default function DesktopHomeExperience({
             </dl>
           </article>
           <article className="rounded-2xl border border-[#DFE5EC] bg-white p-6">
-            <h2 className="text-2xl font-black text-[#16243A]">
-              자주 묻는 질문
+            <h2 id="home-faq" className="break-keep text-2xl font-black text-[#16243A]">
+              {HOME_FAQ_TITLE}
             </h2>
-            <div className="mt-5 grid gap-2">
-              {faqs.map(([question, answer], index) => {
-                const open = openFaq === index;
-                return (
-                  <div
-                    key={question}
-                    className="rounded-[10px] border border-[#DFE5EC]"
-                  >
-                    <button
-                      type="button"
-                      aria-expanded={open}
-                      onClick={() => setOpenFaq(open ? null : index)}
-                      className="flex min-h-[56px] w-full items-center justify-between gap-3 px-4 text-left text-sm font-black text-[#16243A]"
-                    >
-                      <span>{question}</span>
-                      <span aria-hidden="true">⌄</span>
-                    </button>
-                    {open ? (
-                      <p className="border-t border-[#DFE5EC] px-4 py-4 text-sm leading-6 text-[#627188]">
-                        {answer}
-                      </p>
-                    ) : null}
-                  </div>
-                );
-              })}
+            <p className="mt-2 break-keep text-sm leading-6 text-[#627188]">{HOME_FAQ_SUBTITLE}</p>
+            <div className="mt-5">
+              <FaqAccordion items={faqs} primaryCount={HOME_FAQ_PRIMARY_COUNT} />
             </div>
           </article>
         </div>

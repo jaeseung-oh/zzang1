@@ -13,6 +13,8 @@ import MobileHomePlanSelector from "@/app/components/mobile-home-plan-selector";
 import MobileHomeLowerContent from "@/app/components/mobile-home-lower-content";
 import DesktopHomeExperience from "@/app/components/desktop-home-experience";
 import HomeReviews from "@/app/components/home-reviews";
+import FaqAccordion from "@/app/components/faq-accordion";
+import { HOME_FAQ_PRIMARY_COUNT, HOME_FAQ_SUBTITLE, HOME_FAQ_TITLE, homeFaqs } from "@/lib/faq/faq-content";
 import { HomeColumns } from "@/app/components/columns/column-listing";
 import {
   CourseRecommendation,
@@ -1305,21 +1307,10 @@ function MobileHomePage({
 
           <section className="mobile-section mobile-section-muted bg-[#F7F9FC] px-5 py-12">
             <div className="mx-auto max-w-[430px]">
-              <MobileSectionTitle title="FAQ" />
-              <div className="mt-6 grid gap-3">
-                {processFaqs.map(([question, answer]) => (
-                  <details
-                    key={question}
-                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
-                  >
-                    <summary className="cursor-pointer break-keep text-base font-black leading-6 text-slate-950">
-                      {question}
-                    </summary>
-                    <p className="mt-3 break-keep text-sm font-semibold leading-7 text-slate-600">
-                      {answer}
-                    </p>
-                  </details>
-                ))}
+              <h2 id="home-faq-mobile" className="break-keep text-[22px] font-black leading-8 tracking-[-.02em] text-[#102A43]">{HOME_FAQ_TITLE}</h2>
+              <p className="mt-2 break-keep text-sm font-semibold leading-6 text-slate-600">{HOME_FAQ_SUBTITLE}</p>
+              <div className="mt-6">
+                <FaqAccordion items={homeFaqs} primaryCount={HOME_FAQ_PRIMARY_COUNT} />
               </div>
             </div>
           </section>
@@ -1749,7 +1740,7 @@ export default function HomePage() {
           }}
           documents={documentSamples}
           operatorInfo={operatorInfo}
-          faqs={processFaqs}
+          faqs={homeFaqs}
           supportEmailHref={siteInfo.supportEmailHref}
           supportEmail={siteInfo.supportEmail}
           supportPhoneHref={siteInfo.supportPhoneHref}

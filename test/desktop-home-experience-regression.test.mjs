@@ -11,7 +11,7 @@ test("desktop home renders one integrated experience from shared data", () => {
   assert.match(home, /<DesktopHomeExperience\s+prices=/);
   assert.match(home, /documents=\{documentSamples\}/);
   assert.match(home, /operatorInfo=\{operatorInfo\}/);
-  assert.match(home, /faqs=\{processFaqs\}/);
+  assert.match(home, /faqs=\{homeFaqs\}/);
   assert.match(home, /\{false && \(\s*<>\s*<section\s+id="plan-comparison"/);
 });
 
@@ -46,7 +46,7 @@ test("desktop trust, FAQ, business inquiry and footer support note remain availa
   assert.match(desktop, /"개별 맞춤형 상담의견서 발급"/);
   assert.match(desktop, /"기관탄원서 발급"/);
   assert.match(desktop, /운영기관 및 고객지원/);
-  assert.match(desktop, /openFaq === index/);
+  assert.match(desktop, /<FaqAccordion items=\{faqs\}/);
   assert.match(desktop, /기관·기업·법무법인 제휴 및 비즈니스 문의/);
   assert.match(desktop, /text-\[#FACC15\]/);
   assert.match(footer, /부재시 순차적으로 회신드립니다/);
