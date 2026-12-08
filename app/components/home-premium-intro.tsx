@@ -256,7 +256,11 @@ export default function HomePremiumIntro({ children }: { children?: ReactNode })
       <section className={styles.hero} aria-labelledby="home-premium-title">
         <div className={styles.heroGlow} />
         <img
-          src="/images/resetedu-justice-scales-hero-v1.png"
+          src="/images/home/justice-scales-hero.webp"
+          width={1200}
+          height={800}
+          loading="eager"
+          fetchPriority="low"
           alt=""
           aria-hidden="true"
           className={styles.heroJusticeScales}

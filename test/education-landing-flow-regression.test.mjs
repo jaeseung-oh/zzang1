@@ -30,7 +30,8 @@ const homePremiumIntro = fs.readFileSync(
 test("desktop home primary CTA jumps to the incident-specific course guide", () => {
   assert.match(homePremiumIntro, /href="#courses"[^>]*desktopRecommendation[^>]*>내 사건에 맞는 교육 시작하기/);
   assert.match(homePremiumIntro, /triggerLabel="나에게 필요한 과정 원스톱 찾기"/);
-  assert.match(homePremiumIntro, /resetedu-justice-scales-hero-v1\.png/);
+  assert.match(homePremiumIntro, /\/images\/home\/justice-scales-hero\.webp/);
+  assert.ok(fs.existsSync(new URL("../public/images/home/justice-scales-hero.webp", import.meta.url)), "hero image is committed");
 });
 const courseTopNavigator = fs.readFileSync(
   new URL("../app/components/course-top-navigator.tsx", import.meta.url),
