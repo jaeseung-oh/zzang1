@@ -1512,7 +1512,7 @@ export default function HomePage() {
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <SectionTitle
                 title="사건유형별 교육 안내"
-                body="국내 최대 규모, 21개 사건유형별 재범방지교육과정을 운영합니다. 내 사건 유형을 선택해 교육내용을 확인하세요."
+                body="21개 사건유형별로 체계적인 전문 재범방지교육 강의를 갖추고 있습니다. 내 사건 유형을 선택해 교육내용을 확인하세요."
                 className="max-w-2xl"
               />
               <Link
