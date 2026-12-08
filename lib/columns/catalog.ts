@@ -74,7 +74,13 @@ export const generalGuideColumnSlugs = [
 // first; remaining slots fall back to the general guides, never to "latest".
 export async function getColumnsForCourse(courseSlug: string, limit = 3) {
   const columns = await getColumns();
-  const topical = columns.filter((column) => column.relatedCourses?.some((course) => course.slug === courseSlug));
+  const isGuide = (column: Column) => (generalGuideColumnSlugs as readonly string[]).includes(column.slug);
+  const position = (column: Column) => column.relatedCourses?.findIndex((course) => course.slug === courseSlug) ?? -1;
+  // Topic-specific columns before general guides, then columns that list this
+  // course first; Array.sort is stable, so ties keep the newest-first order.
+  const topical = columns
+    .filter((column) => position(column) >= 0)
+    .sort((a, b) => Number(isGuide(a)) - Number(isGuide(b)) || position(a) - position(b));
   const guides = generalGuideColumnSlugs
     .map((slug) => columns.find((column) => column.slug === slug))
     .filter((column): column is Column => Boolean(column) && !topical.includes(column as Column));

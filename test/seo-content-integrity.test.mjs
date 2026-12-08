@@ -78,6 +78,9 @@ test("published columns have unique SEO fields, real covers, valid course links 
 test("course pages link back to columns that name them", async () => {
   const linked = await catalog.getColumnsForCourse("gambling-relapse-prevention");
   assert.equal(linked[0].slug, "gambling-cognitive-distortions-relapse-prevention", "topical column comes first");
+  // A course-specific column beats newer general guides that also mention the course.
+  assert.equal((await catalog.getColumnsForCourse("dui-prevention"))[0].slug, "dui-relapse-prevention-plan");
+  assert.equal((await catalog.getColumnsForCourse("drug-addiction-relapse-prevention"))[0].slug, "drug-relapse-prevention-plan");
   // Courses without a topical column get the general guides, not the latest columns.
   const fallback = (await catalog.getColumnsForCourse("fraud-prevention")).map((column) => column.slug);
   assert.equal(fallback.join(","), catalog.generalGuideColumnSlugs.join(","));
