@@ -19,7 +19,10 @@ function generalAdminPages(env) {
 
 // Public information pages listed here move from their pinned builds to the current
 // general release. Their checkout, payment and admin pages stay pinned.
-const movablePublicPages = new Set(["/prison-education/", "/verify-document/"]);
+// /prison-education/ must not move to a general build: built without
+// NEXT_PUBLIC_PRISON_API_BASE_URL its apply button opens the general checkout
+// (/checkout/order/) instead of the prison checkout. It needs a prison build.
+const movablePublicPages = new Set(["/verify-document/"]);
 export function generalPublicPages(env) {
     if (!env.GENERAL_RELEASE_ID || !releaseIdPattern.test(env.GENERAL_RELEASE_ID)) return new Set();
     try {

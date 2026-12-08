@@ -264,22 +264,9 @@ export default {
             return new Response(response.body, { status: response.status, headers });
         }
         if (!env.PREVIEW_ORIGIN && !isHome && !isCourseList) {
-            let generalResponse = env.COURSE_GUIDE_PAGES_ORIGIN
+            const generalResponse = env.COURSE_GUIDE_PAGES_ORIGIN
                 ? await forward(request, env.COURSE_GUIDE_PAGES_ORIGIN, url.pathname)
                 : await fetch(request);
-            const pagePath = url.pathname.replace(/\/index\.(?:html|txt)$/, "/").replace(/\/?$/, "/");
-            if (cutover?.general && pagePath === "/prison-education/" && generalPublicPages(env).has(pagePath)) {
-                // Keep the headers the pinned prison route used to send for this page.
-                const headers = new Headers(generalResponse.headers);
-                headers.set("Cache-Control", "no-store");
-                headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
-                headers.set("X-Content-Type-Options", "nosniff");
-                headers.set("X-Frame-Options", "DENY");
-                headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-                headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
-                headers.set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'; object-src 'none'");
-                generalResponse = new Response(generalResponse.body, { status: generalResponse.status, headers });
-            }
             return rewriteAccountBar(generalResponse);
         }
         if (env.PREVIEW_ORIGIN) {
