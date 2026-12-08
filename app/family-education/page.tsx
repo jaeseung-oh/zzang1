@@ -41,6 +41,11 @@ export default function FamilyEducationRedesign() {
       <div className="mt-8 grid gap-4 md:grid-cols-2">{familyComprehensiveProducts.map(product => <article key={product.id} className="flex flex-col rounded-2xl bg-white p-5 text-[#172033] sm:p-6"><h3 className="break-keep text-lg font-black">{product.title}</h3><p className="mt-3 text-3xl font-black text-[#2457C5]">{won(FAMILY_EDUCATION_PRICES.COMPREHENSIVE)}</p><ul className="mt-5 grid gap-2 text-sm font-bold leading-6 text-slate-700">{product.cardIncludes.map(item => <li key={item} className="flex gap-2"><span className="text-[#2457C5]">✓</span><span className="break-keep">{item}</span></li>)}</ul><Link href={`/checkout/order?category=${product.categoryId}&productId=${product.id}`} className="mt-6 flex min-h-12 items-center justify-center rounded-xl bg-[#173968] px-4 text-center font-black !text-white">이 과정 선택하기</Link></article>)}</div>
       <p className="mt-7 rounded-xl border border-white/15 bg-white/[.06] px-4 py-4 text-xs font-medium leading-6 text-slate-200 sm:text-sm">가족 명의 수료증은 가족이 교육을 실제 이수한 뒤 발급됩니다. 가족 탄원서 자료는 기관이 대신 작성·발급하는 문서가 아니라 가족이 직접 작성하도록 돕는 교육용 참고자료입니다. 법률자문을 제공하거나 특정 법적 결과를 보장하지 않습니다.</p>
     </div></section>
+    <section className="bg-[#F5F8FC] px-4 py-10 sm:px-6 sm:py-14" aria-labelledby="family-faq"><div className="mx-auto max-w-6xl">
+      <p className="text-xs font-black tracking-[.14em] text-[#2457C5]">FAQ</p>
+      <h2 id="family-faq" className="mt-2 break-keep text-[25px] font-black sm:text-3xl">가족교육 자주 묻는 질문</h2>
+      <div className="mt-6"><FaqAccordion items={familyFaqs} /></div>
+    </div></section>
   </main>;
 }
 
@@ -126,11 +131,6 @@ function LegacyFamilyEducationPage() {
         </article>)}
       </div>
       <div className="mt-10 rounded-2xl border border-slate-200 bg-white p-5 text-sm font-medium leading-6 text-slate-600">가족 탄원서 작성 및 예시자료는 가족이 실제 경험과 교육대상자의 변화, 재범방지 노력을 바탕으로 직접 작성할 수 있도록 작성방법과 가상의 예시를 제공하는 교육용 참고자료입니다. 감형·선처 또는 법원의 판단 결과를 보장하지 않습니다.</div>
-    </div></section>
-    <section className="bg-[#F5F8FC] px-4 py-10 sm:px-6 sm:py-14" aria-labelledby="family-faq"><div className="mx-auto max-w-6xl">
-      <p className="text-xs font-black tracking-[.14em] text-[#2457C5]">FAQ</p>
-      <h2 id="family-faq" className="mt-2 break-keep text-[25px] font-black sm:text-3xl">가족교육 자주 묻는 질문</h2>
-      <div className="mt-6"><FaqAccordion items={familyFaqs} /></div>
     </div></section>
   </main>;
 }

@@ -1175,6 +1175,16 @@ function MobileHomePage({
       >
         <HomeReviews />
       </MobileHomeLowerContent>
+
+      <section className="bg-[#F7F9FC] px-5 py-12" aria-labelledby="home-faq-mobile">
+        <div className="mx-auto max-w-[430px]">
+          <h2 id="home-faq-mobile" className="break-keep text-[22px] font-black leading-8 tracking-[-.02em] text-[#102A43]">{HOME_FAQ_TITLE}</h2>
+          <p className="mt-2 break-keep text-sm font-semibold leading-6 text-slate-600">{HOME_FAQ_SUBTITLE}</p>
+          <div className="mt-6">
+            <FaqAccordion items={homeFaqs} primaryCount={HOME_FAQ_PRIMARY_COUNT} />
+          </div>
+        </div>
+      </section>
       {false && (
         <>
           <section
@@ -1307,10 +1317,21 @@ function MobileHomePage({
 
           <section className="mobile-section mobile-section-muted bg-[#F7F9FC] px-5 py-12">
             <div className="mx-auto max-w-[430px]">
-              <h2 id="home-faq-mobile" className="break-keep text-[22px] font-black leading-8 tracking-[-.02em] text-[#102A43]">{HOME_FAQ_TITLE}</h2>
-              <p className="mt-2 break-keep text-sm font-semibold leading-6 text-slate-600">{HOME_FAQ_SUBTITLE}</p>
-              <div className="mt-6">
-                <FaqAccordion items={homeFaqs} primaryCount={HOME_FAQ_PRIMARY_COUNT} />
+              <MobileSectionTitle title="FAQ" />
+              <div className="mt-6 grid gap-3">
+                {processFaqs.map(([question, answer]) => (
+                  <details
+                    key={question}
+                    className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  >
+                    <summary className="cursor-pointer break-keep text-base font-black leading-6 text-slate-950">
+                      {question}
+                    </summary>
+                    <p className="mt-3 break-keep text-sm font-semibold leading-7 text-slate-600">
+                      {answer}
+                    </p>
+                  </details>
+                ))}
               </div>
             </div>
           </section>

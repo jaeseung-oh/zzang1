@@ -125,7 +125,13 @@ test("pages render FAQ answers in the HTML with native details, not on click", (
   assert.match(desktop, /<FaqAccordion items=\{faqs\} primaryCount=\{HOME_FAQ_PRIMARY_COUNT\}/);
   assert.match(read("app/page.tsx"), /<FaqAccordion items=\{homeFaqs\} primaryCount=\{HOME_FAQ_PRIMARY_COUNT\}/);
   assert.match(read("app/components/course-detail-redesign.tsx"), /<FaqAccordion items=\{\[\.\.\.courseFaqItems, \.\.\.commonCourseFaqs\]\}/);
-  assert.match(read("app/family-education/page.tsx"), /<FaqAccordion items=\{familyFaqs\}/);
+  const familyPage = read("app/family-education/page.tsx");
+  const legacyFamily = familyPage.indexOf("function LegacyFamilyEducationPage");
+  assert.ok(familyPage.indexOf("<FaqAccordion items={familyFaqs}") > 0 && (legacyFamily < 0 || familyPage.indexOf("<FaqAccordion items={familyFaqs}") < legacyFamily), "family FAQ is in the rendered component");
+  // The mobile home FAQ must be outside the dead {false && (...)} legacy block.
+  const homePage = read("app/page.tsx");
+  const liveMobileFaq = homePage.indexOf('aria-labelledby="home-faq-mobile"');
+  assert.ok(liveMobileFaq > homePage.indexOf("</MobileHomeLowerContent>") && homePage.indexOf("</MobileHomeLowerContent>") > 0, "mobile home FAQ follows the live lower content");
   assert.match(read("app/components/prison-education-redesign.tsx"), /<FaqAccordion items=\{prisonFaqs\}/);
   // FAQ rich results ended in 2026; no FAQPage markup is added for ranking.
   assert.doesNotMatch(read("app/page.tsx") + read("app/courses/[slug]/page.tsx"), /"FAQPage"/);
