@@ -27,6 +27,7 @@ import {
 import { trackEvent } from "@/lib/analytics/ga";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import NaverLoginButton from "@/app/components/naver-login-button";
+import AccountWithdrawal from "@/app/components/account-withdrawal";
 import {
   formatApplicationKrw,
   getApplicationCategory,
@@ -1252,6 +1253,8 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                     </Link>
                   </div>
                 ) : null}
+
+                <AccountWithdrawal user={authUser} />
               </div>
             )}
 

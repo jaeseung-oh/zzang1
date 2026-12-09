@@ -27,7 +27,7 @@ test("Naver login never merges accounts by email and keeps the profile out of lo
 test("Naver signup requires consent and never overwrites a complete member profile", () => {
   assert.match(section, /body\?\.termsAccepted !== true \|\| body\?\.privacyAccepted !== true/);
   assert.match(section, /if \(isCompleteMemberProfile\(member\)\) return json\(\{ ok: true, complete: true, alreadyComplete: true \}/);
-  assert.match(section, /if \(!member\) Object\.assign\(data, \{ documentEligibilityPolicy: 'progress-60-v1'/);
+  assert.match(section, /if \(!member \|\| rejoining\) Object\.assign\(data, \{ documentEligibilityPolicy: 'progress-60-v1'/);
 });
 
 test("Naver button is on with a build kill switch and the completion page clears the token from history", () => {

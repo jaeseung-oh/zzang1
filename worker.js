@@ -276,6 +276,10 @@ async function handleRequest(request, env, ctx) {
             return handleCurrentUser(request, env, corsHeaders);
         }
 
+        if (url.pathname === '/api/account/withdraw' && request.method === 'POST') {
+            return handleAccountWithdraw(request, env, corsHeaders);
+        }
+
         if (url.pathname === '/api/account/find-id' && request.method === 'POST') {
             return handleAccountFindId(request, env, corsHeaders);
         }
@@ -959,6 +963,7 @@ async function handleNaverComplete(request, env, corsHeaders) {
 
         const member = await firestoreGetDataOrNull(env, 'users', user.uid);
         if (isCompleteMemberProfile(member)) return json({ ok: true, complete: true, alreadyComplete: true }, 200, corsHeaders);
+        const rejoining = member?.status === 'withdrawn';
         const now = new Date().toISOString();
         const email = String(member?.email || naverProfile?.email || '').trim().toLowerCase() || null;
         const data = {
@@ -986,13 +991,74 @@ async function handleNaverComplete(request, env, corsHeaders) {
             lastLoginAt: now,
             updatedAt: now
         };
-        if (!member) Object.assign(data, { documentEligibilityPolicy: 'progress-60-v1', createdAt: now, joinedAt: now, crmJoinedAt: now });
+        if (!member || rejoining) Object.assign(data, { documentEligibilityPolicy: 'progress-60-v1', createdAt: now, joinedAt: now, crmJoinedAt: now });
+        if (rejoining) Object.assign(data, { status: 'active', memberStatus: '정상', rejoinedAt: now });
         await firestorePatch(env, firestoreDocumentPath(env, 'users', user.uid), data);
         return json({ ok: true, complete: true, created: !member }, 200, corsHeaders);
     } catch (error) {
         console.error('[naver-login:complete-failed]', String(error?.message || error).slice(0, 120));
         return json({ ok: false, message: '회원정보 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.' }, 500, corsHeaders);
     }
+}
+
+// Member withdrawal (회원탈퇴), requested by the member after a recent login. Personal fields of
+// users/{uid} are cleared and the document stays as a 'withdrawn' marker; the Firebase
+// Authentication account is deleted. Payments, enrollments, progress and issued certificates are
+// kept as transaction and issuance records (privacy policy section 3), so document verification
+// keeps working.
+const WITHDRAW_REAUTH_MS = 30 * 60 * 1000;
+const WITHDRAWN_PROFILE_FIELDS = ['fullName', 'realName', 'name', 'dateOfBirth', 'birthDate', 'phoneNumber', 'phone', 'email', 'loginId', 'nickname', 'certificateIdentity'];
+
+async function deleteFirebaseAuthUser(env, uid) {
+    const token = await getGoogleAccessToken(env, 'https://www.googleapis.com/auth/identitytoolkit');
+    const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${getFirestoreProjectId(env)}/accounts:delete`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ localId: uid })
+    });
+    if (!response.ok && response.status !== 404) {
+        const body = await response.text().catch(() => '');
+        if (!body.includes('USER_NOT_FOUND')) throw new Error(`Firebase account delete failed: ${response.status}`);
+    }
+}
+
+async function handleAccountWithdraw(request, env, corsHeaders) {
+    const authHeader = request.headers.get('Authorization') || '';
+    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    if (!idToken) return json({ ok: false, message: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' }, 401, corsHeaders);
+    let user;
+    try {
+        user = await verifyFirebaseIdToken(idToken, env);
+    } catch {
+        return json({ ok: false, message: '로그인 정보를 확인하지 못했습니다. 다시 로그인해 주세요.', code: 'AUTH_REQUIRED' }, 401, corsHeaders);
+    }
+    const body = await request.json().catch(() => ({}));
+    if (body?.confirm !== '회원탈퇴') return json({ ok: false, message: '확인 문구로 회원탈퇴를 입력해 주세요.' }, 400, corsHeaders);
+    if (user.email && getAdminEmailsFromEnv(env).includes(String(user.email).toLowerCase())) {
+        return json({ ok: false, message: '관리자 계정은 탈퇴할 수 없습니다.' }, 403, corsHeaders);
+    }
+    if (!user.lastLoginAt || Date.now() - user.lastLoginAt > WITHDRAW_REAUTH_MS) {
+        return json({ ok: false, message: '보안을 위해 로그아웃 후 다시 로그인한 다음 탈퇴해 주세요.', code: 'REAUTH_REQUIRED' }, 403, corsHeaders);
+    }
+    const now = new Date().toISOString();
+    try {
+        const marker = { uid: user.uid, userId: user.uid, status: 'withdrawn', memberStatus: '탈퇴', withdrawnAt: now, updatedAt: now, termsAccepted: false, privacyAccepted: false, sensitiveInfoAccepted: false };
+        for (const field of WITHDRAWN_PROFILE_FIELDS) marker[field] = null;
+        await firestorePatch(env, firestoreDocumentPath(env, 'users', user.uid), marker);
+        await deleteFirebaseAuthUser(env, user.uid);
+    } catch (error) {
+        console.error('[account-withdraw:failed]', { uid: maskLogIdentifier(user.uid), message: String(error?.message || error).slice(0, 80) });
+        return json({ ok: false, message: '회원탈퇴 처리 중 오류가 발생했습니다. 잠시 후 다시 시도하거나 고객센터로 문의해 주세요.' }, 500, corsHeaders);
+    }
+    if (hasSupabaseLedgerConfig(env)) {
+        try {
+            await supabaseLedgerRequest(env, 'members?firebase_uid=eq.' + encodeURIComponent(user.uid), { method: 'PATCH', body: { member_status: 'withdrawn', name: null, phone: null, birth_date: null, email: null, login_id: null, updated_at: now } });
+            await supabaseLedgerInsertActivity(env, { firebase_uid: user.uid, event_type: 'member_withdrawn', description: '회원 탈퇴', metadata: null, event_at: now, event_key: 'member_withdrawn:' + user.uid + ':' + now });
+        } catch (error) {
+            console.error('[account-withdraw:ledger-failed]', { uid: maskLogIdentifier(user.uid), message: String(error?.message || error).slice(0, 80) });
+        }
+    }
+    return json({ ok: true }, 200, corsHeaders);
 }
 
 function normalizeProviderUser(provider, rawUser) {
@@ -8011,7 +8077,7 @@ async function verifyFirebaseIdToken(idToken, env) {
     if (!response.ok || !user?.localId) {
         throw new Error(data.error?.message || 'Firebase ID 토큰 검증에 실패했습니다.');
     }
-    return { uid: user.localId, email: user.email || null, emailVerified: user.emailVerified === true, name: user.displayName || null, createdAt: Number(user.createdAt) || undefined };
+    return { uid: user.localId, email: user.email || null, emailVerified: user.emailVerified === true, name: user.displayName || null, createdAt: Number(user.createdAt) || undefined, lastLoginAt: Number(user.lastLoginAt) || undefined };
 }
 function normalizeFirebasePrivateKey(value) {
     let key = String(value || "").trim();
