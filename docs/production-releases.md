@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Expert column links hidden (general dec09col)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 10:27:57 UTC router promote (Claude Code), deployment `630fe909-b447-4540-8cc9-773c70d71d46` |
+| Source | Pages `9418d5f`, router `334d925`. Router deployed from a clean clone (main checkout held the user's untracked keyword CSV). |
+| Scope | User request: hide columns from menus, links only. `lib/columns/visibility.ts` `COLUMNS_LINKED=false`: header PC/mobile menu, home column section, course related columns and list link, FAQ answer links, prison page link (source only). Home mobile quick menu shows 가족교육 in the freed slot. Column pages, sitemap (11 column URLs) and RSS unchanged. |
+| Build | `prepare-pages --general-release-id dec09col`. Artifact SHA-256 `2ef779e3fbdfbd80d244e31a13475f98cfee45a9498dc101d93307db6dd27b07`. Browser 104/104 (0 flaky). |
+| Pages | Fixed origin `a6ecdc1f-1051-4371-be2b-0b1bb77b482f` (branch `general-dec09col`). Canonical `4c92e156` unchanged. |
+| Workers | Router `c70296b6-026d-4d08-9835-bb2876ba65e0` 100% (alias `dec09col`), 19 general asset origins. |
+| Tests | Static 445/445. Live: 0 `/columns` links on home, courses, 2 course pages, about, reviews, family, login, signup; `/columns/`, a column page, sitemap, RSS 200. `/prison-education/` (pinned prison build) and `/checkout/` (pinned older origin) still show one column link. Route audit 24/24, `seo:live` 44/0, Naver file identical. |
+| Rollback | Router `--promote-version beb40a4f-49e6-4652-9561-790771ba682c` (dec09signup). |
+| Production verification | Live 2026-12-09 10:28 UTC. |
+
 ## 2026-12-09 Signup layout: form first, one PC screen, sticky submit (general dec09signup)
 
 | Field | Record |
