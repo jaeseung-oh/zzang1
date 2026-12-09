@@ -8,6 +8,7 @@ import HeaderCourseSearch from "@/app/components/header-course-search";
 import { buttonClass } from "@/app/components/ui/button-styles";
 import { centerLogoPath } from "@/app/components/SealStamp";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
+import { homeCourseRank } from "@/lib/course/home-course-order";
 import "./account-bar.css";
 import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
@@ -37,9 +38,16 @@ const desktopCourseOrder = [
   "legal-compliance-awareness",
 ] as const;
 
-const orderedDesktopCourses = desktopCourseOrder
-  .map((courseId) => platformCourseCategories.find((course) => course.id === courseId))
-  .filter((course): course is (typeof platformCourseCategories)[number] => Boolean(course));
+// Every public course appears in the menu: the listed order first, then any other course in the
+// main page order, so a newly added course is never missing from the header.
+const orderedDesktopCourses = [
+  ...desktopCourseOrder
+    .map((courseId) => platformCourseCategories.find((course) => course.id === courseId))
+    .filter((course): course is (typeof platformCourseCategories)[number] => Boolean(course)),
+  ...platformCourseCategories
+    .filter((course) => !(desktopCourseOrder as readonly string[]).includes(course.id))
+    .sort((a, b) => homeCourseRank(a.id) - homeCourseRank(b.id)),
+];
 
 const courseLinks = [
   { href: "/courses", label: "전체 교육과정" },

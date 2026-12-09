@@ -8,3 +8,9 @@ test("the desktop course list shows every course without an inner scroll box", (
   assert.ok(aside.length > 0);
   assert.doesNotMatch(aside, /max-h-|overflow-y-auto/, "all 21 course links stay visible on PC");
 });
+
+test("the PC header course menu lists every public course", () => {
+  const header = readFileSync(new URL("../app/components/global-site-header.tsx", import.meta.url), "utf8");
+  assert.match(header, /\.\.\.platformCourseCategories\s*\n\s*\.filter\(\(course\) => !\(desktopCourseOrder as readonly string\[\]\)\.includes\(course\.id\)\)/);
+  assert.match(header, /courseLinks = \[\s*\{ href: "\/courses", label: "전체 교육과정" \},\s*\.\.\.orderedDesktopCourses\.map/);
+});
