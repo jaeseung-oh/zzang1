@@ -4,6 +4,35 @@
 
 ---
 
+## 네이버 HTTPS 소유확인 파일(프리뷰까지) + 광고 클릭률 하락 조사 (2026-12-09T06:30Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | **변경 없음.** 일반 Pages `e15c1667`, 라우터 `320f76c7` 100%, API `8e423b16` |
+| 소스 | `9bcdb83` 네이버 소유확인 라우팅(운영 미반영), 이 항목은 후속 기록 커밋 |
+| 대기 | 라우터 프리뷰 버전 `dfe89e69-2b1d-4049-b910-d424c4371499`(별칭 `dec09naver`, 소스 `9bcdb83`) 승격은 사용자 승인 대기 |
+
+### 완료
+- 네이버 서치어드바이저 HTTPS 소유확인 파일 `public/navere19d2541b21449aba7bb0c8cbfa1202a.html`. 첨부 파일이 세션에 전달되지 않아 사용자 선택에 따라 네이버 표준 내용 `naver-site-verification: navere19d2541b21449aba7bb0c8cbfa1202a.html`(줄바꿈 없음, 67바이트, sha256 `ccabb2a4…`)으로 만들었다.
+- Pages는 `*.html`을 확장자 없는 주소로 308 이동시키므로(`/certificate.html` → `/certificate` 실측) 라우터가 이 경로만 GET·HEAD 200 `text/html`로 직접 응답하게 했다(릴리스 라우팅·계정 바 삽입보다 앞). 파일은 Worker에 Text 규칙으로 번들되어 이후 재배포에도 유지된다. 기존 메타태그 `naver-site-verification: bc88a8e1…`는 그대로.
+- `test/naver-site-verification-file.test.mjs` 3건 추가. 로컬 `wrangler dev`에서 200, 본문 바이트 동일, HEAD 200 확인.
+- 프리뷰 업로드: 기록 `/home/user/resetedu-releases/router-dec09naver-preview/deployment.json`. 라우터는 `workers_dev=false`라 프리뷰 URL 접근 불가.
+- 승격 보류 이유: 같은 세션의 다음 요청(광고 하락 조사)이 "운영 배포 절대 금지"를 지시했다.
+- 광고 클릭률·전환 하락 조사 보고서: `docs/investigations/2026-12-09-ad-ctr-drop.md`. 핵심: 12/01 전후 검색결과 노출 요소 무변화, 11/27~11/30 22:22 배포 없음, 광고 로봇 접근 정상. 확인된 문제는 네이버 측정 누락(12/02 14:16~, 동의자만), 모바일 동의 상자, `www`가 Pages 기본 배포 `4c92e156`(이전 빌드)를 직접 제공, Always Use HTTPS off.
+
+### 미완료·다음 단계
+- 승인 시 네이버 파일 승격: `npm run cf:deploy -- --config releases/home-cards/wrangler.toml --promote-version dfe89e69-2b1d-4049-b910-d424c4371499 --release-dir <새 디렉터리> --rollback-id 320f76c7-e370-4f04-a36e-b877fe42cfca` 후 `curl https://resetedu.kr/navere19d2541b21449aba7bb0c8cbfa1202a.html`이 200이고 `public/` 파일과 `cmp` 동일한지 확인, `docs/production-releases.md` 기록. 단 HEAD가 `9bcdb83`이 아니면 래퍼가 커밋 불일치로 거부할 수 있으니 그때는 새 프리뷰를 올린다.
+- 조사 보고서 6절 개선안은 실행하지 않았다(광고 계정 확인, 네이버 측정 범위 재결정, 동의 상자 축소, www 경로 등록, Always Use HTTPS).
+
+### 테스트 결과
+| 항목 | 결과 |
+|---|---|
+| Node 22.21.1 `npm test` (`9bcdb83`) | 409 통과, 0 실패, 25 건너뜀(릴리스 out/ 필요) |
+| Node 22.16 `npm test` | 1 실패(.ts 로딩, 기존 환경 문제) |
+| 로컬 라우터 `wrangler dev` | GET 200 바이트 동일, HEAD 200 |
+
+---
+
 ## SEO·구매전환 2차 개선(dec08trust2)과 FAQ 개편(dec08faq2) (2026-12-08T14:40Z, Claude Code)
 
 | 항목 | 현재 상태 |
