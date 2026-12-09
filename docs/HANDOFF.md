@@ -8,7 +8,8 @@
 
 - 운영: 일반 dec09cert (Pages `8b10ad7f`), 수용자 공개 `1409df3e`, 라우터 `5e731e00` 100%. 되돌리기 `3b712b1e`.
 - 수료증 예시 이미지 19개는 실제 `CertificatePaper` 컴포넌트로 렌더링(Noto Sans KR, 미리보기 번호·이름·날짜는 기존 샘플과 동일). 공무집행방해는 전용 수료증 본문이 없어 기본 문구가 들어감(실제 발급과 동일).
-- 대기: 사용자가 네이버 간편로그인(Supabase custom:naver) 구현을 요청함. 아직 착수 전.
+- 네이버 로그인: 코드 완료(a240027, f5700dc), 운영 미배포. Supabase Auth 대신 기존 Firebase 회원으로 연결(Worker가 Firebase custom token 발급, uid `naver_<id>`). 버튼은 `NEXT_PUBLIC_NAVER_LOGIN_ENABLED=true` 빌드에서만 보임. 남은 일: (1) 사용자가 네이버 개발자센터 Callback URL `https://reset-edu-kakao-auth.cfv47.workers.dev/api/auth/naver/callback` 추가, 제공정보(이름·이메일·생일·출생연도·휴대전화) 선택 (2) Cloudflare 대시보드에서 Worker `reset-edu-kakao-auth`에 `NAVER_CLIENT_ID`, `NAVER_CLIENT_SECRET`을 Secret으로 등록 (3) 승인 후 API Worker 배포 + 플래그 켠 일반 Pages 빌드 + 실제 네이버 계정으로 가입·재로그인·결제 확인. Codex 교차검토는 사용량 한도로 실패(2026-12-09), 자체 점검 후 토큰을 분석 도구가 없는 `/auth/naver-callback/`에서 먼저 빼내고 nonce로 로그인 CSRF 방지 추가. 로컬 플래그 빌드 Playwright 6개 시나리오 통과.
+- 작업 환경 이전 안내: `docs/WORKSPACE_MIGRATION.md`.
 
 ---
 
