@@ -30,9 +30,11 @@ export default function AccountWithdrawal({ user }: { user: User }) {
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || payload?.ok !== true) throw new Error(payload?.message || "회원탈퇴 처리 중 오류가 발생했습니다.");
+        // Show the result first; signing out right away would unmount this page section.
         setDone(true);
-        await signOut(getFirebaseServices().auth).catch(() => undefined);
-        window.setTimeout(() => window.location.replace("/"), 2500);
+        window.setTimeout(() => {
+          void signOut(getFirebaseServices().auth).catch(() => undefined).finally(() => window.location.replace("/"));
+        }, 2500);
       } catch (withdrawError) {
         setError(withdrawError instanceof Error ? withdrawError.message : "회원탈퇴 처리 중 오류가 발생했습니다.");
         setBusy(false);
