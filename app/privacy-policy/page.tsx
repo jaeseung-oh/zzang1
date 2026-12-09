@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LegalDocument, LegalSection } from "../components/legal-document";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "개인정보처리방침 | 리셋 재범방지교육센터",
-  description: "리셋 재범방지교육센터가 수집하는 개인정보 항목과 이용 목적, 보유 기간, 제3자 제공과 처리 위탁, 이용자의 권리 행사 방법을 안내하는 개인정보처리방침입니다.",
-  alternates: { canonical: "/privacy-policy/" },
-};
+  description: "수집하는 개인정보 항목과 이용 목적, 보유 기간, 처리 위탁, 이용자의 권리 행사 방법을 안내하는 개인정보처리방침입니다.",
+  path: "/privacy-policy/",
+});
 
 export default function PrivacyPolicyPage() {
   return <LegalDocument eyebrow="Privacy Policy" title="개인정보처리방침">

@@ -37,7 +37,7 @@ import { DAILY_REFLECTION_FAQS } from "@/lib/course/daily-reflection-marketing";
 
 const homeTitle = "온라인 재범방지교육·양형자료 준비 | 리셋 재범방지교육센터";
 const homeDescription =
-  `${platformCourseCategories.length}개 사건유형별 온라인 재범방지교육과 수료증·재발방지계획서·심리상담의견서 등 양형자료 준비를 안내합니다. 기본과정 ${formatApplicationKrw(APPLICATION_PRICES.PREVENTION_BASIC)}부터, 약 1시간 이내 수강 후 수료증 즉시 발급. 심리상담사 1급 자격 운영진이 운영합니다.`;
+  `${platformCourseCategories.length}개 사건유형별 온라인 재범방지교육·양형자료 준비. 기본과정 ${formatApplicationKrw(APPLICATION_PRICES.PREVENTION_BASIC)}부터, 약 1시간 이내 수강 및 이수 후 수료증 즉시 발급.`;
 
 export const metadata: Metadata = {
   title: { absolute: homeTitle },

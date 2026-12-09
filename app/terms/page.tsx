@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LegalDocument, LegalSection } from "../components/legal-document";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "이용약관 | 리셋 재범방지교육센터",
-  description: "리셋 재범방지교육센터 온라인 교육·심리상담 서비스의 이용 조건, 회원 가입과 탈퇴, 결제와 환불, 교육자료 이용 범위 등 이용약관을 안내합니다.",
-  alternates: { canonical: "/terms/" },
-};
+  description: "온라인 교육·심리상담 서비스의 이용 조건, 회원 가입·탈퇴, 결제·환불, 교육자료 이용 범위를 정한 이용약관입니다.",
+  path: "/terms/",
+});
 
 const sections = [
   ["제1조 목적", `본 약관은 보듬심리상담센터가 운영하는 리셋 재범방지교육센터(이하 “센터”)가 제공하는 온라인 교육, 상담 및 이에 부수되는 각종 서비스의 이용조건과 절차, 센터와 이용자의 권리·의무 및 책임사항을 정함을 목적으로 합니다.`],

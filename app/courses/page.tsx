@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { buttonClass } from "@/app/components/ui/button-styles";
 import { CourseRecommendation } from "@/app/components/conversion-tools";
 import MobileCoursesPurchase, { type MobileCourseOption } from "@/app/components/mobile-courses-purchase";
@@ -10,19 +11,11 @@ import { COUNSELING_PRODUCT_DESCRIPTION, COUNSELING_PRODUCT_HIGHLIGHT, COUNSELIN
 import { getApplyHref, getPlatformCourseProducts, platformCourseCategories, type CourseCategory } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "교육과정 | 리셋 재범방지교육센터",
-  description: "사건유형별 재범방지교육과 교육 수료증·재발방지계획서 등 수사기관·법원 등에 제출할 과정별 양형자료를 확인하세요.",
-  alternates: { canonical: "/courses/" },
-  openGraph: {
-    title: "교육과정 | 리셋 재범방지교육센터",
-    description: "온라인 재범방지교육과 수료증·재발방지계획서 등 과정별 양형자료를 확인하세요.",
-    url: "https://resetedu.kr/courses/",
-    siteName: "리셋 재범방지교육센터",
-    locale: "ko_KR",
-    type: "website",
-  },
-};
+  description: `${platformCourseCategories.length}개 사건유형별 재범방지교육 과정. 기본 수료·심화이수·심리상담 과정별 교육비와 발급 양형자료를 비교하세요.`,
+  path: "/courses/",
+});
 
 const filters = [
   ["전체", "#all"],

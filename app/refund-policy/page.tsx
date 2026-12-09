@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import { LegalDocument, LegalSection } from "../components/legal-document";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "환불규정 | 리셋 재범방지교육센터",
-  description: "리셋 재범방지교육센터 온라인 교육과정·심리상담·수용자 서면교육의 결제 방법과 수강 시작 전후 환불 기준, 환불 신청 절차를 안내합니다.",
-  alternates: { canonical: "/refund-policy/" },
-};
+  description: "온라인 교육과정·심리상담·수용자 서면교육의 결제 방법과 수강 시작 전후 환불 기준, 환불 신청 절차를 안내합니다.",
+  path: "/refund-policy/",
+});
 
 export default function RefundPolicyPage() {
   return <LegalDocument eyebrow="Payment & Refund Policy" title="결제 및 환불규정">

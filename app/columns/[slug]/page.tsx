@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getColumnSeo } from "@/lib/seo/column-seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ColumnLink, ColumnReadEvents } from "@/app/components/columns/column-events";
@@ -24,16 +25,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const column = await getColumn(params);
   if (!column) notFound();
   const url = columnHref(column.slug);
+  const seo = getColumnSeo(column);
   return {
-    title: column.seoTitle,
-    description: column.description,
+    title: seo.title,
+    description: seo.description,
     alternates: { canonical: url },
     openGraph: {
-      type: "article", url, title: column.seoTitle, description: column.description,
+      type: "article", url, title: seo.title, description: seo.description,
       images: [{ url: column.cover, alt: column.coverAlt }], locale: "ko_KR", siteName: "리셋재범방지교육센터",
       publishedTime: column.publishedAt, modifiedTime: column.updatedAt, authors: [column.author],
     },
-    twitter: { card: "summary_large_image", title: column.seoTitle, description: column.description, images: [column.cover] },
+    twitter: { card: "summary_large_image", title: seo.title, description: seo.description, images: [column.cover] },
   };
 }
 

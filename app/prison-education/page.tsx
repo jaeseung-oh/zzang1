@@ -4,7 +4,7 @@ import { prisonEducationProducts } from "@/lib/course/application-products";
 
 const title = "수용자 재범방지교육·구치소 교도소 서면교육 | 리셋 재범방지교육센터";
 const description =
-  "구속 중 온라인 수강이 어려운 수용자를 위한 교도소·구치소 서면 재범방지교육입니다. 자체 개발 전문교재로 학습하고 수료증·교육이수상세내역서 등 양형자료를 준비하며, 가족·변호인이 대리신청할 수 있습니다.";
+  "구치소·교도소 수용자를 위한 서면 재범방지교육. 자체 개발 교재로 학습하고 수료증 등 양형자료를 준비하며 가족·변호인이 대리신청합니다.";
 
 export const metadata: Metadata = {
   title: { absolute: title },

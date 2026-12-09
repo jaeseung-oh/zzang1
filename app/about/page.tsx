@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
+import { pageMetadata } from "@/lib/seo/page-metadata";
 import Link from "next/link";
 import { buttonClass } from "@/app/components/ui/button-styles";
 import { siteInfo } from "@/lib/site-info";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "센터소개 | 리셋 재범방지교육센터",
-  description:
-    "사건 유형별 재범방지교육부터 전문 심리상담, 가족참여 과정, 교육 이수와 재범방지 노력을 정리한 양형자료까지 안내합니다.",
-  alternates: { canonical: "/about/" },
-};
+  description: "리셋 재범방지교육센터 소개. 사건유형별 재범방지교육, 심리상담, 가족참여 과정과 양형자료 준비 서비스를 안내합니다.",
+  path: "/about/",
+});
 
 /* 이전 기능 나열형 About 화면은 새 정보구조로 교체되어 빌드에서 제외합니다.
 const values = [
