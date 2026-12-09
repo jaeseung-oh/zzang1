@@ -12,6 +12,7 @@ import { productTierButtonClass, productTierCardClass, productTierDescriptionCla
 import { COUNSELING_PRODUCT_DESCRIPTION, COUNSELING_PRODUCT_HIGHLIGHT, COUNSELING_PRODUCT_SUBTITLE, formatApplicationKrw, isCounselingProductId, type ApplicationProduct } from "@/lib/course/application-products";
 import { DAILY_REFLECTION_FEATURES, getDailyReflectionFocus } from "@/lib/course/daily-reflection-marketing";
 import { commonFaqs, getApplyHref, getMainProductPair, getPlatformCourseBySlug, getPlatformCourseProducts, platformCourseCategories, processSteps, type CourseCategory } from "@/lib/course/platform-courses";
+import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
 export function generateStaticParams() {
   return platformCourseCategories.map((course) => ({ slug: course.slug }));
@@ -221,7 +222,7 @@ export default async function CourseIntroPage({ params }: CourseIntroPageProps) 
   const { slug } = await params;
   const course = getPlatformCourseBySlug(slug);
   if (!course) notFound();
-  const relatedColumns = (await getColumnsForCourse(course.slug)).map((column) => ({ href: columnHref(column.slug), title: column.title, summary: column.summary }));
+  const relatedColumns = (COLUMNS_LINKED ? await getColumnsForCourse(course.slug) : []).map((column) => ({ href: columnHref(column.slug), title: column.title, summary: column.summary }));
   const url = siteOrigin + "/courses/" + course.slug + "/";
   const offers = getHeroProducts(course).map((product) => ({ "@type": "Offer", name: product.title, price: product.price, priceCurrency: "KRW", category: "Paid", url }));
   const schema = [

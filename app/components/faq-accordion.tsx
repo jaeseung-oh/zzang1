@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { FaqItem } from "@/lib/faq/faq-content";
+import { COLUMNS_LINKED, isColumnHref } from "@/lib/columns/visibility";
 
 // Native <details>/<summary> accordion: every question and answer is in the
 // server-rendered HTML (readable by search engines and without JavaScript),
@@ -7,8 +8,9 @@ import type { FaqItem } from "@/lib/faq/faq-content";
 // Questions past `primaryCount` sit inside a "더 보기" <details>, which is
 // also in the HTML.
 
-function FaqEntry({ item, headingLevel }: { item: FaqItem; headingLevel: "h3" | "h4" }) {
+function FaqEntry({ item: entry, headingLevel }: { item: FaqItem; headingLevel: "h3" | "h4" }) {
   const Heading = headingLevel;
+  const item = COLUMNS_LINKED ? entry : { ...entry, links: entry.links?.filter((link) => !isColumnHref(link.href)) };
   return (
     <details className="group rounded-xl border border-[#D9E1EB] bg-white open:border-[#9FB4D1] open:shadow-[0_6px_20px_rgba(16,42,67,.06)]">
       <summary className="flex min-h-14 cursor-pointer list-none items-start gap-3 px-4 py-4 sm:px-5 [&::-webkit-details-marker]:hidden">

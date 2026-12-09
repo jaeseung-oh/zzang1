@@ -10,6 +10,7 @@ import "./course-premium.css";
 import { COUNSELING_PRODUCT_DESCRIPTION, COUNSELING_PRODUCT_HIGHLIGHT, COUNSELING_PRODUCT_SUBTITLE, formatApplicationKrw, isCounselingProductId } from "@/lib/course/application-products";
 import { getApplyHref, getPlatformCourseProducts, platformCourseCategories, type CourseCategory } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
+import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
 export const metadata: Metadata = pageMetadata({
   title: "교육과정 | 리셋 재범방지교육센터",
@@ -100,9 +101,11 @@ export default function CoursesPage() {
     <main className="keep-korean min-h-screen bg-slate-50 text-slate-950">
       <MobileCoursesPurchase courses={mobileCourses} />
       <DesktopCourseFinder courses={mobileCourses} premiumContent={<CoursePremiumContent />} />
-      <div className="mx-auto max-w-7xl px-5 pb-8 pt-4 sm:px-8">
-        <Link href="/columns/" className="text-sm font-semibold text-[#2457C5] hover:underline">교육을 선택하기 전에 읽어보는 전문가 칼럼 →</Link>
-      </div>
+      {COLUMNS_LINKED ? (
+        <div className="mx-auto max-w-7xl px-5 pb-8 pt-4 sm:px-8">
+          <Link href="/columns/" className="text-sm font-semibold text-[#2457C5] hover:underline">교육을 선택하기 전에 읽어보는 전문가 칼럼 →</Link>
+        </div>
+      ) : null}
       {false && <>
       <section className="hidden bg-[linear-gradient(135deg,#07111f_0%,#10213f_58%,#173968_100%)] px-4 py-14 text-white md:block sm:px-6 lg:px-8 lg:py-20">
         <div className="mx-auto max-w-7xl">

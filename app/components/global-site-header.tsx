@@ -9,12 +9,13 @@ import { buttonClass } from "@/app/components/ui/button-styles";
 import { centerLogoPath } from "@/app/components/SealStamp";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import "./account-bar.css";
+import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
 const primaryNavItems = [
   { href: "/about", label: "센터소개" },
   { href: "/prison-education", label: "수용자 교육 안내" },
   { href: "/reviews", label: "수강후기" },
-  { href: "/columns", label: "전문가 칼럼" },
+  ...(COLUMNS_LINKED ? [{ href: "/columns", label: "전문가 칼럼" }] : []),
   { href: "/about#support", label: "고객지원" },
 ];
 
@@ -52,7 +53,7 @@ const mobileMenuItems = [
   { href: "/family-education", label: "가족교육" },
   { href: "/prison-education", label: "수용자 교육 안내" },
   { href: "/reviews", label: "수강후기" },
-  { href: "/columns", label: "전문가 칼럼" },
+  ...(COLUMNS_LINKED ? [{ href: "/columns", label: "전문가 칼럼" }] : []),
   { href: "/about#support", label: "고객지원" },
 ];
 
@@ -112,10 +113,10 @@ export default function GlobalSiteHeader() {
         </div>
         <nav aria-label="모바일 빠른 메뉴" className="mobile-quick-links grid w-full grid-cols-5 gap-1">
           <Link href="/courses" onClick={closeAllMenus} className="mobile-course-trigger flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-[#EFF6FF] px-0.5 text-[11px] font-black text-[#1E3A8A]">교육과정</Link>
-          {!isHome && <Link href="/family-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">가족교육</Link>}
+          {(!isHome || !COLUMNS_LINKED) && <Link href="/family-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">가족교육</Link>}
           <Link href="/prison-education" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#D8E0E8] bg-white px-0.5 text-center text-[10px] font-black leading-tight text-[#1F2937]">수용자교육</Link>
           <Link href="/reviews" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#B8934F] bg-[#D3B271] px-0.5 text-[11px] font-black text-[#111827]">수강후기</Link>
-          {isHome && <Link href="/columns" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">전문가 칼럼</Link>}
+          {isHome && COLUMNS_LINKED && <Link href="/columns" onClick={closeAllMenus} className="flex min-h-11 min-w-0 items-center justify-center whitespace-nowrap rounded-[10px] border border-[#BFD0EA] bg-white px-0.5 text-[11px] font-black text-[#173968]">전문가 칼럼</Link>}
           <button type="button" aria-label={mobileMenuOpen ? "모바일 메뉴 닫기" : "모바일 전체 메뉴 열기"} aria-expanded={mobileMenuOpen} onClick={() => setMobileMenuOpen((open) => !open)} className={(mobileMenuOpen ? "border-[#173968] bg-[#173968] !text-white" : "border-[#D8E0E8] bg-white text-[#1F2937]") + " mobile-menu-trigger flex min-h-11 min-w-0 items-center justify-center rounded-[10px] border"}>
             <MenuIcon open={mobileMenuOpen} />
           </button>

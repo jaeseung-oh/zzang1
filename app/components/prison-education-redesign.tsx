@@ -14,6 +14,7 @@ import { usePrisonCourses } from "@/app/components/prison-application-fields";
 import { siteInfo } from "@/lib/site-info";
 
 import { prisonAssetPrefix } from "@/lib/prison/api";
+import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
 const workbook = prisonAssetPrefix + "/images/%EC%88%98%EA%B0%90%EC%9E%90%EA%B5%90%EC%9C%A1%20%EC%9B%8C%ED%81%AC%EB%B6%81%20%ED%91%9C%EC%A7%80.png";
 const features = [
@@ -170,7 +171,7 @@ export default function PrisonEducationRedesign() {
           </div>
           <div className="mt-5 flex flex-wrap gap-4 text-sm font-bold text-[#173968]">
             <Link href="/refund-policy/">환불규정</Link>
-            <a href="/columns/inmate-sentencing-materials/">구치소·교도소 수용 중 양형자료 준비방법</a>
+            {COLUMNS_LINKED ? <a href="/columns/inmate-sentencing-materials/">구치소·교도소 수용 중 양형자료 준비방법</a> : null}
             <a href={siteInfo.supportPhoneHref}>교육 문의 {siteInfo.supportPhone}</a>
           </div>
         </div>

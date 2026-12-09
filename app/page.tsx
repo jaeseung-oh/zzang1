@@ -34,6 +34,7 @@ import {
 } from "@/lib/course/platform-courses";
 import { operatorInfoRows, siteInfo } from "@/lib/site-info";
 import { DAILY_REFLECTION_FAQS } from "@/lib/course/daily-reflection-marketing";
+import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
 const homeTitle = "온라인 재범방지교육·양형자료 준비 | 리셋 재범방지교육센터";
 const homeDescription =
@@ -2003,7 +2004,7 @@ export default function HomePage() {
         supportEmail={siteInfo.supportEmail}
         supportPhoneHref={siteInfo.supportPhoneHref}
         supportPhone={siteInfo.supportPhone}
-        columns={<HomeColumns />}
+        columns={COLUMNS_LINKED ? <HomeColumns /> : null}
       >
         <HomeReviews />
       </HomeSharedLower>

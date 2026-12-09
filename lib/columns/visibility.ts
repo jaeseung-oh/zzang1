@@ -1,0 +1,7 @@
+// Expert columns are hidden from site navigation for now (user request 2026-12-09):
+// no menu, home, course, FAQ or prison links point to /columns/. The column pages,
+// sitemap and RSS stay published, so they remain reachable by URL and search.
+// Set to true to show the links again.
+export const COLUMNS_LINKED = false;
+
+export const isColumnHref = (href: string) => href === "/columns" || href.startsWith("/columns/");
