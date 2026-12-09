@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Header course menu (all 21) and per-course certificate samples (general dec09cert, prison-dec09menu)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 13:58:17 UTC router promote (Claude Code), deployment `d85b7785-aa01-468b-a62f-988b0b66bae6`. User requests: main page/header course menu missing courses; course pages all showed the 음주운전 certificate. |
+| Source | General Pages `48e5210`, prison public `3108192`, router `0096457`, clean clones. |
+| Scope | PC header course dropdown lists all 21 courses (was 15). Course detail hero shows that course's certificate: 19 images in `public/images/certificate-samples/` rendered from `CertificatePaper` with each course's certificate title and body; 음주운전 and 준법의식 keep their existing images. The main page icon grids already listed all 21. |
+| Build | General browser 103 + 1 flaky (passed on retry), 0 failed; prison 104/104. |
+| Pages | General `8b10ad7f-dcfa-4216-a6bf-691c81b91bca` (branch `general-dec09cert`); prison public `1409df3e-b507-473c-be15-294163b8828a` (branch `prison-dec09menu`). |
+| Workers | Router `5e731e00-ce97-456e-92a1-981e84d14b4a` 100% (alias `dec09cert`), 24 general origins; `cb45e894` kept in prison asset origins. |
+| Tests | Static 450/450. Live: header menu 23 items (전체 + 21 + 가족교육); six course pages load their own certificate image; prison 360px scrollWidth 360 and apply link to prison checkout; checkout and admin prison webpack unchanged. Route audit 24/24, `seo:live` 44/0. |
+| Rollback | Router `--promote-version 3b712b1e-ed08-4943-b66e-ed8105b004c6` (dec09mob). |
+| Production verification | Live 2026-12-09 14:00 UTC. |
+
 ## 2026-12-09 Mobile polish (general dec09mob, prison-dec09mob)
 
 | Field | Record |
