@@ -16,6 +16,34 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 SEO metadata 40/80 and course layout-shift fix (general dec09meta) — PENDING PROMOTION
+
+| Field | Record |
+| --- | --- |
+| Time | Not promoted. Pages preview and router preview uploaded 2026-12-09 07:08–07:12 UTC (Claude Code). User will promote from another computer. |
+| Source | Pages `0364d1c` (`8a240c2` readability classes before paint, `0364d1c` metadata), router `0b3c651`. Clean clone of `main`. |
+| Scope | Naver Search Advisor: description/og:description over 80 characters. Home description = approved wording (75 chars), title unchanged. 21 course descriptions (`lib/seo/course-seo.ts`, 5 titles shortened), 10 column search descriptions (`lib/seo/column-seo.ts`, 2 titles shortened; in-page summaries unchanged), about/reviews/verify-document/terms/privacy/refund/family/courses via `lib/seo/page-metadata.ts` (own og:description instead of layout default). Prison description shortened in source only (served from pinned prison build `4c92e156`). Course page CLS fix: `body.readability-boost` set by inline script before paint (`lib/readability-route.ts`). |
+| Build | `prepare-pages --general-release-id dec09meta`, Node 22.21.1. Artifact SHA-256 `5dbc7463c6dab334d5cb96938707139efdc4d094d1dd76bb18dc2db59c568204`. Browser 103 expected + 1 flaky (passed on retry), 0 skipped, 0 failed; wrapper accepted. Flaky test name not identified (report discarded by wrapper; rerun unfinished at handoff). |
+| Pages | Fixed origin `a190a16c-da45-4c37-9a09-33da485f8660` (branch `general-dec09meta`). Canonical `4c92e156` unchanged. |
+| Workers | Router preview `87e120de-57c6-46ab-8436-5bdc4cd2a493` (alias `dec09meta`), 17 general asset origins. Production still `6becd09a` 100%. |
+| Tests | Static 443/443. Built HTML of 44 sitemap URLs: title ≤40, description and og:description ≤80, 44/44 descriptions unique, og = description, one tag each. Pages preview: new descriptions on home/course/column/about. Local `wrangler dev`: home, NaPm, gclid identical new metadata; prison → prison release; checkout/payment old origin noindex; account bar; Naver file byte-identical; dec09meta, dec09ad, dec08faq2 chunks 200. Local CLS course pages 0.218 → 0.002. |
+| Rollback | After promotion: `--promote-version 6becd09a-d069-4f28-96ea-23b969cca238` (dec09ad), then `320f76c7-e370-4f04-a36e-b877fe42cfca` (dec08faq2). |
+| Production verification | Pending. |
+
+## 2026-12-09 Ad relevance: home H1/key facts, course H1/FAQ, Naver ownership file (general dec09ad)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 06:37:10 UTC router promote (Claude Code), deployment `829b1559-6a0e-4873-bc2d-4b1342fedd15` |
+| Source | Pages `5c67b9f` (`daa276b` home, `5c67b9f` courses), router `3608b83` (includes `9bcdb83` Naver ownership file route). |
+| Scope | Home H1 "온라인 재범방지교육 및 양형자료 준비", key facts (price, ~1h, certificate, 21 types), single shared reviews/columns/FAQ (duplicate PC/mobile text 136 → 59 lines). Course H1 `{course} 온라인 과정`, study time/how to apply, keyword-intent FAQ. `/navere19d2541b21449aba7bb0c8cbfa1202a.html` served by router. |
+| Build | `prepare-pages --general-release-id dec09ad`. Artifact SHA-256 `4762ed11bb8be2d2b16fdcb4f4a5f523757847a84619b253eadf01aa1cadc231`. Browser 104/104 (0 skipped, 0 flaky). |
+| Pages | Fixed origin `8af63e99-f038-42d2-a5b3-a416bb613e21` (branch `general-dec09ad`). Canonical `4c92e156` unchanged. |
+| Workers | Router `6becd09a-d069-4f28-96ea-23b969cca238` 100% (alias `dec09ad`), 16 general asset origins. |
+| Tests | Static 438/438. Live: Naver file 200, body byte-identical (67 B), also Yeti/AdsBot-Naver/HTTP 200; meta `naver-site-verification` kept. `seo:live` 44 URLs 0 findings. Route audit 24/24 200, account bar, 0 page errors, 0 failed assets. NaPm/gclid 200, AW-18408125908 present. Regression found: mobile course CLS 0.218 (was 0.098) → fixed in dec09meta. |
+| Rollback | Router `--promote-version 320f76c7-e370-4f04-a36e-b877fe42cfca` (dec08faq2). |
+| Production verification | Live 2026-12-09 06:37 UTC, propagation < 20 s. |
+
 ## 2026-12-08 FAQ rebuild: home, 21 courses, family (general dec08faq2)
 
 | Field | Record |

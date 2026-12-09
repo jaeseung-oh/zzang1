@@ -4,6 +4,41 @@
 
 ---
 
+## dec09ad 운영 반영 + dec09meta(메타데이터 40/80·CLS 수정) 승격 대기 (2026-12-09T07:25Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 일반 dec09ad (Pages `8af63e99`), 라우터 `6becd09a` 100% (06:37 UTC), API `8e423b16` 변경 없음 |
+| 소스 | `0b3c651` (라우터 → dec09meta), `0364d1c` 메타데이터, `8a240c2` CLS 수정 |
+| 대기 | **라우터 프리뷰 `87e120de-57c6-46ab-8436-5bdc4cd2a493`(별칭 `dec09meta`) 승격.** 사용자가 다른 컴퓨터에서 배포 예정 |
+
+### 완료
+- dec09ad 운영 반영·실측: 네이버 소유확인 파일 200·원문 일치, `seo:live` 0건, 경로 점검 24/24, 광고 파라미터·AW 태그 정상. 상세는 `docs/production-releases.md`.
+- 운영 실측에서 교육과정 모바일 CLS 0.218 발견(기존 0.098). 원인: `readability-boost` 클래스가 하이드레이션 뒤 붙어 글자가 커짐. `lib/readability-route.ts` 인라인 스크립트로 첫 화면 전에 적용(`8a240c2`). 로컬 CLS 0.002.
+- 네이버 서치어드바이저 지적(설명 80자 초과) 반영(`0364d1c`): 홈 설명 지정 문구, 21개 과정·칼럼 10개·정적 페이지 고유 설명, 제목 40자 이내, 정적 페이지 og:description 개별 지정. 빌드 HTML 44개 전수: 초과 0, 중복 0, og=설명, 태그 1개씩. `test/seo-meta-length.test.mjs` 추가.
+- dec09meta 준비: 산출물 SHA-256 `5dbc7463…`, Pages 프리뷰 `a190a16c`, 라우터 프리뷰 `87e120de`. 로컬 `wrangler dev` 확인 완료(항목은 production-releases.md).
+
+### 미완료·다음 단계 (다른 컴퓨터에서)
+1. `git pull` 후 `git log -1`이 이 기록 커밋인지 확인. 승격에는 빌드가 필요 없다(프리뷰 버전이 이미 Cloudflare에 있음).
+2. 승격: `npm run cf:deploy -- --config releases/home-cards/wrangler.toml --promote-version 87e120de-57c6-46ab-8436-5bdc4cd2a493 --release-dir <새 빈 디렉터리> --rollback-id 6becd09a-d069-4f28-96ea-23b969cca238`
+   - 래퍼의 HEAD 일치 검사가 막으면, 소스 커밋 `0b3c651`을 체크아웃한 깨끗한 작업본에서 실행.
+3. 실측: `curl -s https://resetedu.kr/ | grep -o '<meta name="description"[^>]*>'` 가 "21개 사건유형별 온라인 재범방지교육·양형자료 준비. 기본과정 49,000원부터, …"인지, `__general-dec09meta` 자산인지. `?NaPm=…`, `?gclid=…`, 모바일 UA 동일 확인. `npm run seo:live`, `node scripts/audit-live-routes.mjs`, 네이버 파일 `cmp`. 교육과정 모바일 CLS가 0.1 미만인지.
+4. 문제 시 `--promote-version 6becd09a-d069-4f28-96ea-23b969cca238`.
+5. 승격 후 production-releases.md의 dec09meta 항목 "PENDING" 해제·실측 기록, 네이버 서치어드바이저에서 간단 체크 재실행·수집 요청.
+- 브라우저 테스트 1건이 재시도 통과(flaky). 래퍼가 보고서를 버려 이름 미확인. 재실행도 시간 내 끝나지 않음. 운영 반영 뒤 화면 점검으로 확인 권장.
+- 수용자교육 설명 변경은 소스만(전용 수용자 빌드 필요).
+- 홈 PC/모바일 중복 잔여(과정 유형 목록·상품 선택·서류 영역)는 제안만, 미실행.
+- 조사 보고서 6절 개선안(네이버 광고 확장검색 점검, 네이버 측정 동의 범위, `www` 경로, Always Use HTTPS)은 사용자 처리 사항.
+
+### 테스트 결과
+| 항목 | 결과 |
+|---|---|
+| Node 22.21.1 `npm test` (`0b3c651`) | 443 통과, 0 실패 |
+| dec09meta 브라우저 (prepare-pages) | 103 통과 + 1 재시도 통과, 0 건너뜀, 0 실패 |
+| dec09ad 운영 `seo:live` / 경로 점검 | 44 URL 0건 / 24/24 |
+
+---
+
 ## 네이버 HTTPS 소유확인 파일(프리뷰까지) + 광고 클릭률 하락 조사 (2026-12-09T06:30Z, Claude Code)
 
 | 항목 | 현재 상태 |
