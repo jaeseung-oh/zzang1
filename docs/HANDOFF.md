@@ -4,6 +4,26 @@
 
 ---
 
+## 네이버 광고 랜딩 연관성 개선 Preview 대기 (2026-12-09T11:05Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 변경 없음: dec09col (라우터 `c70296b6`) |
+| 변경 브랜치 | `ad-relevance-dec09` (`821c2cb` 소스, `d220f85` 보고서), main에 미병합 |
+| Preview | Pages `e12d24f8` https://e12d24f8.zzang1.pages.dev (branch `general-dec09adrel`), 산출물 `526c7df2649f…`, 브라우저 104/104, 정적 446/446 |
+| 보고서 | 브랜치의 `docs/investigations/2026-12-09-naver-ad-relevance.md` |
+
+### 완료
+- 962개 키워드 CSV 기준 우선 그룹(음주·성범죄·디지털·마약·보이스피싱·일반) FAQ 보강만 수행. title·H1·가격·디자인·결제·추적 변경 없음.
+- Preview와 운영 비교: 의도한 FAQ 문장만 다름. title/H1/canonical/JSON-LD 동일, Ads-Naver UA·NaPm 200.
+
+### 미완료
+- 운영 반영은 사용자 승인 후: 브랜치를 main에 병합한 뒤 `prepare-pages --general-release-id <새 id>` → 라우터 승격(Preview `e12d24f8`는 main 기준이 아니므로 병합 후 재빌드 권장, 내용 동일하면 이 산출물 재사용 가능 여부 확인).
+- 수용자 페이지: 운영은 고정 빌드라 개선된 title이 미반영. 수용자 전용 빌드 필요(보호기능).
+- 광고 계정: 그룹별 연결 URL 지정·재수집 요청(사이트 밖).
+
+---
+
 ## 전문가 칼럼 링크 숨김 운영 반영 + 광고 연관성 작업 착수 (2026-12-09T10:35Z, Claude Code)
 
 | 항목 | 현재 상태 |
