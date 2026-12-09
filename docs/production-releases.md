@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Ad landing relevance FAQs (general dec09adrel)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 10:55:31 UTC router promote (Claude Code), deployment `33cbfa71-5ef5-4022-abd6-82b9082ae772`. User approved ("배포해"). |
+| Source | Pages artifact built from `821c2cb` (branch `ad-relevance-dec09`), merged into main `a25c035`; non-docs tree identical, so the tested preview artifact was reused. Router `4bafd7c`, deployed from a clean clone. |
+| Scope | `lib/faq/faq-content.ts`: new sentencing-material FAQs for DUI, sexual offence, drug, voice phishing; 성추행/성폭행 and 카촬죄 named in existing answers; home answer names 재범방지 서약서. Report `docs/investigations/2026-12-09-naver-ad-relevance.md`. No title, H1, price, layout, payment, auth or tracking change. |
+| Build | Artifact SHA-256 `526c7df2649f…` (see release dir rel-dec09adrel). Browser 104/104, 0 flaky. |
+| Pages | Fixed origin `e12d24f8-a1a1-4a5a-b92f-2553f4aee0a1` (branch `general-dec09adrel`). Canonical `4c92e156` unchanged. |
+| Workers | Router `c9cc65ab-cdc3-4a37-9936-f22a4feeeb71` 100% (alias `dec09adrel`), 20 general asset origins. |
+| Tests | Static 446/446. Live: 6 landing pages 200 with Ads-Naver UA + NaPm, new FAQ text present, account bar present; route audit 24/24 no errors; `seo:live` 44/0; Ads label present in live checkout bundle. |
+| Rollback | Router `--promote-version c70296b6-026d-4d08-9835-bb2876ba65e0` (dec09col). |
+| Production verification | Live 2026-12-09 10:55 UTC. |
+
 ## 2026-12-09 Expert column links hidden (general dec09col)
 
 | Field | Record |
