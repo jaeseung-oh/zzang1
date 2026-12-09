@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Ad landing FAQs for 13 more courses + public prison page on its own pinned build (general dec09adall, prison-dec09seo)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 11:56:51 UTC router promote (Claude Code), deployment `5b690d07-d562-4e32-89dd-09fc47934423`. User directive: "니가 할 수 있는거 다 진행하고 … 배포할거 있으면 다 배포해". |
+| Source | General `1f33533`, prison `4a0225d` (same code), router `49ace74`; all from clean clones. |
+| Scope | 13 course FAQs (sentencing materials, certificate, 이수증, real document names). Router `PRISON_PUBLIC_PAGES_ORIGIN` serves only `/prison-education/` from prison build `cbefe00b` (built with `NEXT_PUBLIC_PRISON_API_BASE_URL` = the API host already in the pinned 4c92e156 bundle, so the apply button opens `/prison-education/checkout/`). Checkout and payment success stay on `4c92e156`, admin on `81653146`. Prison page now shows the source title "수용자 재범방지교육·구치소 교도소 서면교육", Course JSON-LD and the 9 prison FAQs. |
+| Build | General artifact `8b843841ffc4…` browser 104/104; prison artifact `ae225df5c2c9…` browser 104/104 (release dirs rel-dec09adall, rel-prison-dec09seo). |
+| Pages | General fixed origin `1f94a94d-bab8-4a67-87d6-d1326426d4eb` (branch `general-dec09adall`); prison fixed origin `cbefe00b-c049-455d-b841-f11ff4c9558c` (branch `prison-dec09seo`). Canonical `4c92e156` unchanged. |
+| Workers | Router `dacd1517-fa8f-4986-afb9-aa118a7cd233` 100% (alias `dec09adall`), 21 general origins, `cbefe00b` first in `PRISON_ASSET_ORIGINS`. |
+| Tests | Static 447/447 (router test: only the public prison page moves; prison Flight forces full loads). Live: 15 course pages show the new FAQ with Ads-Naver UA + NaPm; prison page 200, scoped header, canonical, no X-Robots-Tag; checkout webpack `3f37fbc7` and admin `c2f1b995` unchanged; new prison chunks 200. Live browser PC and mobile: product + course selection gives `/prison-education/checkout/?…` links; clicking lands on `/login/?next=/prison-education/checkout/…` (not logged in), no page errors. Route audit 24/24, `seo:live` 44/0. No real payment. |
+| Rollback | Router `--promote-version c9cc65ab-cdc3-4a37-9936-f22a4feeeb71` (dec09adrel; prison page back on 4c92e156). |
+| Production verification | Live 2026-12-09 11:57 UTC. |
+
 ## 2026-12-09 Ad landing relevance FAQs (general dec09adrel)
 
 | Field | Record |
