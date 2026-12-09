@@ -130,8 +130,18 @@ const intents: Record<
   },
 };
 
-const certificatePreview =
+// Each course shows its own certificate, rendered from the real certificate component
+// (app/certificate/certificate-paper.tsx) with that course's title and body.
+const duiCertificatePreview =
   "/images/%EC%88%98%EB%A3%8C%EC%A6%9D%20%EC%B5%9C%EC%8B%A0%EC%83%98%ED%94%8C.png";
+const legalComplianceCertificatePreview =
+  "/images/%EC%A4%80%EB%B2%95%EC%9D%98%EC%8B%9D%EA%B5%90%EC%9C%A1%EC%88%98%EB%A3%8C%EC%A6%9D.png";
+
+function getCertificatePreview(slug: string) {
+  if (slug === "dui-prevention") return duiCertificatePreview;
+  if (slug === "legal-compliance-awareness") return legalComplianceCertificatePreview;
+  return `/images/certificate-samples/${slug}.png`;
+}
 
 const emphasisPattern =
   /(양형자료|수사기관·법원 등에 제출|재발방지계획서|실천계획서|상담의견서|기관탄원서)/g;
@@ -395,7 +405,7 @@ export default function CourseDetailRedesign({
           </div>
           <div className="hidden justify-center lg:flex">
             <img
-              src={certificatePreview}
+              src={getCertificatePreview(course.slug)}
               alt={`${course.certificateTitle} 예시`}
               className="max-h-[31rem] w-auto max-w-full rounded-xl border border-slate-200 bg-white object-contain p-3"
             />

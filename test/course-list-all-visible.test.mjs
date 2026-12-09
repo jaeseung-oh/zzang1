@@ -14,3 +14,13 @@ test("the PC header course menu lists every public course", () => {
   assert.match(header, /\.\.\.platformCourseCategories\s*\n\s*\.filter\(\(course\) => !\(desktopCourseOrder as readonly string\[\]\)\.includes\(course\.id\)\)/);
   assert.match(header, /courseLinks = \[\s*\{ href: "\/courses", label: "전체 교육과정" \},\s*\.\.\.orderedDesktopCourses\.map/);
 });
+
+test("each course detail page shows its own certificate sample", async () => {
+  const { existsSync } = await import("node:fs");
+  const detail = readFileSync(new URL("../app/components/course-detail-redesign.tsx", import.meta.url), "utf8");
+  assert.match(detail, /src=\{getCertificatePreview\(course\.slug\)\}/);
+  const slugs = ["corporate-crime-prevention", "defamation-insult-prevention", "digital-crime-prevention", "digital-sexual-crime-prevention", "domestic-violence-prevention", "drug-addiction-relapse-prevention", "fraud-prevention", "gambling-relapse-prevention", "gambling-venue-prevention", "hangover-driving-prevention", "obstruction-public-duty-prevention", "property-crime-prevention", "prostitution-prevention", "reckless-retaliatory-driving-prevention", "school-violence-prevention", "sexual-offense-prevention", "unlicensed-driving-prevention", "violence-prevention", "voice-phishing-prevention"];
+  for (const slug of slugs) {
+    assert.ok(existsSync(new URL(`../public/images/certificate-samples/${slug}.png`, import.meta.url)), `missing certificate sample for ${slug}`);
+  }
+});
