@@ -134,3 +134,18 @@ test("pages render FAQ answers in the HTML with native details, not on click", (
   // FAQ rich results ended in 2026; no FAQPage markup is added for ranking.
   assert.doesNotMatch(read("app/page.tsx") + read("app/courses/[slug]/page.tsx"), /"FAQPage"/);
 });
+
+test("priority ad landing courses answer case-specific sentencing-material questions", () => {
+  const need = {
+    "dui-prevention": "음주운전 양형자료는 어떤 종류를 준비할 수 있나요?",
+    "sexual-offense-prevention": "성범죄 양형자료는 어떤 순서로 준비하나요?",
+    "drug-addiction-relapse-prevention": "마약 사건 양형자료로 무엇을 준비할 수 있나요?",
+    "voice-phishing-prevention": "보이스피싱 사건 양형자료로 어떤 서류를 받을 수 있나요?",
+  };
+  for (const [slug, question] of Object.entries(need)) {
+    const item = faq.courseFaqs[slug].find((entry) => entry.question === question);
+    assert.ok(item, `${slug}: ${question}`);
+    assert.match(text(item), /수료증/);
+  }
+  assert.match(text(faq.courseFaqs["drug-addiction-relapse-prevention"].at(-1)), /대신할 수 없습니다/, "designated diversion programs are not replaced");
+});
