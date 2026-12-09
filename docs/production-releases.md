@@ -16,19 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
-## 2026-12-09 SEO metadata 40/80 and course layout-shift fix (general dec09meta) — PENDING PROMOTION
+## 2026-12-09 SEO metadata 40/80 and course layout-shift fix (general dec09meta)
 
 | Field | Record |
 | --- | --- |
-| Time | Not promoted. Pages preview and router preview uploaded 2026-12-09 07:08–07:12 UTC (Claude Code). User will promote from another computer. |
+| Time | 2026-12-09 07:27:46 UTC router promote (Claude Code), deployment `616fb1b5-4e15-4a21-8589-9b56f5d3a778`. Previews uploaded 07:08–07:12 UTC. |
 | Source | Pages `0364d1c` (`8a240c2` readability classes before paint, `0364d1c` metadata), router `0b3c651`. Clean clone of `main`. |
 | Scope | Naver Search Advisor: description/og:description over 80 characters. Home description = approved wording (75 chars), title unchanged. 21 course descriptions (`lib/seo/course-seo.ts`, 5 titles shortened), 10 column search descriptions (`lib/seo/column-seo.ts`, 2 titles shortened; in-page summaries unchanged), about/reviews/verify-document/terms/privacy/refund/family/courses via `lib/seo/page-metadata.ts` (own og:description instead of layout default). Prison description shortened in source only (served from pinned prison build `4c92e156`). Course page CLS fix: `body.readability-boost` set by inline script before paint (`lib/readability-route.ts`). |
 | Build | `prepare-pages --general-release-id dec09meta`, Node 22.21.1. Artifact SHA-256 `5dbc7463c6dab334d5cb96938707139efdc4d094d1dd76bb18dc2db59c568204`. Browser 103 expected + 1 flaky (passed on retry), 0 skipped, 0 failed; wrapper accepted. Rerun of the same artifact with the report kept: 104/104 expected, 0 flaky, 0 skipped, 0 failed (one-off retry, not reproduced). |
 | Pages | Fixed origin `a190a16c-da45-4c37-9a09-33da485f8660` (branch `general-dec09meta`). Canonical `4c92e156` unchanged. |
-| Workers | Router preview `87e120de-57c6-46ab-8436-5bdc4cd2a493` (alias `dec09meta`), 17 general asset origins. Production still `6becd09a` 100%. |
+| Workers | Router `87e120de-57c6-46ab-8436-5bdc4cd2a493` 100% (alias `dec09meta`), 17 general asset origins. API unchanged. |
 | Tests | Static 443/443. Built HTML of 44 sitemap URLs: title ≤40, description and og:description ≤80, 44/44 descriptions unique, og = description, one tag each. Pages preview: new descriptions on home/course/column/about. Local `wrangler dev`: home, NaPm, gclid identical new metadata; prison → prison release; checkout/payment old origin noindex; account bar; Naver file byte-identical; dec09meta, dec09ad, dec08faq2 chunks 200. Local CLS course pages 0.218 → 0.002. |
 | Rollback | After promotion: `--promote-version 6becd09a-d069-4f28-96ea-23b969cca238` (dec09ad), then `320f76c7-e370-4f04-a36e-b877fe42cfca` (dec08faq2). |
-| Production verification | Pending. |
+| Production verification | Live 2026-12-09 07:27 UTC (propagation < 15 s). Home `cache-control: no-store`. 44 sitemap URLs fetched live: one title/description/og/canonical each, title ≤40, description ≤80, og = description, 44 unique — except `/prison-education/` (pinned prison build: lengths 23/53 but og:description is the old layout default; needs a prison build). Home, NaPm, gclid, course, column, about pages: identical metadata for PC, mobile and Yeti UAs. Naver file 200 byte-identical; meta verification and AW-18408125908 present. `seo:live` 44 URLs 0 findings. Route audit 24/24 200, account bar, 0 page errors, 0 failed assets. Live mobile CLS: course pages 0.002 (was 0.218), home 0.002. |
 
 ## 2026-12-09 Ad relevance: home H1/key facts, course H1/FAQ, Naver ownership file (general dec09ad)
 
