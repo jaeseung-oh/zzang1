@@ -16,6 +16,18 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Member withdrawal (API withdraw endpoint, general dec09wd2)
+
+| Field | Record |
+| --- | --- |
+| Time | API promote 15:59:24 UTC (deployment `42dc672a-bbce-47b6-abe9-f36810ebc7ee`); router promote 16:27:58 UTC (deployment `4d8f8c18-d878-4400-ae9b-9a2d490d2e9a`). Claude Code. User request: test Naver member to be withdrawn and a 회원탈퇴 feature. |
+| Source | API `6157cc2`; general Pages `bdad522`; router `657c755`. |
+| Scope | `POST /api/account/withdraw`: ID token, typed 회원탈퇴, login within 30 minutes, admin accounts refused; clears personal fields of `users/{uid}` and marks it withdrawn; deletes the Firebase Authentication account; Supabase member row marked withdrawn without personal fields. Payments, enrollments, progress, certificates untouched. Withdrawn Naver members re-join as new. Member page (`/login` when signed in) has a 회원탈퇴 panel; privacy policy section 9 explains it. |
+| Workers | API `reset-edu-kakao-auth` `97add7ca-b6cd-4d52-9d62-2cbd979e060f` 100% (alias `withdraw`; Naver secrets carried over, start 302). Router `ed6fc1b6-d6a8-476c-a918-0e52e6ae52ab` 100% (alias `dec09wd2`), 27 general origins. Intermediate router `680c89d6` (dec09wd, `dddd9e32`) showed the withdrawal panel but the completion message was hidden by the immediate sign-out; fixed in `bdad522`. |
+| Pages | General `de02b9aa-a4a3-41af-b458-0cdb1c038534` (branch `general-dec09wd2`), browser 104/104. |
+| Tests | Static 459/459. Worker handler with stubbed Google APIs: missing confirmation 400, old login 403, admin 403, success writes users marker then `accounts:delete`. Live (mocked sign-in and API): panel, disabled until 회원탈퇴 typed, completion message, return home; Naver buttons PC/mobile reach `nid.naver.com`. Route audit 24/24. Real-account withdrawal not run by Claude. |
+| Rollback | API `--promote-version 1675ab09-bd52-4d7e-b427-c79f14bb6f73`; router `--promote-version 4387cfe8-baf4-4389-bcfd-02af0ab7603f`. |
+
 ## 2026-12-09 Naver login live (general dec09naver; API secrets)
 
 | Field | Record |
