@@ -1,6 +1,6 @@
-// Naver login (Worker OAuth → Firebase custom token). The button appears only when the build sets
-// NEXT_PUBLIC_NAVER_LOGIN_ENABLED=true, after the Worker has its Naver secrets.
-export const NAVER_LOGIN_ENABLED = process.env.NEXT_PUBLIC_NAVER_LOGIN_ENABLED === "true";
+// Naver login (Worker OAuth → Firebase custom token). On since 2026-12-09, when the Worker received
+// its Naver secrets. A build with NEXT_PUBLIC_NAVER_LOGIN_ENABLED=false hides the button again.
+export const NAVER_LOGIN_ENABLED = process.env.NEXT_PUBLIC_NAVER_LOGIN_ENABLED !== "false";
 
 export function getAuthApiBaseUrl() {
   return process.env.NEXT_PUBLIC_AUTH_API_BASE_URL?.replace(/\/$/, "") || "";

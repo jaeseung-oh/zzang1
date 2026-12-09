@@ -30,8 +30,8 @@ test("Naver signup requires consent and never overwrites a complete member profi
   assert.match(section, /if \(!member\) Object\.assign\(data, \{ documentEligibilityPolicy: 'progress-60-v1'/);
 });
 
-test("Naver button is behind a build flag and the completion page clears the token from history", () => {
-  assert.match(read("lib/auth/naver-login.ts"), /NEXT_PUBLIC_NAVER_LOGIN_ENABLED === "true"/);
+test("Naver button is on with a build kill switch and the completion page clears the token from history", () => {
+  assert.match(read("lib/auth/naver-login.ts"), /NEXT_PUBLIC_NAVER_LOGIN_ENABLED !== "false"/);
   assert.match(read("app/components/auth-page.tsx"), /<NaverLoginButton nextPath=\{nextPath\} mode=\{isSignup \? "signup" : "login"\} \/>/);
   const complete = read("app/auth/naver/naver-login-complete.tsx");
   assert.match(complete, /consumeNaverLoginNonce\(params\.get\("nonce"\)\)/);
