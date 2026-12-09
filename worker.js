@@ -706,6 +706,12 @@ async function startOAuth(request, env, provider) {
     }
 
     const headers = new Headers();
+    if (provider === 'naver') {
+        // Binds the login to the browser tab that pressed the button (login CSRF protection).
+        const nonce = url.searchParams.get('nonce') || '';
+        if (!/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return naverLoginErrorRedirect(env, 'naver_expired', getNaverNextPath(next, env), headers);
+        appendSetCookies(headers, makeCookie(getOAuthCookieName('naver', 'nonce'), nonce, { maxAge: 600, sameSite: 'Lax' }));
+    }
     appendSetCookies(headers, [
         makeCookie(getOAuthCookieName(provider, 'state'), state, { maxAge: 600, sameSite: 'Lax' }),
         makeCookie(getOAuthCookieName(provider, 'next'), next, { maxAge: 600, sameSite: 'Lax' }),
@@ -772,7 +778,8 @@ async function handleOAuthCallback(request, env, provider) {
 // An email match never merges accounts. The Naver profile travels only as an encrypted,
 // short-lived blob in the URL fragment and is opened by the Worker for the signed-in uid.
 const NAVER_FIREBASE_UID_PREFIX = 'naver_';
-const NAVER_COMPLETE_PATH = '/auth/naver/';
+// A plain HTML page without analytics scripts moves the fragment into sessionStorage first.
+const NAVER_COMPLETE_PATH = '/auth/naver-callback/';
 const NAVER_PROFILE_TTL_MS = 15 * 60 * 1000;
 const FIREBASE_CUSTOM_TOKEN_AUDIENCE = 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit';
 
@@ -857,14 +864,16 @@ async function handleNaverFirebaseCallback(request, env) {
     const oauthContext = readOAuthContext(request, 'naver');
     const nextPath = getNaverNextPath(oauthContext.next, env);
     const mode = oauthContext.mode === 'signup' ? 'signup' : 'login';
+    const nonce = getCookie(request, getOAuthCookieName('naver', 'nonce')) || '';
     const headers = new Headers();
-    appendSetCookies(headers, clearOAuthCookies('naver'));
+    appendSetCookies(headers, [...clearOAuthCookies('naver'), makeCookie(getOAuthCookieName('naver', 'nonce'), '', { maxAge: 0, sameSite: 'Lax' })]);
 
     if (url.searchParams.get('error')) return naverLoginErrorRedirect(env, 'naver_cancelled', nextPath, headers);
     const code = url.searchParams.get('code');
     const state = url.searchParams.get('state');
     if (!code) return naverLoginErrorRedirect(env, 'naver_failed', nextPath, headers);
     if (!state || !oauthContext.state || state !== oauthContext.state) return naverLoginErrorRedirect(env, 'naver_expired', nextPath, headers);
+    if (!/^[A-Za-z0-9_-]{16,64}$/.test(nonce)) return naverLoginErrorRedirect(env, 'naver_expired', nextPath, headers);
 
     try {
         const token = await exchangeCodeForToken('naver', code, state, env);
@@ -874,7 +883,7 @@ async function handleNaverFirebaseCallback(request, env) {
         const customToken = await createFirebaseCustomToken(env, uid);
         const sealedProfile = await sealNaverProfile({ v: 1, uid, exp: Date.now() + NAVER_PROFILE_TTL_MS, ...getNaverProfileFields(naverUser.rawUser) }, env.SESSION_SECRET);
         const target = new URL(NAVER_COMPLETE_PATH, env.APP_BASE_URL);
-        target.hash = new URLSearchParams({ token: customToken, profile: sealedProfile, next: nextPath, mode }).toString();
+        target.hash = new URLSearchParams({ token: customToken, profile: sealedProfile, next: nextPath, mode, nonce }).toString();
         return redirect(target.toString(), headers);
     } catch (error) {
         // No token, code or profile value is logged.

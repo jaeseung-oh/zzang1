@@ -1,6 +1,6 @@
 "use client";
 
-import { getNaverLoginStartUrl, NAVER_LOGIN_ENABLED } from "@/lib/auth/naver-login";
+import { createNaverLoginNonce, getNaverLoginStartUrl, NAVER_LOGIN_ENABLED } from "@/lib/auth/naver-login";
 import { trackEvent } from "@/lib/analytics/ga";
 
 // Naver brand button: Naver green (#03C75A), white N symbol, white label.
@@ -12,7 +12,12 @@ export default function NaverLoginButton({ nextPath, mode }: { nextPath: string 
     <div className="space-y-3">
       <a
         href={href}
-        onClick={() => trackEvent("login_start", { method: "naver", mode })}
+        onClick={(event) => {
+          event.preventDefault();
+          trackEvent("login_start", { method: "naver", mode });
+          const target = getNaverLoginStartUrl(nextPath, mode, createNaverLoginNonce());
+          if (target) window.location.assign(target);
+        }}
         className="naver-login-button flex min-h-[52px] w-full items-center justify-center gap-3 rounded-2xl bg-[#03C75A] px-5 text-[16px] font-bold text-white transition hover:bg-[#02b350] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#03C75A]"
       >
         <svg aria-hidden="true" viewBox="0 0 20 20" className="h-[18px] w-[18px] shrink-0" fill="#fff">

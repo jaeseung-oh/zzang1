@@ -11,13 +11,36 @@ export function safeNaverNextPath(value: string | null | undefined) {
   return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : null;
 }
 
-export function getNaverLoginStartUrl(nextPath: string | null, mode: "login" | "signup") {
+export const NAVER_LOGIN_NONCE_KEY = "resetedu:naver-login-nonce";
+export const NAVER_LOGIN_RESULT_KEY = "resetedu:naver-login";
+const NONCE_TTL_MS = 15 * 60 * 1000;
+
+export function getNaverLoginStartUrl(nextPath: string | null, mode: "login" | "signup", nonce?: string) {
   const base = getAuthApiBaseUrl();
   if (!base) return null;
   const url = new URL(base + "/api/auth/naver/start");
   url.searchParams.set("next", "https://resetedu.kr" + (safeNaverNextPath(nextPath) || "/"));
   url.searchParams.set("mode", mode);
+  if (nonce) url.searchParams.set("nonce", nonce);
   return url.toString();
+}
+
+// The login finishes only in the browser that pressed the Naver button (login CSRF protection).
+export function createNaverLoginNonce() {
+  const bytes = crypto.getRandomValues(new Uint8Array(24));
+  const nonce = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem(NAVER_LOGIN_NONCE_KEY, JSON.stringify({ nonce, at: Date.now() }));
+  return nonce;
+}
+
+export function consumeNaverLoginNonce(nonce: string | null) {
+  try {
+    const stored = JSON.parse(localStorage.getItem(NAVER_LOGIN_NONCE_KEY) || "null");
+    localStorage.removeItem(NAVER_LOGIN_NONCE_KEY);
+    return Boolean(nonce && stored?.nonce === nonce && Date.now() - Number(stored.at) < NONCE_TTL_MS);
+  } catch {
+    return false;
+  }
 }
 
 export const naverLoginErrorMessages: Record<string, string> = {

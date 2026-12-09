@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>네이버 로그인 | 리셋 재범방지교육센터</title>
+</head>
+<body style="font-family:sans-serif;padding:32px;color:#334155">
+<p>네이버 로그인 처리 중입니다...</p>
+<script>
+// No analytics runs on this page. The login token leaves the address bar before the site loads.
+(function () {
+  var hash = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname);
+  try { if (hash) sessionStorage.setItem("resetedu:naver-login", hash); } catch (e) {}
+  location.replace("/auth/naver/");
+})();
+</script>
+</body>
+</html>

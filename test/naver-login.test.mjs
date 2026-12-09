@@ -34,7 +34,12 @@ test("Naver button is behind a build flag and the completion page clears the tok
   assert.match(read("lib/auth/naver-login.ts"), /NEXT_PUBLIC_NAVER_LOGIN_ENABLED === "true"/);
   assert.match(read("app/components/auth-page.tsx"), /<NaverLoginButton nextPath=\{nextPath\} mode=\{isSignup \? "signup" : "login"\} \/>/);
   const complete = read("app/auth/naver/naver-login-complete.tsx");
-  assert.match(complete, /window\.history\.replaceState\(null, "", window\.location\.pathname\)/);
+  assert.match(complete, /consumeNaverLoginNonce\(params\.get\("nonce"\)\)/);
+  const bridge = read("public/auth/naver-callback/index.html");
+  assert.match(bridge, /history\.replaceState\(null, "", location\.pathname\)/);
+  assert.doesNotMatch(bridge, /googletagmanager|gtag|wcs|<script src/);
+  assert.match(section, /const NAVER_COMPLETE_PATH = '\/auth\/naver-callback\/';/);
+  assert.match(worker, /Binds the login to the browser tab that pressed the button/);
   assert.match(complete, /signInWithCustomToken\(auth, token\)/);
   assert.match(read("app/auth/naver/page.tsx"), /robots: \{ index: false/);
   assert.match(read("wrangler.worker.toml"), /NAVER_REDIRECT_URI = "https:\/\/reset-edu-kakao-auth\.cfv47\.workers\.dev\/api\/auth\/naver\/callback"/);

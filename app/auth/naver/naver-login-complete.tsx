@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signInWithCustomToken, type User } from "firebase/auth";
 import { getFirebaseServices } from "@/lib/firebase/client";
-import { getAuthApiBaseUrl, safeNaverNextPath } from "@/lib/auth/naver-login";
+import { consumeNaverLoginNonce, getAuthApiBaseUrl, NAVER_LOGIN_RESULT_KEY, safeNaverNextPath } from "@/lib/auth/naver-login";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import { trackEvent } from "@/lib/analytics/ga";
 import { buttonClass } from "@/app/components/ui/button-styles";
@@ -62,10 +62,17 @@ export default function NaverLoginComplete() {
   useEffect(() => {
     if (started.current) return;
     started.current = true;
-    const params = new URLSearchParams(window.location.hash.slice(1));
-    // The login token must not stay in the address bar or browser history.
-    window.history.replaceState(null, "", window.location.pathname);
-    const token = params.get("token");
+    // /auth/naver-callback/ (no analytics) moved the login result from the address bar into sessionStorage.
+    let stored = "";
+    try {
+      stored = sessionStorage.getItem(NAVER_LOGIN_RESULT_KEY) || "";
+      sessionStorage.removeItem(NAVER_LOGIN_RESULT_KEY);
+    } catch {
+      stored = "";
+    }
+    const params = new URLSearchParams(stored);
+    const nonceMatches = consumeNaverLoginNonce(params.get("nonce"));
+    const token = nonceMatches ? params.get("token") : null;
     const profile = params.get("profile") || "";
     const next = safeNaverNextPath(params.get("next")) || "/";
     setNextPath(next);
