@@ -16,6 +16,17 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 API Worker: Naver login into Firebase members (button not yet shown)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 14:42:57 UTC promote (Claude Code), deployment `e49854b8-0731-4964-aaa0-fc3fff986464`. User approval: "배포해". |
+| Source | `0fdf94e` (Naver code `a240027`, `f5700dc`), clean clone. Also carries `lib/columns/initial.ts` wording (2026-12-08) into the Worker seed column. |
+| Scope | `/api/auth/naver/callback` signs a Firebase custom token (uid `naver_<id>`) and returns to `/auth/naver-callback/`; new `/api/auth/naver/session` and `/api/auth/naver/complete`; `NAVER_REDIRECT_URI` var. Kakao unchanged. Pages not deployed: the button needs `NEXT_PUBLIC_NAVER_LOGIN_ENABLED=true` and the Worker secrets. |
+| Workers | API `reset-edu-kakao-auth` `dd537008-b21e-46b4-9b98-39e02de1b5c6` 100% (alias `naver`). |
+| Tests | Static 455/455. Local flag build Playwright 6 scenarios pass (button PC/mobile, new member, returning member, nonce mismatch, error notice; 0 token leaks). Live: kakao start 302, prison courses 200, naver session without login 401, document verify 400 (no body), naver start 1101 because `NAVER_CLIENT_ID`/`NAVER_CLIENT_SECRET` are not set yet. Route audit 24/24. Codex review unavailable (usage limit). |
+| Rollback | `npm run cf:deploy -- --promote-version 8e423b16-b81a-41d5-9c4a-f670f93dbbb3 ...` |
+
 ## 2026-12-09 Header course menu (all 21) and per-course certificate samples (general dec09cert, prison-dec09menu)
 
 | Field | Record |
