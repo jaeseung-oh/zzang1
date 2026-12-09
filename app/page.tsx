@@ -1326,10 +1326,10 @@ function MobileHomePage({
       )}
 
       <div className="mobile-sticky-actions fixed inset-x-3 bottom-3 z-40 rounded-2xl border border-slate-200 bg-white/92 p-2 shadow-[0_12px_34px_rgba(15,23,42,0.16)] backdrop-blur-xl">
-        <div className="mx-auto grid max-w-md grid-cols-[1fr_0.72fr] gap-2">
+        <div className="mx-auto grid max-w-md grid-cols-[1.25fr_0.75fr] gap-2">
           <CourseRecommendation
             triggerLabel="AI 원스톱 맞춤 강의 진단"
-            className="flex min-h-11 w-full items-center justify-center rounded-xl border-0 bg-[#1F4AA8] px-3 text-[14px] font-black !text-white"
+            className="flex min-h-11 w-full items-center justify-center whitespace-nowrap rounded-xl border-0 bg-[#1F4AA8] px-2 text-[14px] font-black tracking-[-0.02em] !text-white"
           />
           <a
             href={siteInfo.supportPhoneHref}

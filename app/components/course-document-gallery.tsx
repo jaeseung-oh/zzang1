@@ -101,7 +101,7 @@ export default function CourseDocumentGallery({
           <div
             ref={scrollerRef}
             onScroll={syncIndex}
-            className="-mx-5 mt-4 flex snap-x snap-mandatory gap-3 overflow-x-auto scroll-smooth px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="-mx-5 mt-4 flex snap-x snap-mandatory scroll-px-5 gap-3 overflow-x-auto scroll-smooth px-5 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {active.items.map((item) => (
               <div

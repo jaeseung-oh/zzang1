@@ -146,14 +146,14 @@ export default function PrisonEducationRedesign() {
           <h2 className={heading}>신청 가능한 교육과정</h2>
           <p className="mt-3 text-sm leading-6 text-slate-700">교육과정과 상품을 선택하면 결제 페이지에서 신청을 계속할 수 있습니다.</p>
           <div className="mt-5 grid max-w-3xl gap-4 sm:grid-cols-2">
-            <label className="grid gap-2 text-sm font-bold">신청 상품
-              <select value={productId} onChange={(event) => chooseProduct(event.target.value)} className="min-h-12 rounded-lg border border-slate-300 bg-white px-3">
+            <label className="grid min-w-0 gap-2 text-sm font-bold">신청 상품
+              <select value={productId} onChange={(event) => chooseProduct(event.target.value)} className="min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3">
                 <option value="">상품을 선택해 주세요</option>
                 {prisonEducationProducts.map((product) => <option key={product.id} value={product.id}>{product.planId === "basic" ? "기본과정" : "심화솔루션과정"} · {formatApplicationKrw(product.price)}</option>)}
               </select>
             </label>
-            <label className="grid gap-2 text-sm font-bold">교육과정
-              <select value={selectedCourse?.id || ""} onChange={(event) => setCourseId(event.target.value)} className="min-h-12 rounded-lg border border-slate-300 bg-white px-3">
+            <label className="grid min-w-0 gap-2 text-sm font-bold">교육과정
+              <select value={selectedCourse?.id || ""} onChange={(event) => setCourseId(event.target.value)} className="min-h-12 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3">
                 <option value="">교육과정을 선택해 주세요</option>
                 {applicableCourses.map((course) => <option key={course.id} value={course.id}>{course.title}</option>)}
               </select>

@@ -357,7 +357,7 @@ export default function CourseDetailRedesign({
                 ["신청방법", "회원가입 → 과정 선택·결제 → 바로 수강"],
                 ["운영", "심리상담사 1급 운영 기관"],
               ].map(([label, value]) => (
-                <div key={label} className="rounded-xl border border-[#D9E1EB] bg-white px-3 py-2.5">
+                <div key={label} className={`rounded-xl border border-[#D9E1EB] bg-white px-3 py-2.5 ${label === "교육비" ? "col-span-2 sm:col-span-1" : ""}`}>
                   <dt className="text-[11px] font-black text-[#176B68]">{label}</dt>
                   <dd className="mt-0.5 break-keep font-bold text-[#102A43]">{value}</dd>
                 </div>
@@ -489,7 +489,7 @@ export default function CourseDetailRedesign({
 
       <section
         id="course-products"
-        className="order-first scroll-mt-20 bg-[#F5F8FC] px-5 py-10 sm:px-6 sm:py-16"
+        className="order-first scroll-mt-20 bg-[#F5F8FC] px-5 pt-2 pb-10 sm:px-6 sm:py-16"
       >
         <div className="mx-auto max-w-[1120px]">
           <CourseTopNavigator
