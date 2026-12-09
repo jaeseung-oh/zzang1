@@ -279,7 +279,7 @@ export default function DesktopCourseFinder({
                 className="min-h-11 w-full rounded-xl border border-[#C8D4E0] bg-[#F8FAFC] px-3 text-sm outline-none focus:border-[#23476C] focus:ring-4 focus:ring-[#23476C]/10"
               />
             </label>
-            <div className="mt-3 max-h-[570px] space-y-1 overflow-y-auto pr-1">
+            <div className="mt-3 space-y-1">
               {filtered.map((course) => {
                 const active = selectedId === course.id;
                 return (

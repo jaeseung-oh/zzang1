@@ -1,0 +1,10 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+test("the desktop course list shows every course without an inner scroll box", () => {
+  const source = readFileSync(new URL("../app/components/desktop-course-finder.tsx", import.meta.url), "utf8");
+  const aside = source.slice(source.indexOf('aria-label="교육유형 선택"'), source.indexOf("{filtered.map("));
+  assert.ok(aside.length > 0);
+  assert.doesNotMatch(aside, /max-h-|overflow-y-auto/, "all 21 course links stay visible on PC");
+});
