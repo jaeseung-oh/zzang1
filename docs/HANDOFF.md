@@ -4,6 +4,25 @@
 
 ---
 
+## 광고 랜딩 전 과정·수용자 페이지·과정 목록 운영 반영 (2026-12-09T12:30Z, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 일반 dec09list (Pages `d92c3ed2`), 라우터 `763e35bb` 100% (12:24 UTC). `/prison-education/`만 수용자 빌드 `cbefe00b`(prison-dec09seo), 수용자 결제·관리자는 기존 고정 원본 |
+| 되돌리기 | 목록만: `dacd1517`. 수용자 페이지까지: `c9cc65ab` |
+| 테스트 | 정적 448/448, 운영 경로 24/24, seo:live 44/0, 수용자 신청 버튼 → `/prison-education/checkout/` (PC·모바일, 결제 없음) |
+
+### 완료
+- 15개 과정 + 우선 6개 페이지 FAQ 보강(962 키워드 CSV 기준), 수용자 공개 페이지 새 빌드(새 제목·JSON-LD·FAQ), PC 과정 목록 21개 모두 표시.
+- 광고 계정 작업 안내: `docs/investigations/2026-12-09-naver-ad-account-actions.md`.
+
+### 미완료
+- 광고 계정 작업(연결 URL·재수집)은 사용자 몫. 1~2주 뒤 새 진단 CSV로 비교.
+- `/tmp` 디스크가 찼었음(릴리스 클론 node_modules). 릴리스 후 scratchpad의 `rel-*/src/node_modules` 정리 필요.
+- 사용자에게는 한국어로만 보고.
+
+---
+
 ## 네이버 광고 랜딩 FAQ 보강 운영 반영 (2026-12-09T11:00Z, Claude Code)
 
 | 항목 | 현재 상태 |

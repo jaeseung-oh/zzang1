@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 PC course list shows all 21 courses (general dec09list)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 12:24:27 UTC router promote (Claude Code), deployment `89af29e6-af9f-45b6-8eb2-837c1be84746`. User request: "/courses/ 페이지에 과정 안보이는 과정이 많아". |
+| Source | Pages `ea2218a`, router `122b92a`, clean clones. |
+| Scope | `desktop-course-finder.tsx`: removed `max-h-[570px] overflow-y-auto` from the PC sidebar list (only 11 of 21 were visible without an inner scroll). Mobile grid already showed all 21. |
+| Build | Artifact `464b23ca3370…`. Browser 103 + 1 flaky (passed on retry), 0 failed. |
+| Pages | Fixed origin `d92c3ed2-a8ae-4aa8-bb9b-72470ce502ec` (branch `general-dec09list`). Canonical unchanged. |
+| Workers | Router `763e35bb-0e00-43e2-b541-fc54d4fded8a` 100% (alias `dec09list`), 22 general origins. Prison settings unchanged from dec09adall. |
+| Tests | Static 448/448. Live PC: 21 sidebar links, 0 clipped. Route audit 24/24, `seo:live` 44/0, prison page still on prison-dec09seo. |
+| Rollback | Router `--promote-version dacd1517-fa8f-4986-afb9-aa118a7cd233` (dec09adall). |
+| Production verification | Live 2026-12-09 12:24 UTC. |
+
 ## 2026-12-09 Ad landing FAQs for 13 more courses + public prison page on its own pinned build (general dec09adall, prison-dec09seo)
 
 | Field | Record |
