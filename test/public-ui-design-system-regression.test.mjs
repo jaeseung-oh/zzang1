@@ -20,9 +20,12 @@ test("public UI exposes the approved trust-and-calm color tokens", () => {
 });
 
 test("public design rules are route-scoped and admin routes retain their original tokens", () => {
-  assert.match(routeScope, /isAdminRoute/);
-  assert.match(routeScope, /classList\.toggle\("reset-user-ui", !isAdminRoute\)/);
-  assert.match(routeScope, /classList\.toggle\("reset-admin-route", isAdminRoute\)/);
+  // The rule lives in lib/readability-route.ts (pre-paint script + client effect).
+  const routeRule = fs.readFileSync(new URL("../lib/readability-route.ts", import.meta.url), "utf8");
+  assert.match(routeScope, /readabilityBodyClasses\(pathname\)/);
+  assert.match(routeRule, /isAdminRoute/);
+  assert.match(routeRule, /"reset-user-ui": !isAdminRoute/);
+  assert.match(routeRule, /"reset-admin-route": isAdminRoute/);
   assert.match(css, /body\.reset-user-ui/);
   assert.match(css, /body\.reset-admin-route\s*\{/);
 });
