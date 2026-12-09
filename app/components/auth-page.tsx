@@ -26,6 +26,7 @@ import {
 } from "@/lib/firebase/user-profile";
 import { trackEvent } from "@/lib/analytics/ga";
 import { policyVersions } from "@/lib/legal/policy-versions";
+import NaverLoginButton from "@/app/components/naver-login-button";
 import {
   formatApplicationKrw,
   getApplicationCategory,
@@ -887,6 +888,8 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                     회원가입
                   </Link>
                 </div>
+
+                <NaverLoginButton nextPath={nextPath} mode={isSignup ? "signup" : "login"} />
 
                 {isSignup ? (
                   <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">

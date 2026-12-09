@@ -264,6 +264,14 @@ async function handleRequest(request, env, ctx) {
             return handleOAuthCallback(request, env, 'naver');
         }
 
+        if (url.pathname === '/api/auth/naver/session' && request.method === 'POST') {
+            return handleNaverSession(request, env, corsHeaders);
+        }
+
+        if (url.pathname === '/api/auth/naver/complete' && request.method === 'POST') {
+            return handleNaverComplete(request, env, corsHeaders);
+        }
+
         if (url.pathname === '/api/me' && request.method === 'GET') {
             return handleCurrentUser(request, env, corsHeaders);
         }
@@ -710,6 +718,7 @@ async function startOAuth(request, env, provider) {
 async function handleOAuthCallback(request, env, provider) {
     assertBaseEnv(env);
     assertProviderEnv(provider, env);
+    if (provider === 'naver') return handleNaverFirebaseCallback(request, env);
 
     const providerConfig = getProviderConfig(provider);
     const url = new URL(request.url);
@@ -756,6 +765,225 @@ async function handleOAuthCallback(request, env, provider) {
     ]);
 
     return redirect(withParams(next, { login: 'success', mode, provider }), headers);
+}
+
+// Naver login signs the member in to the existing Firebase Authentication with a custom token
+// (uid naver_<Naver id>), so payments, enrollments and certificates work as for email members.
+// An email match never merges accounts. The Naver profile travels only as an encrypted,
+// short-lived blob in the URL fragment and is opened by the Worker for the signed-in uid.
+const NAVER_FIREBASE_UID_PREFIX = 'naver_';
+const NAVER_COMPLETE_PATH = '/auth/naver/';
+const NAVER_PROFILE_TTL_MS = 15 * 60 * 1000;
+const FIREBASE_CUSTOM_TOKEN_AUDIENCE = 'https://identitytoolkit.googleapis.com/google.identity.identitytoolkit.v1.IdentityToolkit';
+
+function getNaverNextPath(next, env) {
+    try {
+        const candidate = new URL(next || '/', env.APP_BASE_URL);
+        if (candidate.origin !== new URL(env.APP_BASE_URL).origin) return '/';
+        const path = candidate.pathname + candidate.search;
+        return path.startsWith('/') && !path.startsWith('//') && !/^\/login(\.html|\/)?$/.test(candidate.pathname) ? path : '/';
+    } catch {
+        return '/';
+    }
+}
+
+function naverLoginErrorRedirect(env, code, nextPath, headers) {
+    const target = new URL('/login/', env.APP_BASE_URL);
+    target.searchParams.set('auth_error', code);
+    target.searchParams.set('provider', 'naver');
+    if (nextPath && nextPath !== '/') target.searchParams.set('next', nextPath);
+    return redirect(target.toString(), headers);
+}
+
+function getNaverFirebaseUid(providerUserId) {
+    const id = String(providerUserId || '');
+    if (!/^[A-Za-z0-9_-]{1,100}$/.test(id)) throw new Error('네이버 사용자 식별자 형식이 올바르지 않습니다.');
+    return NAVER_FIREBASE_UID_PREFIX + id;
+}
+
+async function createFirebaseCustomToken(env, uid) {
+    const clientEmail = env.FIREBASE_CLIENT_EMAIL || env.GOOGLE_CLIENT_EMAIL;
+    const privateKey = normalizeFirebasePrivateKey(env.FIREBASE_PRIVATE_KEY || env.GOOGLE_PRIVATE_KEY || '');
+    if (!clientEmail || !privateKey) throw new Error('FIREBASE_CLIENT_EMAIL/FIREBASE_PRIVATE_KEY 서비스 계정 비밀값이 필요합니다.');
+    const now = Math.floor(Date.now() / 1000);
+    const header = { alg: 'RS256', typ: 'JWT' };
+    const claim = { iss: clientEmail, sub: clientEmail, aud: FIREBASE_CUSTOM_TOKEN_AUDIENCE, iat: now, exp: now + 3600, uid };
+    const unsigned = `${toBase64Url(new TextEncoder().encode(JSON.stringify(header)))}.${toBase64Url(new TextEncoder().encode(JSON.stringify(claim)))}`;
+    const key = await importPrivateKeyFromPem(privateKey);
+    const signature = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
+    return `${unsigned}.${toBase64Url(new Uint8Array(signature))}`;
+}
+
+async function getNaverProfileKey(secret) {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`naver-profile:${secret}`));
+    return crypto.subtle.importKey('raw', digest, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+
+async function sealNaverProfile(profile, secret) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await getNaverProfileKey(secret);
+    const cipher = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(profile)));
+    return `${toBase64Url(iv)}.${toBase64Url(new Uint8Array(cipher))}`;
+}
+
+async function openNaverProfile(sealed, secret) {
+    try {
+        const [ivText, cipherText] = String(sealed || '').split('.');
+        if (!ivText || !cipherText) return null;
+        const key = await getNaverProfileKey(secret);
+        const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: fromBase64Url(ivText) }, key, fromBase64Url(cipherText));
+        return JSON.parse(new TextDecoder().decode(plain));
+    } catch {
+        return null;
+    }
+}
+
+function getNaverProfileFields(rawUser) {
+    const profile = rawUser?.response || {};
+    const text = (value, max = 80) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, max) : null);
+    const birthyear = /^\d{4}$/.test(String(profile.birthyear || '')) ? String(profile.birthyear) : null;
+    const birthday = /^\d{2}-\d{2}$/.test(String(profile.birthday || '')) ? String(profile.birthday) : null;
+    const mobileDigits = String(profile.mobile || profile.mobile_e164 || '').replace(/^\+82/, '0').replace(/\D/g, '');
+    return {
+        name: text(profile.name, 40),
+        email: text(profile.email, 120),
+        birthDate: birthyear && birthday ? `${birthyear}-${birthday}` : null,
+        phone: /^0\d{8,10}$/.test(mobileDigits) ? mobileDigits : null
+    };
+}
+
+async function handleNaverFirebaseCallback(request, env) {
+    const url = new URL(request.url);
+    const oauthContext = readOAuthContext(request, 'naver');
+    const nextPath = getNaverNextPath(oauthContext.next, env);
+    const mode = oauthContext.mode === 'signup' ? 'signup' : 'login';
+    const headers = new Headers();
+    appendSetCookies(headers, clearOAuthCookies('naver'));
+
+    if (url.searchParams.get('error')) return naverLoginErrorRedirect(env, 'naver_cancelled', nextPath, headers);
+    const code = url.searchParams.get('code');
+    const state = url.searchParams.get('state');
+    if (!code) return naverLoginErrorRedirect(env, 'naver_failed', nextPath, headers);
+    if (!state || !oauthContext.state || state !== oauthContext.state) return naverLoginErrorRedirect(env, 'naver_expired', nextPath, headers);
+
+    try {
+        const token = await exchangeCodeForToken('naver', code, state, env);
+        if (!token?.access_token) throw new Error('Naver access token missing');
+        const naverUser = await fetchProviderUser('naver', token.access_token);
+        const uid = getNaverFirebaseUid(naverUser.providerUserId);
+        const customToken = await createFirebaseCustomToken(env, uid);
+        const sealedProfile = await sealNaverProfile({ v: 1, uid, exp: Date.now() + NAVER_PROFILE_TTL_MS, ...getNaverProfileFields(naverUser.rawUser) }, env.SESSION_SECRET);
+        const target = new URL(NAVER_COMPLETE_PATH, env.APP_BASE_URL);
+        target.hash = new URLSearchParams({ token: customToken, profile: sealedProfile, next: nextPath, mode }).toString();
+        return redirect(target.toString(), headers);
+    } catch (error) {
+        // No token, code or profile value is logged.
+        console.error('[naver-login:callback-failed]', String(error?.message || error).split(':')[0].slice(0, 80));
+        return naverLoginErrorRedirect(env, 'naver_failed', nextPath, headers);
+    }
+}
+
+async function readNaverMemberRequest(request, env) {
+    assertBaseEnv(env);
+    const authHeader = request.headers.get('Authorization') || '';
+    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    if (!idToken) return { error: '로그인이 필요합니다.', status: 401 };
+    const user = await verifyFirebaseIdToken(idToken, env);
+    if (!String(user.uid).startsWith(NAVER_FIREBASE_UID_PREFIX)) return { error: '네이버 로그인 회원만 사용할 수 있습니다.', status: 403 };
+    const body = await request.json().catch(() => ({}));
+    const profile = await openNaverProfile(body?.profile, env.SESSION_SECRET);
+    const naverProfile = profile && profile.uid === user.uid && Number(profile.exp) > Date.now() ? profile : null;
+    return { user, body, naverProfile };
+}
+
+function isCompleteMemberProfile(member) {
+    return Boolean(member && String(member.fullName || member.realName || '').trim() && (member.dateOfBirth || member.birthDate) && (member.phoneNumber || member.phone) && member.termsAccepted === true && member.privacyAccepted === true);
+}
+
+async function handleNaverSession(request, env, corsHeaders) {
+    try {
+        const { error, status, user, naverProfile } = await readNaverMemberRequest(request, env);
+        if (error) return json({ ok: false, message: error }, status, corsHeaders);
+        const member = await firestoreGetDataOrNull(env, 'users', user.uid);
+        const complete = isCompleteMemberProfile(member);
+        if (complete) {
+            await firestorePatch(env, firestoreDocumentPath(env, 'users', user.uid), { lastLoginAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
+        }
+        return json({
+            ok: true,
+            complete,
+            existing: Boolean(member),
+            prefill: {
+                name: String(member?.realName || member?.fullName || naverProfile?.name || ''),
+                birthDate: String(member?.dateOfBirth || member?.birthDate || naverProfile?.birthDate || ''),
+                phone: String(member?.phoneNumber || member?.phone || naverProfile?.phone || ''),
+                email: String(member?.email || naverProfile?.email || '')
+            }
+        }, 200, corsHeaders);
+    } catch (error) {
+        console.error('[naver-login:session-failed]', String(error?.message || error).slice(0, 120));
+        return json({ ok: false, message: '네이버 로그인 정보를 확인하지 못했습니다. 다시 시도해 주세요.' }, 500, corsHeaders);
+    }
+}
+
+function isValidNaverBirthDate(value) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+    const [year, month, day] = value.split('-').map(Number);
+    const date = new Date(Date.UTC(year, month - 1, day));
+    return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day && year >= 1900 && date.getTime() <= Date.now();
+}
+
+async function handleNaverComplete(request, env, corsHeaders) {
+    try {
+        const { error, status, user, body, naverProfile } = await readNaverMemberRequest(request, env);
+        if (error) return json({ ok: false, message: error }, status, corsHeaders);
+        const name = String(body?.name || '').trim().slice(0, 40);
+        const birthDate = String(body?.birthDate || '').trim();
+        const phone = String(body?.phone || '').replace(/\D/g, '');
+        if (!name) return json({ ok: false, message: '수료증에 들어갈 실명을 입력해 주세요.' }, 400, corsHeaders);
+        if (!isValidNaverBirthDate(birthDate)) return json({ ok: false, message: '생년월일을 1990-01-01 형식으로 정확히 입력해 주세요.' }, 400, corsHeaders);
+        if (!/^0\d{8,10}$/.test(phone)) return json({ ok: false, message: '연락처를 01000000000 형식으로 정확히 입력해 주세요.' }, 400, corsHeaders);
+        if (body?.termsAccepted !== true || body?.privacyAccepted !== true) return json({ ok: false, message: '필수 약관과 개인정보 수집·이용 동의에 모두 체크해 주세요.' }, 400, corsHeaders);
+        const termsVersion = String(body?.termsVersion || '').slice(0, 40);
+        const privacyVersion = String(body?.privacyVersion || '').slice(0, 40);
+        if (!termsVersion || !privacyVersion) return json({ ok: false, message: '약관 버전을 확인하지 못했습니다.' }, 400, corsHeaders);
+
+        const member = await firestoreGetDataOrNull(env, 'users', user.uid);
+        if (isCompleteMemberProfile(member)) return json({ ok: true, complete: true, alreadyComplete: true }, 200, corsHeaders);
+        const now = new Date().toISOString();
+        const email = String(member?.email || naverProfile?.email || '').trim().toLowerCase() || null;
+        const data = {
+            uid: user.uid,
+            userId: user.uid,
+            loginId: email,
+            fullName: name,
+            realName: name,
+            dateOfBirth: birthDate,
+            birthDate,
+            email,
+            phoneNumber: phone,
+            phone,
+            provider: 'naver',
+            providerLabel: '네이버 로그인',
+            nickname: null,
+            termsAccepted: true,
+            privacyAccepted: true,
+            sensitiveInfoAccepted: false,
+            termsAgreedAt: now,
+            termsVersion,
+            privacyAgreedAt: now,
+            privacyVersion,
+            isEmailVerified: false,
+            lastLoginAt: now,
+            updatedAt: now
+        };
+        if (!member) Object.assign(data, { documentEligibilityPolicy: 'progress-60-v1', createdAt: now, joinedAt: now, crmJoinedAt: now });
+        await firestorePatch(env, firestoreDocumentPath(env, 'users', user.uid), data);
+        return json({ ok: true, complete: true, created: !member }, 200, corsHeaders);
+    } catch (error) {
+        console.error('[naver-login:complete-failed]', String(error?.message || error).slice(0, 120));
+        return json({ ok: false, message: '회원정보 저장에 실패했습니다. 잠시 후 다시 시도해 주세요.' }, 500, corsHeaders);
+    }
 }
 
 function normalizeProviderUser(provider, rawUser) {
