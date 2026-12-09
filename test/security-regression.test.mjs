@@ -113,3 +113,17 @@ test("certificate storage and audit logs are server-write only", () => {
   const end = firestoreRules.indexOf("match /paymentLogs", start);
   assert.match(firestoreRules.slice(start, end), /allow create, update, delete: if false/);
 });
+
+test("signup shows the form first and keeps the submit button reachable", () => {
+  // Mobile signup: promotion intro after the form, not above it.
+  assert.match(authPage, /\{!isSignup \? \(\s*<div className="w-full max-w-\[680px\] lg:hidden">\s*<AuthPromotionIntro \/>/);
+  assert.match(authPage, /\{isSignup \? <div className="mb-6"><AuthPromotionIntro \/><\/div> : null\}/);
+  // PC signup: no inner scroll box hiding the button.
+  assert.match(authPage, /isSignup \? "px-4 py-4 sm:px-7 sm:py-6" : "px-4 py-5 sm:px-7 sm:py-7 lg:max-h-\[calc\(100vh-36px\)\] lg:overflow-y-auto"/);
+  // Mobile signup: sticky submit, all-agree only toggles the two existing consents.
+  assert.match(authPage, /sticky bottom-0 z-10/);
+  assert.match(authPage, /필수 약관 전체 동의/);
+  assert.match(authPage, /setTermsAccepted\(event\.target\.checked\);\s*setPrivacyAccepted\(event\.target\.checked\);/);
+  assert.match(authPage, /disabled=\{loading \|\| isSubmitting \|\| \(mode === "signup" && !isSignupConsentComplete\)\}/);
+  for (const field of ['autoComplete="name"', 'autoComplete="bday"', 'autoComplete="tel"', 'autoComplete="email"', 'autoComplete="new-password"']) assert.ok(authPage.includes(field), field);
+});

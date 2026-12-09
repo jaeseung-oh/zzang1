@@ -65,6 +65,7 @@ const modeCopy = {
 } as const;
 
 const mainPath = "/";
+const signupDefaultMessage = "필수 정보 등록 후 바로 회원가입을 진행할 수 있습니다.";
 
 function AuthPromotionIntro() {
   return (
@@ -368,6 +369,7 @@ async function getPostLoginPath(user: User, nextPath: string | null) {
 export default function AuthPage({ mode, nextPath: nextPathProp = null, notice = null }: { mode: AuthMode; nextPath?: string | null; notice?: string | null }) {
   const router = useRouter();
   const copy = modeCopy[mode];
+  const isSignup = mode === "signup";
   const nextPath = resolveAuthNextPath(nextPathProp);
   const selectedProductIntent = useMemo(() => getSelectedProductIntent(nextPath), [nextPath]);
   const loginHref = nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login";
@@ -419,7 +421,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
         if (!user) {
           setProfile(null);
           setLoading(false);
-          setMessage(mode === "signup" ? "필수 정보 등록 후 바로 회원가입을 진행할 수 있습니다." : "로그인 후 바로 강의실과 수료증 발급 흐름을 이용할 수 있습니다.");
+          setMessage(mode === "signup" ? signupDefaultMessage : "로그인 후 바로 강의실과 수료증 발급 흐름을 이용할 수 있습니다.");
           return;
         }
 
@@ -825,15 +827,18 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           </div>
         </section>
 
-        <section className="flex min-w-0 flex-col items-center px-[18px] py-6 sm:px-6 lg:min-h-screen lg:justify-center lg:px-6 lg:py-6 xl:px-8">
-          <div className="w-full max-w-[680px] lg:hidden">
-            <AuthPromotionIntro />
-          </div>
-          <div className="w-full max-w-[680px] rounded-[1.5rem] border border-[#dbe3ef] bg-white px-4 py-5 shadow-[0_28px_80px_rgba(15,23,42,0.1)] sm:rounded-[2rem] sm:px-7 sm:py-7 lg:max-h-[calc(100vh-36px)] lg:overflow-y-auto xl:max-w-[760px]">
+        <section className={`flex min-w-0 flex-col items-center px-[18px] sm:px-6 lg:min-h-screen lg:px-6 xl:px-8 ${isSignup ? "py-4 lg:justify-start lg:py-5" : "py-6 lg:justify-center lg:py-6"}`}>
+          {!isSignup ? (
+            <div className="w-full max-w-[680px] lg:hidden">
+              <AuthPromotionIntro />
+            </div>
+          ) : null}
+          {/* Signup: no inner scroll box on PC, so the whole form and its button are on the page. */}
+          <div className={`w-full max-w-[680px] rounded-[1.5rem] border border-[#dbe3ef] bg-white shadow-[0_28px_80px_rgba(15,23,42,0.1)] sm:rounded-[2rem] xl:max-w-[760px] ${isSignup ? "px-4 py-4 sm:px-7 sm:py-6" : "px-4 py-5 sm:px-7 sm:py-7 lg:max-h-[calc(100vh-36px)] lg:overflow-y-auto"}`}>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#8b6a33]">{copy.eyebrow}</p>
-                <h2 className="mt-2 text-2xl font-semibold tracking-[-0.03em] text-[#0f172a] sm:text-[1.85rem] sm:tracking-[-0.04em]">
+                <p className={`text-[11px] font-semibold uppercase tracking-[0.26em] text-[#8b6a33] ${isSignup ? "hidden" : ""}`}>{copy.eyebrow}</p>
+                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#0f172a] sm:text-[1.85rem] sm:tracking-[-0.04em]">
                   {authUser ? `${displayName} 님` : mode === "signup" ? "회원가입" : "로그인"}
                 </h2>
               </div>
@@ -866,15 +871,15 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
 
             {loading ? (
               <p className="mt-3 text-sm leading-7 text-slate-500">회원 상태를 확인하는 중입니다.</p>
-            ) : (
+            ) : isSignup && !authUser && message === signupDefaultMessage ? null : (
               <div className="keep-korean mt-4 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-7 text-blue-900 sm:text-[15px]">
                 {message}
               </div>
             )}
 
             {!authUser ? (
-              <div className="mt-6 space-y-4">
-                <div className="grid grid-cols-2 rounded-full bg-[#eef3fa] p-1 text-sm font-semibold text-slate-600">
+              <div className={isSignup ? "mt-4 space-y-3" : "mt-6 space-y-4"}>
+                <div className={`grid-cols-2 rounded-full bg-[#eef3fa] p-1 text-sm font-semibold text-slate-600 ${isSignup ? "hidden" : "grid"}`}>
                   <Link href={loginHref} className={`rounded-full px-4 py-2 text-center transition ${mode === "login" ? "bg-white text-slate-950 shadow-sm" : "text-slate-700 hover:bg-white hover:text-slate-950"}`}>
                     로그인
                   </Link>
@@ -883,19 +888,20 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                   </Link>
                 </div>
 
-                {mode === "signup" ? (
-                  <>
-                    <label className="block space-y-2 text-sm text-slate-700">
-                      <span className="font-medium">실명</span>
+                {isSignup ? (
+                  <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">
+                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
+                      <span className="font-semibold">실명</span>
                       <input
                         value={realName}
                         onChange={(event) => setRealName(event.target.value)}
                         placeholder="홍길동"
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                        autoComplete="name"
+                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
                       />
                     </label>
-                    <label className="block space-y-2 text-sm text-slate-700">
-                      <span className="font-medium">생년월일</span>
+                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
+                      <span className="font-semibold">생년월일 <span className="font-normal text-slate-500">(숫자 8자리)</span></span>
                       <input
                         type="text"
                         value={dateOfBirth}
@@ -903,23 +909,60 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                         inputMode="numeric"
                         maxLength={10}
                         placeholder="19900101"
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                        autoComplete="bday"
+                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
                       />
-                      <p className="text-xs leading-6 text-slate-500">숫자만 이어서 입력하면 자동으로 날짜 형식이 적용됩니다.</p>
                     </label>
-                    <label className="block space-y-2 text-sm text-slate-700">
-                      <span className="font-medium">연락처</span>
+                    <label className="block min-w-0 space-y-1 text-sm text-slate-700 col-span-2 sm:col-span-1">
+                      <span className="font-semibold">연락처</span>
                       <input
                         type="tel"
                         value={phoneNumber}
                         onChange={(event) => setPhoneNumber(event.target.value)}
                         placeholder="010-0000-0000"
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
                       />
                     </label>
-                  </>
-                ) : null}
-
+                    <label className="block min-w-0 space-y-1 text-sm text-slate-700 col-span-2 sm:col-span-1">
+                      <span className="font-semibold">이메일 <span className="font-normal text-slate-500">(아이디)</span></span>
+                      <input
+                        type="email"
+                        value={email}
+                        onChange={(event) => setEmail(event.target.value)}
+                        placeholder="name@example.com"
+                        inputMode="email"
+                        autoComplete="email"
+                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                      />
+                    </label>
+                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
+                      <span className="font-semibold">비밀번호</span>
+                      <input
+                        type="password"
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        placeholder="8자 이상"
+                        autoComplete="new-password"
+                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                      />
+                    </label>
+                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
+                      <span className="font-semibold">비밀번호 확인</span>
+                      <input
+                        type="password"
+                        value={passwordConfirm}
+                        onChange={(event) => setPasswordConfirm(event.target.value)}
+                        placeholder="한 번 더 입력"
+                        autoComplete="new-password"
+                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
+                      />
+                    </label>
+                    <p className="col-span-2 break-keep text-xs leading-5 text-slate-500">실명과 생년월일은 수료증 등 출력문서에 그대로 들어갑니다.</p>
+                  </div>
+                ) : (
+                  <>
                 <label className="block space-y-2 text-sm text-slate-700">
                   <span className="font-medium">이메일</span>
                   <input
@@ -936,22 +979,12 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                     type="password"
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
-                    placeholder={mode === "signup" ? "8자 이상 입력" : "비밀번호 입력"}
+                    placeholder="비밀번호 입력"
                     className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
                   />
                 </label>
-                {mode === "signup" ? (
-                  <label className="block space-y-2 text-sm text-slate-700">
-                    <span className="font-medium">비밀번호 확인</span>
-                    <input
-                      type="password"
-                      value={passwordConfirm}
-                      onChange={(event) => setPasswordConfirm(event.target.value)}
-                      placeholder="비밀번호를 다시 입력"
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                    />
-                  </label>
-                ) : null}
+                  </>
+                )}
 
                 {mode === "login" ? (
                   <div className="space-y-4">
@@ -1028,30 +1061,44 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                   </div>
                 ) : null}
 
-                {mode === "signup" ? (
-                  <div className="rounded-[1.5rem] border border-slate-200 bg-[#f8fafc] p-5">
-                    <p className="text-sm font-semibold text-slate-900">필수 약관 동의</p>
-                    <div className="mt-4 space-y-3">
-                      <label className="flex items-start gap-3 text-sm leading-7 text-slate-600">
-                        <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="mt-1 h-4 w-4 accent-[#1f4b8f]" />
+                {isSignup ? (
+                  <div className="rounded-xl border border-slate-200 bg-[#f8fafc] px-4 py-3">
+                    <label className="flex cursor-pointer items-center gap-3 border-b border-slate-200 pb-2.5 text-[15px] font-bold text-slate-900">
+                      <input
+                        type="checkbox"
+                        checked={isSignupConsentComplete}
+                        onChange={(event) => {
+                          setTermsAccepted(event.target.checked);
+                          setPrivacyAccepted(event.target.checked);
+                        }}
+                        className="h-5 w-5 shrink-0 accent-[#1f4b8f]"
+                      />
+                      <span>필수 약관 전체 동의</span>
+                    </label>
+                    <div className="mt-2 grid gap-1 sm:grid-cols-2 sm:gap-3">
+                      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm text-slate-600">
+                        <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#1f4b8f]" />
                         <span>[필수] <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-4">이용약관 동의</Link></span>
                       </label>
-                      <label className="flex items-start gap-3 text-sm leading-7 text-slate-600">
-                        <input type="checkbox" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} className="mt-1 h-4 w-4 accent-[#1f4b8f]" />
+                      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm text-slate-600">
+                        <input type="checkbox" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#1f4b8f]" />
                         <span>[필수] <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-4">개인정보 수집 및 이용 동의</Link></span>
                       </label>
                     </div>
                   </div>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={mode === "signup" ? handleSignup : handleLogin}
-                  disabled={loading || isSubmitting || (mode === "signup" && !isSignupConsentComplete)}
-                  className={buttonClass("primary", "md", "w-full rounded-2xl px-5 font-semibold !text-white hover:!text-white disabled:opacity-100")}
-                >
-                  {isSubmitting ? "처리 중..." : copy.submitLabel}
-                </button>
+                <div className={isSignup ? "sticky bottom-0 z-10 -mx-4 bg-white/95 px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none" : ""}>
+                  <button
+                    type="button"
+                    onClick={mode === "signup" ? handleSignup : handleLogin}
+                    disabled={loading || isSubmitting || (mode === "signup" && !isSignupConsentComplete)}
+                    className={buttonClass("primary", "md", `w-full rounded-2xl px-5 font-semibold !text-white hover:!text-white disabled:opacity-100 ${isSignup ? "min-h-[54px] text-[17px] font-bold" : ""}`)}
+                  >
+                    {isSubmitting ? "처리 중..." : isSignup ? "회원가입하고 바로 시작하기" : copy.submitLabel}
+                  </button>
+                  {isSignup && !isSignupConsentComplete ? <p className="mt-1.5 text-center text-xs font-semibold text-slate-500">필수 약관에 동의하면 가입 버튼이 활성화됩니다.</p> : null}
+                </div>
 
                 <p className="text-center text-sm text-slate-500">
                   {mode === "login" ? "아직 회원이 아니신가요? " : "이미 회원이신가요? "}
@@ -1208,6 +1255,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
             {error ? <div className="keep-korean mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-7 text-red-800 sm:text-[15px]">{error}</div> : null}
           </div>
           <div className="mt-7 w-full max-w-[680px] lg:hidden">
+            {isSignup ? <div className="mb-6"><AuthPromotionIntro /></div> : null}
             <AuthPromotionDetails documentHref="/#mobile-documents" />
           </div>
         </section>
