@@ -14,6 +14,11 @@ import installAccountBar from "./install-account-bar.txt";
 import preventionPlanSample from "../../public/재발방지계획서 최종.jpg";
 import actionPlanSample from "../../public/실천계획서 최종.jpg";
 import pledgeSample from "../../public/서약서 최종.jpg";
+import naverSiteVerification from "../../public/navere19d2541b21449aba7bb0c8cbfa1202a.html";
+
+// Naver Search Advisor ownership file. Pages redirects *.html to the extensionless path,
+// so the router answers this exact path itself with the committed file's bytes.
+const naverSiteVerificationPath = "/navere19d2541b21449aba7bb0c8cbfa1202a.html";
 
 const markup = `<style>[data-home-card-original]{display:none!important}${content.css}</style>
 <template id="approved-desktop-cards">${content.desktop}</template>
@@ -203,6 +208,16 @@ export default {
         if (hostRedirect) return hostRedirect;
         if (new URL(request.url).hostname.toLowerCase() === "www.resetedu.kr") return fetch(request);
         const url = new URL(request.url);
+        if (url.pathname === naverSiteVerificationPath && ["GET", "HEAD"].includes(request.method)) {
+            return new Response(request.method === "HEAD" ? null : naverSiteVerification, {
+                headers: {
+                    "Content-Type": "text/html; charset=utf-8",
+                    "Cache-Control": "no-cache",
+                    "X-Content-Type-Options": "nosniff",
+                    "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
+                },
+            });
+        }
         const cutover = generalReleaseRoute(request, env, prisonPages);
         if (cutover?.redirect) {
             return new Response(null, { status: 307, headers: { Location: cutover.redirect, "Cache-Control": "no-store" } });

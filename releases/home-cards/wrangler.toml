@@ -10,7 +10,7 @@ fallthrough = true
 
 [[rules]]
 type = "Text"
-globs = ["**/course-premium.css", "**/account-bar.css"]
+globs = ["**/course-premium.css", "**/account-bar.css", "**/navere19d2541b21449aba7bb0c8cbfa1202a.html"]
 fallthrough = true
 
 [vars]
@@ -44,7 +44,7 @@ fallthrough = true
 
 [[env.preview.rules]]
 type = "Text"
-globs = ["**/course-premium.css", "**/account-bar.css"]
+globs = ["**/course-premium.css", "**/account-bar.css", "**/navere19d2541b21449aba7bb0c8cbfa1202a.html"]
 fallthrough = true
 
 [env.preview.vars]
