@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Mobile polish (general dec09mob, prison-dec09mob)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 13:03:38 UTC router promote (Claude Code), deployment `3dfd30f0-b7e2-4dde-92c4-c4850a2e511c`. User request: "모바일에서도 어색함 없게 잘 최적화 해줘". |
+| Source | Pages (general and prison) `8e6c42d`, router `d41ffe7`, clean clones. |
+| Scope | Home sticky AI button one line at 360-375px; prison selects no longer widen the page at 360px; course hero price fact spans a full row on phones; doubled blank band before the mobile course switcher removed; document carousel snaps to the page margin. Header untouched (its blue/gold quick links are fixed emphasis, not an active state). |
+| Build | General `e9586cc45bad…` browser 104/104; prison `2751bf9a4900…` browser 104/104. |
+| Pages | General `bb530fc6-869e-49a6-848b-05f352cd4f8e` (branch `general-dec09mob`); prison public `cb45e894-f6d9-4361-916c-ba2fe6dd99ab` (branch `prison-dec09mob`). Canonical unchanged. |
+| Workers | Router `3b712b1e-ed08-4943-b66e-ed8105b004c6` 100% (alias `dec09mob`), 23 general origins; `PRISON_PUBLIC_PAGES_ORIGIN` cb45e894, `cbefe00b` kept in prison asset origins. |
+| Tests | Static 448/448. Live 360px: AI button 44px tall (was 48, wrapped), price card 320px wide, CTA-to-switcher gap 48px (was 80), first document card at 20px (was 0), prison scrollWidth 360 (was 362) and apply link `/prison-education/checkout/…`; checkout and admin prison webpack unchanged. Route audit 24/24, `seo:live` 44/0. |
+| Rollback | Router `--promote-version 763e35bb-0e00-43e2-b541-fc54d4fded8a` (dec09list). |
+| Production verification | Live 2026-12-09 13:04 UTC. |
+
 ## 2026-12-09 PC course list shows all 21 courses (general dec09list)
 
 | Field | Record |
