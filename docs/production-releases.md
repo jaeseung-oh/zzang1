@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Signup layout: form first, one PC screen, sticky submit (general dec09signup)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 09:35:37 UTC router promote (Claude Code), deployment `7af020c7-6c61-4ff6-94f6-2279a4711f12` |
+| Source | Pages `4b548a7`, router `d4966e8`. Clean clone of `main`. |
+| Scope | `app/components/auth-page.tsx` signup mode only: mobile shows the form before the promotion intro; PC card has no inner scroll; fields in two columns; login/signup tabs, eyebrow and default notice hidden on signup; "필수 약관 전체 동의" toggles the same `termsAccepted`/`privacyAccepted`; submit sticky on mobile (54px, "회원가입하고 바로 시작하기") with a hint while consent is missing; autocomplete/inputMode on fields. Handlers, validation, Firebase, consent records, analytics and login layout unchanged. |
+| Build | `prepare-pages --general-release-id dec09signup`. Artifact SHA-256 `558bb9e7a530f5ad966c0148c78fedbd1a1663aa9bc97973fe7534302a85048f`. Browser 104/104 (0 skipped, 0 flaky). |
+| Pages | Fixed origin `5e2fc4d3-4c0f-44d3-96e4-9161fcc33226` (branch `general-dec09signup`). Canonical `4c92e156` unchanged. |
+| Workers | Router `beb40a4f-49e6-4652-9561-790771ba682c` 100% (alias `dec09signup`), 18 general asset origins. |
+| Tests | Static 444/444. Live signup (iPhone 13, iPhone SE, 1366x768): button on first screen (before: mobile 1558px, PC hidden in inner scroll; after: mobile sticky at 572px, PC 696px), first input 259px (was 731px); fill without submit: date formats, all-agree and single boxes sync, button disabled→enabled→disabled. Firebase blocked: form still renders. Login positions within 4px of previous. Route audit 24/24, `seo:live` 44/0, Naver file 200 identical, AW tag present. |
+| Rollback | Router `--promote-version 87e120de-57c6-46ab-8436-5bdc4cd2a493` (dec09meta), then `6becd09a-…` (dec09ad). |
+| Production verification | Live 2026-12-09 09:35 UTC (propagation < 15 s). |
+
 ## 2026-12-09 SEO metadata 40/80 and course layout-shift fix (general dec09meta)
 
 | Field | Record |
