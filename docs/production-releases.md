@@ -16,6 +16,18 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-09 Naver login live (general dec09naver; API secrets)
+
+| Field | Record |
+| --- | --- |
+| Time | 2026-12-09 15:11:48 UTC router promote (Claude Code), deployment `f7bce47c-b5f2-4f85-8cc8-4775ec9bbf6b`. |
+| Source | General Pages `6658d55` (button default on, `NEXT_PUBLIC_NAVER_LOGIN_ENABLED=false` hides it), router `0b10cb1`. |
+| API Worker | The operator added `NAVER_CLIENT_ID` and `NAVER_CLIENT_SECRET` in the dashboard (14:52–14:54 UTC; a mis-named first secret was deleted). Active API version is the dashboard version `1675ab09` (code of `dd537008` plus secrets). Next wrangler deploys keep the secrets. |
+| Pages | General `0e4e1dd0-5668-42ac-8198-8f60b1fa9c19` (branch `general-dec09naver`), browser 104/104. Prison public page unchanged (`1409df3e`). |
+| Workers | Router `4387cfe8-baf4-4389-bcfd-02af0ab7603f` 100% (alias `dec09naver`), 25 general origins. (A first attempt re-promoted `5e731e00` unchanged because the preview release directory name already existed.) |
+| Tests | Static 455/455. Live PC and mobile: login and signup show the Naver button; it reaches `nid.naver.com` "NAVER 로그인" for the 리셋재범방지교육센터 app; `/auth/naver-callback/` has no analytics tags and a forged link is refused (nonce); privacy policy lists the Naver items. Route audit 24/24, `seo:live` 44/0. A real Naver account sign-up was not tested by Claude (needs the operator). |
+| Rollback | Button only: router `--promote-version 5e731e00-ce97-456e-92a1-981e84d14b4a`. API: `--promote-version 8e423b16-b81a-41d5-9c4a-f670f93dbbb3`. |
+
 ## 2026-12-09 API Worker: Naver login into Firebase members (button not yet shown)
 
 | Field | Record |
