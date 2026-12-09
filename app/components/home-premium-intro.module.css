@@ -30,6 +30,12 @@
 .mobileOneStop { border-color:#ea580c!important; background:#ea580c!important; color:#fff!important; font-weight:800; box-shadow:0 8px 20px rgba(234,88,12,.24); }
 .mobileOneStop:hover { border-color:#c2410c!important; background:#c2410c!important; color:#fff!important; }
 .heroAssurance { max-width:760px; margin-top:20px; }
+.keyFacts { display:grid; max-width:760px; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:22px 0 0; }
+.keyFacts > div { min-width:0; padding:10px 12px; border:1px solid rgba(212,177,116,.32); border-radius:12px; background:rgba(255,255,255,.06); }
+.keyFacts dt { margin:0; color:var(--gold); font-size:12px; font-weight:700; line-height:16px; }
+.keyFacts dd { margin:3px 0 0; }
+.keyFacts dd strong { display:block; color:#fff; font-size:16px; font-weight:800; line-height:22px; letter-spacing:-.02em; word-break:keep-all; }
+.keyFacts dd small { display:block; margin-top:2px; color:#cbd5e1; font-size:11.5px; font-weight:500; line-height:15px; word-break:keep-all; }
 .materials,.trustLine,.documentNote { margin:0; }
 .materials { color:#e2e8f0; font-size:15px; font-weight:600; line-height:1.55; }
 .materials span,.trustLine span { margin:0 .35em; color:#94a3b8; }
@@ -154,6 +160,10 @@ a.stepCard:hover { transform:translateY(-2px); border-color:#aab9ca; box-shadow:
   .mobileOneStop { display:inline-flex !important; }
   .desktopCompare { display:none; }
   .heroAssurance { margin-top:16px; }
+  .keyFacts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; margin-top:16px; }
+  .keyFacts > div { padding:8px 10px; }
+  .keyFacts dd strong { font-size:15px; line-height:20px; }
+  .keyFacts dd small { font-size:11px; }
   .materials { font-size:13px; line-height:1.55; }
   .trustLine { margin-top:6px; font-size:12.5px; line-height:1.55; }
   .documentNote { margin-top:5px; font-size:11px; line-height:1.5; }

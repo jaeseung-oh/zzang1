@@ -1,9 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import FaqAccordion from "@/app/components/faq-accordion";
-import { HOME_FAQ_PRIMARY_COUNT, HOME_FAQ_SUBTITLE, HOME_FAQ_TITLE, type FaqItem } from "@/lib/faq/faq-content";
-import type { ReactNode } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { productTierButtonClass, productTierCardClass, productTierDescriptionClass, productTierPriceClass, productTierTitleClass } from "./product-tier-styles";
 
@@ -96,25 +93,9 @@ const descriptions: Record<string, string> = {
 export default function DesktopHomeExperience({
   prices,
   documents,
-  operatorInfo,
-  faqs,
-  supportEmailHref,
-  supportEmail,
-  supportPhoneHref,
-  supportPhone,
-  children,
-  columns,
 }: {
   prices: Record<Plan, string>;
   documents: readonly DocumentItem[];
-  operatorInfo: readonly (readonly [string, string])[];
-  faqs: readonly FaqItem[];
-  supportEmailHref: string;
-  supportEmail: string;
-  supportPhoneHref: string;
-  supportPhone: string;
-  children?: ReactNode;
-  columns?: ReactNode;
 }) {
   const [plan, setPlan] = useState<Plan>("basic");
   const [selectedTitle, setSelectedTitle] = useState("");
@@ -356,97 +337,6 @@ export default function DesktopHomeExperience({
                 </>
               ) : null}
             </article>
-          </div>
-        </div>
-      </section>
-
-      {children}
-      {columns}
-
-      <section className="bg-[#F5F7FA] px-6 py-16 lg:px-8">
-        <div className="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[.45fr_.55fr]">
-          <article className="rounded-2xl border border-[#DFE5EC] bg-white p-6">
-            <h2 className="text-2xl font-black text-[#16243A]">
-              운영기관 및 고객지원
-            </h2>
-            <p className="mt-3 text-sm leading-6 text-[#627188]">
-              리셋 재범방지교육센터는 보듬심리상담센터가 운영하는 민간 온라인
-              재범방지교육 서비스입니다.
-            </p>
-            <dl className="mt-5 divide-y divide-[#DFE5EC]">
-              {operatorInfo.map(([label, value]) => (
-                <div
-                  key={label}
-                  className="grid grid-cols-[145px_1fr] gap-4 py-3 text-sm"
-                >
-                  <dt className="font-bold text-[#627188]">{label}</dt>
-                  <dd className="break-keep font-semibold text-[#16243A]">
-                    {value}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </article>
-          <article className="rounded-2xl border border-[#DFE5EC] bg-white p-6">
-            <h2 id="home-faq" className="break-keep text-2xl font-black text-[#16243A]">
-              {HOME_FAQ_TITLE}
-            </h2>
-            <p className="mt-2 break-keep text-sm leading-6 text-[#627188]">{HOME_FAQ_SUBTITLE}</p>
-            <div className="mt-5">
-              <FaqAccordion items={faqs} primaryCount={HOME_FAQ_PRIMARY_COUNT} />
-            </div>
-          </article>
-        </div>
-      </section>
-
-      <section className="bg-white px-6 py-16 lg:px-8">
-        <div className="mx-auto grid max-w-7xl gap-7 rounded-[18px] bg-[#172B45] p-8 text-white lg:grid-cols-[1fr_300px] lg:items-center">
-          <div>
-            <h2
-              className="text-2xl font-black !text-[#FACC15]"
-              style={{ color: "#FACC15" }}
-            >
-              기관·기업·법무법인 제휴 및 비즈니스 문의
-            </h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-slate-300">
-              기관·기업·법무법인·변호사사무실을 대상으로 단체교육 및 교육서비스
-              협업 문의를 받고 있습니다.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              {[
-                "단체교육",
-                "교육서비스 제휴",
-                "의뢰인 교육 연계",
-                "기타 비즈니스 협업",
-              ].map((item) => (
-                <span
-                  key={item}
-                  className="rounded-full border border-white/20 px-3 py-1.5 text-xs font-bold text-slate-200"
-                >
-                  {item}
-                </span>
-              ))}
-            </div>
-          </div>
-          <div>
-            <a
-              href={supportEmailHref}
-              className="block text-sm font-bold !text-white"
-            >
-              {supportEmail}
-            </a>
-            <a
-              href={supportPhoneHref}
-              className="mt-2 block text-sm font-bold !text-white"
-            >
-              {supportPhone}
-            </a>
-            <a
-              href={supportEmailHref}
-              className="mt-5 flex min-h-[50px] items-center justify-center rounded-xl bg-[#D4B174] px-5 text-sm font-black !text-[#0B172A]"
-            >
-              비즈니스 문의하기
-            </a>
           </div>
         </div>
       </section>

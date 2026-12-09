@@ -4,13 +4,14 @@ import test from "node:test";
 
 const home = fs.readFileSync(new URL("../app/page.tsx", import.meta.url), "utf8");
 const lower = fs.readFileSync(new URL("../app/components/mobile-home-lower-content.tsx", import.meta.url), "utf8");
+const shared = fs.readFileSync(new URL("../app/components/home-shared-lower.tsx", import.meta.url), "utf8");
 const selector = fs.readFileSync(new URL("../app/components/mobile-home-plan-selector.tsx", import.meta.url), "utf8");
 
 test("mobile lower content keeps the document gallery and compact inquiry banner", () => {
   assert.match(home, /<MobileHomeLowerContent\s+documents=\{documentSamples\}/);
   assert.match(home, /\{false && \(\s*<>\s*<section\s+id="mobile-documents"/);
   assert.match(lower, /실제 제공자료를 확인하세요/);
-  assert.match(lower, /기관·기업·법무법인 제휴 문의/);
+  assert.match(shared, /기관·기업·법무법인 제휴 문의/);
   assert.doesNotMatch(lower, /안심하고 이용하세요/);
   assert.doesNotMatch(lower, /운영기관 및 이용안내/);
 });
@@ -40,6 +41,6 @@ test("preview modal and existing inquiry link are preserved", () => {
     lower,
     /onClick=\{\(\) => setSelectedImage\(null\)\}[\s\S]*?aria-label=\{`\$\{selectedImage\.title\} 확대 보기 닫기`\}/,
   );
-  assert.match(lower, /href=\{supportEmailHref\}/);
+  assert.match(shared, /href=\{supportEmailHref\}/);
   assert.match(home, /<BusinessInquiry \/>/);
 });

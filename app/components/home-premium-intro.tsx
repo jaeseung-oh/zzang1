@@ -251,7 +251,21 @@ function scrollToVisibleTarget(event: MouseEvent<HTMLAnchorElement>, href: strin
   window.scrollTo({ top: Math.max(0, top), behavior: smooth ? "smooth" : "auto" });
 }
 
-export default function HomePremiumIntro({ children }: { children?: ReactNode }) {
+export default function HomePremiumIntro({
+  children,
+  basicPrice,
+  courseCount,
+}: {
+  children?: ReactNode;
+  basicPrice: string;
+  courseCount: number;
+}) {
+  const keyFacts = [
+    { label: "교육비", value: `${basicPrice}부터`, note: "기본 수료과정 기준" },
+    { label: "수강시간", value: "약 1시간 이내", note: "기본과정 기준" },
+    { label: "수료증", value: "이수 즉시 발급", note: "PDF 저장 · 발급번호 진위확인" },
+    { label: "전문교육", value: `${courseCount}개 사건유형별`, note: "온라인 재범방지교육" },
+  ];
   return (
     <div className={styles.root}>
       <section className={styles.hero} aria-labelledby="home-premium-title">
@@ -270,8 +284,16 @@ export default function HomePremiumIntro({ children }: { children?: ReactNode })
         <div className={styles.heroGrid}>
           <div className={styles.heroCopy}>
             <p className={styles.eyebrow}>온라인 재범방지교육 전문기관</p>
-            <h1 id="home-premium-title">사건 이후, <strong>준비 없이</strong><br /><span>결과만 기다리시겠습니까?</span></h1>
-            <p className={styles.heroSubtitle}>재범방지교육부터 양형자료까지,<br className={styles.mobileBreak} /> <strong>지금 준비하세요.</strong></p>
+            <h1 id="home-premium-title"><strong>온라인 재범방지교육</strong><span>및 양형자료 준비</span></h1>
+            <p className={styles.heroSubtitle}>사건 이후, 준비 없이<br className={styles.mobileBreak} /> <strong>결과만 기다리시겠습니까?</strong></p>
+            <dl className={styles.keyFacts} aria-label="교육 핵심 안내">
+              {keyFacts.map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd><strong>{fact.value}</strong><small>{fact.note}</small></dd>
+                </div>
+              ))}
+            </dl>
             <p className={styles.description}>사건유형별 온라인 재범방지교육부터 인지행동·준법의식 심화이수, 개별 맞춤형 심리상담까지.<span className={styles.descriptionClosing}>빠르게 시작하고, 체계적으로 준비하세요.</span></p>
             <div className={styles.actions}>
               <a href="#courses" className={`${styles.primaryCta} ${styles.desktopRecommendation}`}>내 사건에 맞는 교육 시작하기</a>
@@ -282,8 +304,8 @@ export default function HomePremiumIntro({ children }: { children?: ReactNode })
             </div>
             <div className={styles.heroAssurance}>
               <p className={styles.materials}>수료증 <span aria-hidden="true">·</span> 심화교육 이수자료 <span aria-hidden="true">·</span> 심리상담의견서 <span aria-hidden="true">·</span> 기관탄원서</p>
-              <p className={styles.trustLine}>1시간 이내 수강 <span aria-hidden="true">|</span> 교육 수료증 등 고품질 양형자료 즉시 발급 <span aria-hidden="true">|</span> 발급번호 진위확인 <span aria-hidden="true">|</span> 모바일·태블릿·PC 어디서나 수강 가능 <span aria-hidden="true">|</span> 심리상담사 1급 운영 전문 심리상담 <span aria-hidden="true">|</span> 수용자 서면교육 진행</p>
-              <p className={styles.documentNote}>개별 심리상담의견서 및 기관탄원서는 심리상담 종합과정에서 상담과 검토 완료 후 제공됩니다.</p>
+              <p className={styles.trustLine}>모바일·태블릿·PC 어디서나 수강 가능 <span aria-hidden="true">|</span> 심리상담사 1급 운영 전문 심리상담 <span aria-hidden="true">|</span> 수용자 서면교육 진행</p>
+              <p className={styles.documentNote}>수료증은 신청한 과정의 모든 강의를 끝까지 수강하면 내 강의실에서 바로 확인·출력하고 PDF로 저장할 수 있습니다. 개별 심리상담의견서 및 기관탄원서는 심리상담 종합과정에서 상담과 검토 완료 후 제공됩니다.</p>
               <p className="mt-2 break-keep text-xs font-semibold leading-5 text-slate-300"><strong className="text-white">양형자료, 수료증에서 끝내지 마세요.</strong> 종합과정에서는 매일의 실천·성찰을 기록해 A4 PDF로 정리할 수 있습니다. <Link href="/courses/?plan=counseling" className="ml-1 font-black text-[#E2C48B] underline underline-offset-4">자세히 보기</Link></p>
             </div>
           </div>

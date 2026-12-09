@@ -13,8 +13,8 @@ import MobileHomePlanSelector from "@/app/components/mobile-home-plan-selector";
 import MobileHomeLowerContent from "@/app/components/mobile-home-lower-content";
 import DesktopHomeExperience from "@/app/components/desktop-home-experience";
 import HomeReviews from "@/app/components/home-reviews";
-import FaqAccordion from "@/app/components/faq-accordion";
-import { HOME_FAQ_PRIMARY_COUNT, HOME_FAQ_SUBTITLE, HOME_FAQ_TITLE, homeFaqs } from "@/lib/faq/faq-content";
+import HomeSharedLower from "@/app/components/home-shared-lower";
+import { homeFaqs } from "@/lib/faq/faq-content";
 import { HomeColumns } from "@/app/components/columns/column-listing";
 import {
   CourseRecommendation,
@@ -35,9 +35,9 @@ import {
 import { operatorInfoRows, siteInfo } from "@/lib/site-info";
 import { DAILY_REFLECTION_FAQS } from "@/lib/course/daily-reflection-marketing";
 
-const homeTitle = "재범방지교육·양형자료 전문 | 리셋 재범방지교육센터";
+const homeTitle = "온라인 재범방지교육·양형자료 준비 | 리셋 재범방지교육센터";
 const homeDescription =
-  "심리상담사 1급 자격을 보유한 운영진이 운영하는 리셋 재범방지교육센터. 음주운전·성범죄·마약·도박·사기 등 사건유형별 온라인 재범방지교육과 수료증, 재발방지계획서, 심리상담의견서, 수용자 서면교육을 안내합니다.";
+  `${platformCourseCategories.length}개 사건유형별 온라인 재범방지교육과 수료증·재발방지계획서·심리상담의견서 등 양형자료 준비를 안내합니다. 기본과정 ${formatApplicationKrw(APPLICATION_PRICES.PREVENTION_BASIC)}부터, 약 1시간 이내 수강 후 수료증 즉시 발급. 심리상담사 1급 자격 운영진이 운영합니다.`;
 
 export const metadata: Metadata = {
   title: { absolute: homeTitle },
@@ -1081,7 +1081,7 @@ function MobileHomePage({
   ];
 
   return (
-    <main className="home-reskin home-reskin-mobile keep-korean min-h-screen scroll-smooth bg-white pb-[calc(80px+env(safe-area-inset-bottom))] text-slate-950 md:hidden">
+    <div className="home-reskin home-reskin-mobile keep-korean scroll-smooth bg-white text-slate-950 md:hidden">
       {false && (
         <section
           className="mobile-hero-section !hidden relative isolate overflow-hidden bg-white px-5 pb-10 pt-8"
@@ -1168,23 +1168,7 @@ function MobileHomePage({
         }))}
       />
 
-      <MobileHomeLowerContent
-        documents={documentSamples}
-        supportEmailHref={siteInfo.supportEmailHref}
-        columns={<HomeColumns />}
-      >
-        <HomeReviews />
-      </MobileHomeLowerContent>
-
-      <section className="bg-[#F7F9FC] px-5 py-12" aria-labelledby="home-faq-mobile">
-        <div className="mx-auto max-w-[430px]">
-          <h2 id="home-faq-mobile" className="break-keep text-[22px] font-black leading-8 tracking-[-.02em] text-[#102A43]">{HOME_FAQ_TITLE}</h2>
-          <p className="mt-2 break-keep text-sm font-semibold leading-6 text-slate-600">{HOME_FAQ_SUBTITLE}</p>
-          <div className="mt-6">
-            <FaqAccordion items={homeFaqs} primaryCount={HOME_FAQ_PRIMARY_COUNT} />
-          </div>
-        </div>
-      </section>
+      <MobileHomeLowerContent documents={documentSamples} />
       {false && (
         <>
           <section
@@ -1367,7 +1351,7 @@ function MobileHomePage({
           </a>
         </div>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -1392,7 +1376,7 @@ export default function HomePage() {
         }}
       />
       <IntentBanner defaultCategoryId="dui" />
-      <HomePremiumIntro>
+      <HomePremiumIntro basicPrice={basicPrice} courseCount={listedCourses.length}>
         <MobileCourseGrid
           courses={listedCourses.map(({ id, slug, shortTitle }) => ({
             id,
@@ -1401,13 +1385,14 @@ export default function HomePage() {
           }))}
         />
       </HomePremiumIntro>
+      <main className="min-w-0">
       <MobileHomePage
         listedCourses={listedCourses}
         basicPrice={basicPrice}
         advancedPrice={advancedPrice}
         counselingPrice={counselingPrice}
       />
-      <main className="home-reskin home-reskin-desktop hidden keep-korean min-h-screen bg-[#f7f4ee] text-slate-950 md:block">
+      <div className="home-reskin home-reskin-desktop hidden keep-korean bg-[#f7f4ee] text-slate-950 md:block">
         {false && (
           <section
             className="home-hero-desktop !hidden bg-[#f6f8fb] px-4 py-10 sm:px-5 md:py-12 lg:px-6 lg:py-14"
@@ -1760,16 +1745,7 @@ export default function HomePage() {
             counseling: counselingPrice,
           }}
           documents={documentSamples}
-          operatorInfo={operatorInfo}
-          faqs={homeFaqs}
-          supportEmailHref={siteInfo.supportEmailHref}
-          supportEmail={siteInfo.supportEmail}
-          supportPhoneHref={siteInfo.supportPhoneHref}
-          supportPhone={siteInfo.supportPhone}
-          columns={<HomeColumns />}
-        >
-          <HomeReviews />
-        </DesktopHomeExperience>
+        />
         {false && (
           <>
             <section
@@ -2019,6 +1995,18 @@ export default function HomePage() {
             <BusinessInquiry />
           </>
         )}
+      </div>
+      <HomeSharedLower
+        faqs={homeFaqs}
+        operatorInfo={operatorInfo}
+        supportEmailHref={siteInfo.supportEmailHref}
+        supportEmail={siteInfo.supportEmail}
+        supportPhoneHref={siteInfo.supportPhoneHref}
+        supportPhone={siteInfo.supportPhone}
+        columns={<HomeColumns />}
+      >
+        <HomeReviews />
+      </HomeSharedLower>
       </main>
     </>
   );

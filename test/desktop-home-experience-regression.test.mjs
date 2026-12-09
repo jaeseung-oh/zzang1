@@ -45,10 +45,12 @@ test("desktop trust, FAQ, business inquiry and footer support note remain availa
   assert.match(desktop, /"이수 상세내역서"/);
   assert.match(desktop, /"개별 맞춤형 상담의견서 발급"/);
   assert.match(desktop, /"기관탄원서 발급"/);
-  assert.match(desktop, /운영기관 및 고객지원/);
-  assert.match(desktop, /<FaqAccordion items=\{faqs\}/);
-  assert.match(desktop, /기관·기업·법무법인 제휴 및 비즈니스 문의/);
-  assert.match(desktop, /text-\[#FACC15\]/);
+  // Operator info, FAQ and the business inquiry moved to the shared lower section (rendered once).
+  const shared = fs.readFileSync(new URL("../app/components/home-shared-lower.tsx", import.meta.url), "utf8");
+  assert.match(shared, /운영기관 및 고객지원/);
+  assert.match(shared, /<FaqAccordion items=\{faqs\}/);
+  assert.match(shared, /기관·기업·법무법인 제휴 및 비즈니스 문의/);
+  assert.match(shared, /text-\[#FACC15\]/);
   assert.match(footer, /부재시 순차적으로 회신드립니다/);
 });
 

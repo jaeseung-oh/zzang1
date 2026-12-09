@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 
 type Plan = "basic" | "advanced" | "counseling";
@@ -15,14 +14,8 @@ type DocumentItem = {
 
 export default function MobileHomeLowerContent({
   documents,
-  supportEmailHref,
-  children,
-  columns,
 }: {
   documents: readonly DocumentItem[];
-  supportEmailHref: string;
-  children?: ReactNode;
-  columns?: ReactNode;
 }) {
   const [tab, setTab] = useState<Plan>("basic");
   const [selectedImage, setSelectedImage] = useState<DocumentItem | null>(null);
@@ -186,33 +179,6 @@ export default function MobileHomeLowerContent({
           >
             선택한 교육과정 신청하기 →
           </Link>
-        </div>
-      </section>
-
-      {children}
-      {columns}
-
-      <section className="bg-white px-4 py-8 md:hidden">
-        <div className="mx-auto max-w-[430px]">
-          <a
-            href={supportEmailHref}
-            className="flex min-h-[86px] items-center gap-3 rounded-[14px] border border-[#D5DFE9] bg-[#E8EEF5] p-4"
-          >
-            <span className="min-w-0">
-              <strong className="block text-sm font-black text-[#16243A]">
-                기관·기업·법무법인 제휴 문의
-              </strong>
-              <span className="mt-1 block text-xs text-[#627188]">
-                단체교육 및 교육서비스 협업을 안내합니다.
-              </span>
-            </span>
-            <span
-              className="ml-auto shrink-0 text-xl font-black text-[#23476C]"
-              aria-hidden="true"
-            >
-              ↗
-            </span>
-          </a>
         </div>
       </section>
 

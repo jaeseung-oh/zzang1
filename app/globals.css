@@ -3123,3 +3123,39 @@ body.reset-user-ui main :where(p, li, dd) {
 body:not(.reset-admin-route) > .global-site-header .desktop-header-row > div:last-child [data-header-course-search] button[data-search-clear] {
   display: grid !important;
 }
+
+/* Home sections rendered once for mobile and desktop (app/components/home-shared-lower.tsx).
+   On mobile they keep the look they had inside .home-reskin-mobile. */
+@media (max-width: 767px) {
+  .home-reskin-shared section {
+    padding: 40px 18px !important;
+  }
+
+  .home-reskin-shared .home-shared-faq {
+    background: #F7F9FC !important;
+  }
+
+  .home-reskin-shared h2 {
+    font-size: 24px !important;
+  }
+
+  .home-reskin-shared section article,
+  .home-reskin-shared details,
+  .home-reskin-shared dl {
+    border-width: 1px !important;
+    border-color: var(--reset-border) !important;
+    background: #ffffff !important;
+  }
+
+  .home-reskin-shared section article {
+    border-radius: 14px !important;
+    box-shadow: var(--reset-shadow) !important;
+  }
+
+  .home-reskin-shared details,
+  .home-reskin-shared dl {
+    border-color: #dfe6ef !important;
+    border-radius: 18px !important;
+    box-shadow: 0 5px 18px rgba(15, 23, 42, 0.05) !important;
+  }
+}
