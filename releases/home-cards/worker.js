@@ -102,7 +102,7 @@ function forward(request, origin, pathname) {
 }
 
 // Prison builds share the /__prison-release namespace. The pinned prison original serves most pages and
-// PRISON_ASSET_ORIGINS adds builds pinned for single pages (PRISON_ADMIN_PAGES_ORIGIN). Asset names are
+// PRISON_ASSET_ORIGINS adds builds pinned for single pages (PRISON_ADMIN_PAGES_ORIGIN, PRISON_PUBLIC_PAGES_ORIGIN). Asset names are
 // content hashed, so falling through to the next build cannot mix files from different builds.
 function prisonAssetOrigins(env) {
     try {
@@ -145,8 +145,11 @@ function servePrisonRelease(request, env, url) {
             location.pathname = pagePath;
             return Response.redirect(location, 308);
         }
+        // Single pages may move to their own pinned prison build; checkout and payment stay on the original.
         const pageOrigin = pagePath === "/admin/prison-education/" && env.PRISON_ADMIN_PAGES_ORIGIN
-            ? env.PRISON_ADMIN_PAGES_ORIGIN : env.PRISON_PAGES_ORIGIN;
+            ? env.PRISON_ADMIN_PAGES_ORIGIN
+            : pagePath === "/prison-education/" && env.PRISON_PUBLIC_PAGES_ORIGIN
+                ? env.PRISON_PUBLIC_PAGES_ORIGIN : env.PRISON_PAGES_ORIGIN;
         return forward(request, pageOrigin, path).then((response) => {
             const headers = new Headers(response.headers);
             headers.set("Cache-Control", "no-store");

@@ -320,6 +320,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [course("dui-prevention", "음주운전 재범방지교육 보기")],
       intent: "과정 선택(음주 vs 숙취)",
     },
+    {
+      question: "숙취운전 양형자료로 어떤 서류를 준비할 수 있나요?",
+      answer: [`기본 수료과정(${BASIC})에서 숙취운전 재발방지교육 수료증과 숙취운전 재발방지계획서·예방 실천계획서·재발방지 서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 더하고, 심리상담 종합과정(${COUNSELING})은 음주 습관을 상담으로 살핀 뒤 심리상담의견서와 기관탄원서를 제공합니다.`],
+      intent: "숙취운전 양형자료",
+    },
   ],
   "unlicensed-driving-prevention": [
     {
@@ -353,6 +358,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["네, 무면허운전 재범방지교육은 결제 후 바로 PC·모바일로 수강하는 온라인 과정입니다. 모든 강의를 마치면 무면허운전 재범방지교육 수료증을 즉시 확인·출력할 수 있습니다. 운전면허 취득·재취득 절차에서 요구되는 법정 교육을 대신하지는 않습니다."],
       intent: "무면허 교육 온라인",
     },
+    {
+      question: "무면허운전 양형자료와 교육 이수증은 무엇을 받나요?",
+      answer: [`기본 수료과정(${BASIC})을 마치면 무면허운전 재범방지교육 수료증과 무면허운전 재범방지계획서·예방 실천계획서·재범방지 서약서를 받습니다. 교육 이수증이 필요하면 심화이수과정(${ADVANCED})에서 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 함께 받을 수 있습니다. 면허 재취득에 필요한 법정 교통안전교육은 도로교통공단에서 따로 받아야 합니다.`],
+      intent: "무면허 양형자료·이수증",
+    },
   ],
   "reckless-retaliatory-driving-prevention": [
     {
@@ -380,6 +390,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["차에서 내려 상대를 폭행·협박한 사건이라면 폭력범죄 과정도 함께 확인하세요. 운전 습관과 분노 표출을 함께 정리하려면 심화이수과정의 인지행동 교육이 도움이 됩니다."],
       links: [course("violence-prevention", "폭력범죄 재범방지교육 보기")],
       intent: "과정 선택",
+    },
+    {
+      question: "보복운전 사건 양형자료로 무엇을 받을 수 있나요?",
+      answer: [`난폭운전·보복운전 사건은 기본 수료과정(${BASIC})에서 난폭·보복운전 재범방지교육 수료증과 재범방지계획서·예방 실천계획서·재범방지 서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를, 심리상담 종합과정(${COUNSELING})은 운전 중 분노 반응을 상담으로 살핀 뒤 심리상담의견서와 기관탄원서를 더합니다.`],
+      intent: "보복운전 양형자료",
     },
   ],
   "sexual-offense-prevention": [
@@ -557,6 +572,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["접속·입금 중단 방법, 계좌·카드·현금 관리, 위험한 시간대의 대안행동, 상담 참여 일정, 가족이나 지원자와 점검하는 방법을 적습니다. 과정에서 서식과 예시문을 제공합니다."],
       intent: "도박 계획서",
     },
+    {
+      question: "불법도박 사건 양형자료로 무엇을 준비하나요?",
+      answer: [`기본 수료과정(${BASIC})에서 도박중독 재발방지교육 수료증과 도박중독 재발방지계획서·도박예방 실천계획서·재발방지 서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 더합니다. 계획서에는 사이트 차단, 자금 관리 방법처럼 확인할 수 있는 실천 내용을 적는 것이 좋습니다.`],
+      intent: "도박 양형자료·이수증",
+    },
   ],
   "gambling-venue-prevention": [
     {
@@ -585,6 +605,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [course("gambling-relapse-prevention", "도박중독 재발방지교육 보기")],
       intent: "과정 선택",
     },
+    {
+      question: "도박공간개설 사건 양형자료로 무엇을 준비하나요?",
+      answer: [`도박사이트 운영·직원·모집 등 도박장개설 관련 사건은 기본 수료과정(${BASIC})에서 도박장개설죄 재범방지교육 수료증과 재발방지계획서·실천계획서·재발방지서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서에 반성문 작성 참고자료를 더합니다.`],
+      intent: "도박공간개설 양형자료",
+    },
   ],
   "fraud-prevention": [
     {
@@ -612,6 +637,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["보이스피싱 조직의 지시로 현금을 수거·전달하거나 계좌를 넘긴 사건은 보이스피싱 과정이 더 적합합니다. 고액 아르바이트 제안의 위험신호와 재가담 방지를 따로 다룹니다."],
       links: [course("voice-phishing-prevention", "보이스피싱 재범방지교육 보기")],
       intent: "과정 선택",
+    },
+    {
+      question: "사기 사건 양형자료와 이수증은 어떻게 준비하나요?",
+      answer: [`투자·차용·중고거래 사기 등 사건 종류와 관계없이 기본 수료과정(${BASIC})에서 사기 재범방지교육 수료증과 사기범죄 재범방지계획서·예방 실천계획서·재범방지 서약서를 준비합니다. 이수증이 필요하면 심화이수과정(${ADVANCED})을 선택하세요. 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서가 추가됩니다. 피해 회복 계획은 계획서에 본인이 실제로 지킬 수 있는 범위로 적습니다.`],
+      intent: "사기 양형자료·이수증",
     },
   ],
   "voice-phishing-prevention": [
@@ -678,6 +708,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [course("corporate-crime-prevention", "기업범죄 재범방지교육 보기")],
       intent: "과정 선택",
     },
+    {
+      question: "절도·재산범죄 사건 양형자료는 무엇을 준비하나요?",
+      answer: [`절도·재물손괴·장물 등 재산범죄 사건은 기본 수료과정(${BASIC})에서 재산범죄 재범방지교육 수료증과 재범방지계획서·예방 실천계획서·재범방지 서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서와 반성문 자기점검 참고자료를 더합니다. 피해 회복 노력은 계획서에 실제 진행 상황대로 적습니다.`],
+      intent: "절도·재산범죄 양형자료",
+    },
   ],
   "corporate-crime-prevention": [
     {
@@ -704,6 +739,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       question: "내부통제와 준법경영도 교육에 포함되나요?",
       answer: ["네, COSO 모형의 다섯 요소(통제환경, 위험평가, 통제활동, 정보와 의사소통, 모니터링)와 예방·적발·시정 통제의 기능을 학습합니다. 개인의 다짐을 넘어 업무 절차를 바꾸는 계획으로 연결하는 것이 목표입니다."],
       intent: "내부통제 교육",
+    },
+    {
+      question: "업무상 횡령·배임 사건 양형자료는 무엇을 준비하나요?",
+      answer: [`업무상횡령·배임·담합 등 기업범죄 사건은 기본 수료과정(${BASIC})에서 기업범죄 재범방지교육 수료증과 재발방지계획서·실천계획서·재발방지서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서에 반성문 작성 참고자료를 더합니다. 회사 피해 회복 계획은 실제 진행 상황대로 적습니다.`],
+      intent: "업무상 횡령·배임 양형자료",
     },
   ],
   "violence-prevention": [
@@ -733,6 +773,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [course("domestic-violence-prevention", "가정폭력 재발방지교육 보기")],
       intent: "과정 선택",
     },
+    {
+      question: "폭행·상해 사건 양형자료로 어떤 서류를 받을 수 있나요?",
+      answer: [`폭행·상해·협박이나 특수폭행·쌍방폭행 사건 모두 기본 수료과정(${BASIC})에서 폭력범죄 재범방지교육 수료증과 폭력범죄 재범방지계획서·폭력예방 실천계획서·재범방지 서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서 등을, 심리상담 종합과정(${COUNSELING})은 분노와 갈등 상황을 상담으로 살핀 뒤 심리상담의견서와 기관탄원서를 더합니다.`],
+      intent: "폭행·상해 양형자료·이수증",
+    },
   ],
   "domestic-violence-prevention": [
     {
@@ -761,6 +806,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [FAMILY],
       intent: "가족 참여",
     },
+    {
+      question: "가정폭력 사건 교육 수료증과 이수증은 무엇을 받나요?",
+      answer: [`기본 수료과정(${BASIC})은 가정폭력 재발방지교육 수료증과 재발방지계획서·예방 실천계획서·재발방지 서약서를 제공합니다. 이수증이 필요하면 심화이수과정(${ADVANCED})에서 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 함께 받습니다. 가족 관계 회복 노력은 계획서에 구체적인 약속으로 정리합니다.`],
+      intent: "가정폭력 수료증·이수증",
+    },
   ],
   "school-violence-prevention": [
     {
@@ -788,6 +838,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["아니요, 처분으로 정해진 특별교육은 지정된 기관에서 이수해야 하며 이 과정이 대신하지 않습니다. 화해나 사과를 위해 피해학생에게 직접 연락하기보다 학교와 보호자의 절차를 따르는 것이 원칙입니다."],
       intent: "학폭 특별교육 대체 여부",
     },
+    {
+      question: "학교폭력 가해 학생 교육 수료증은 어떻게 받나요?",
+      answer: [`기본 수료과정(${BASIC})의 강의를 모두 수강하면 학교폭력 재발방지교육 수료증과 재발방지계획서·예방 실천계획서·재발방지 서약서를 받습니다. 이수증이 필요하면 심화이수과정(${ADVANCED})에서 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 함께 받습니다. 보호자가 신청과 결제를 도울 수 있습니다.`],
+      intent: "학교폭력 가해자 교육 수료증",
+    },
   ],
   "defamation-insult-prevention": [
     {
@@ -814,6 +869,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       question: "내가 쓴 글이 명예훼손에 해당하는지도 알려주나요?",
       answer: ["교육은 표현의 책임과 피해 영향을 이해하는 과정이며, 개별 글이 범죄에 해당하는지에 대한 법률 판단을 제공하지 않습니다. 구체적인 판단은 변호사와 상담하세요."],
       intent: "법률 판단 한계",
+    },
+    {
+      question: "명예훼손·모욕 사건 양형자료로 무엇을 준비하나요?",
+      answer: [`댓글·단톡방·게시글로 생긴 명예훼손·모욕 사건은 기본 수료과정(${BASIC})에서 악플·모욕·명예훼손 재범방지교육 수료증과 재범방지계획서·예방 실천계획서·재범방지 서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 더합니다. 게시글 삭제 등 이미 한 조치는 계획서에 사실대로 적습니다.`],
+      intent: "명예훼손·모욕 양형자료",
     },
   ],
   "digital-crime-prevention": [
@@ -843,6 +903,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [course("digital-sexual-crime-prevention", "디지털성범죄 재범방지교육 보기")],
       intent: "과정 선택",
     },
+    {
+      question: "사이버범죄 사건 수료증과 양형자료는 어떻게 발급되나요?",
+      answer: [`해킹·계정 무단접속·개인정보 침해 같은 디지털범죄 사건은 기본 수료과정(${BASIC})의 강의를 모두 수강하면 디지털범죄 재범방지교육 수료증이 바로 발급되고, 재발방지계획서·실천계획서·실천서약서를 함께 작성합니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서를 더하며, 모든 문서는 발급번호로 진위를 확인할 수 있습니다.`],
+      intent: "사이버범죄 수료증·양형자료",
+    },
   ],
   "obstruction-public-duty-prevention": [
     {
@@ -869,6 +934,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       question: "술에 취한 상태에서 생긴 사건도 대상인가요?",
       answer: ["네, 음주 후 경찰관과의 갈등처럼 술이 관련된 상황도 위험상황으로 다룹니다. 음주 습관 자체를 함께 정리하려면 심화이수과정의 인지행동 교육을 함께 이용할 수 있습니다."],
       intent: "음주 관련 공무집행방해",
+    },
+    {
+      question: "공무집행방해 사건 수료증과 이수증은 무엇을 받나요?",
+      answer: [`기본 수료과정(${BASIC})을 마치면 공무집행방해 재범방지교육 수료증과 재발방지계획서·재발방지실천계획서·재발방지서약서를 받습니다. 심화이수과정(${ADVANCED})은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서에 반성문 작성 참고 및 예시자료를 더합니다.`],
+      intent: "공무집행방해 수료증·이수증",
     },
   ],
   "legal-compliance-awareness": [

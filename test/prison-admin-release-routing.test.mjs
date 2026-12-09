@@ -106,3 +106,26 @@ test("the public prison page stays on the pinned prison route even if configured
     }
     assert.equal((await serve("/prison-education/payment/success/", bindings)).status, 400);
 });
+
+test("only the public prison page moves to its own pinned prison build; checkout and payment stay", async () => {
+    const publicSplit = { ...split, PRISON_PUBLIC_PAGES_ORIGIN: "https://beef5678.zzang1.pages.dev" };
+    const { serve, calls } = await load({
+        [split.PRISON_PAGES_ORIGIN]: ["/prison-education/", "/prison-education/checkout/"],
+        [publicSplit.PRISON_PUBLIC_PAGES_ORIGIN]: ["/prison-education/"],
+        [split.PRISON_ADMIN_PAGES_ORIGIN]: ["/admin/prison-education/"],
+    });
+    const page = await serve("/prison-education/", publicSplit);
+    assert.equal(page.status, 200);
+    assert.equal(page.headers.get("X-ResetEdu-Prison-Release"), "scoped");
+    assert.equal(page.headers.get("X-Robots-Tag"), null);
+    assert.equal((await serve("/prison-education/checkout/", publicSplit)).status, 200);
+    assert.equal((await serve("/admin/prison-education/", publicSplit)).status, 200);
+    assert.equal((await serve("/prison-education/payment/success/", publicSplit)).status, 400);
+    assert.deepEqual(calls, [
+        publicSplit.PRISON_PUBLIC_PAGES_ORIGIN + "/prison-education/",
+        split.PRISON_PAGES_ORIGIN + "/prison-education/checkout/",
+        split.PRISON_ADMIN_PAGES_ORIGIN + "/admin/prison-education/",
+    ]);
+    assert.equal(route("/prison-education/index.txt?_rsc=1", { RSC: "1" }, publicSplit).redirect, "https://resetedu.kr/prison-education/", "prison Flight forces a full document load");
+    assert.equal(route("/prison-education/checkout/index.txt?_rsc=1", { RSC: "1" }, publicSplit).redirect, "https://resetedu.kr/prison-education/checkout/", "the apply button never mixes builds");
+});
