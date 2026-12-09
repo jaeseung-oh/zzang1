@@ -338,18 +338,23 @@ export default function CourseDetailRedesign({
       <section className="bg-[#F5F8FC] px-5 py-10 sm:px-6 sm:py-16">
         <div className="mx-auto grid max-w-[1120px] gap-8 lg:grid-cols-[1.16fr_.84fr] lg:items-center">
           <div>
-            <p className="text-xs font-black tracking-[.12em] text-[#176B68]">RESET EDU · {course.title}</p>
+            <p className="text-xs font-black tracking-[.12em] text-[#176B68]">RESET EDU · 온라인 재범방지교육</p>
             <h1 className="mt-4 break-keep text-[29px] font-black leading-[1.27] tracking-[-.035em] text-[#102A43] sm:text-[40px]">
-              <EmphasizedCopy text={intent.headline} />
+              {course.title} 온라인 과정
             </h1>
+            <p className="mt-3 break-keep text-[19px] font-extrabold leading-[1.4] tracking-[-.02em] text-[#334155] sm:text-[24px]">
+              <EmphasizedCopy text={intent.headline} />
+            </p>
             <p className="mt-5 max-w-3xl break-keep border-l-3 border-[#A87937] pl-4 text-[15px] font-medium leading-7 text-[#475569] sm:text-base">
               <EmphasizedCopy text={`${course.title}을 이수하고 ${heroDocumentNames} 등 수사기관·법원 등에 제출할 양형자료를 준비할 수 있습니다.`} />
             </p>
-            <dl className="mt-5 grid max-w-3xl grid-cols-2 gap-2 text-[13px] leading-5 sm:grid-cols-4" aria-label="과정 핵심 정보">
+            <dl className="mt-5 grid max-w-3xl grid-cols-2 gap-2 text-[13px] leading-5 sm:grid-cols-3" aria-label="과정 핵심 정보">
               {[
                 ["교육비", topProducts.map((product) => formatApplicationKrw(product.price)).join(" · ")],
+                ["수강시간", "기본과정 약 1시간 이내"],
                 ["수강방법", "결제 후 PC·모바일 온라인 수강"],
-                ["수료증", "이수 후 발급 · 발급번호 진위확인"],
+                ["수료증", "모든 강의 이수 후 즉시 발급 · 발급번호 진위확인"],
+                ["신청방법", "회원가입 → 과정 선택·결제 → 바로 수강"],
                 ["운영", "심리상담사 1급 운영 기관"],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-xl border border-[#D9E1EB] bg-white px-3 py-2.5">

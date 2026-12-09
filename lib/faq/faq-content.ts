@@ -281,6 +281,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: [ADVANCED_WITH_LAW + " ‘짧은 거리라 괜찮다’ 같은 자기합리화를 ABCDE 과정으로 검토하는 연습이 포함됩니다."],
       intent: "음주운전 심화과정",
     },
+    {
+      question: "음주운전 예방교육을 온라인으로 받을 수 있나요?",
+      answer: ["네, 방문이나 일정 조율 없이 결제 후 바로 PC·모바일로 수강하는 온라인 과정입니다. 모든 강의를 마치면 수료증을 즉시 확인·출력할 수 있습니다. 다만 면허 취소 후 재취득에 필요한 도로교통공단의 법정 교통안전교육과는 다른 민간 교육이므로 그 교육을 대신하지는 않습니다."],
+      intent: "음주운전 예방교육 온라인",
+    },
   ],
   "hangover-driving-prevention": [
     {
@@ -338,6 +343,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [course("dui-prevention", "음주운전 재범방지교육 보기")],
       intent: "과정 선택",
     },
+    {
+      question: "무면허 교육은 온라인으로 받을 수 있나요?",
+      answer: ["네, 무면허운전 재범방지교육은 결제 후 바로 PC·모바일로 수강하는 온라인 과정입니다. 모든 강의를 마치면 무면허운전 재범방지교육 수료증을 즉시 확인·출력할 수 있습니다. 운전면허 취득·재취득 절차에서 요구되는 법정 교육을 대신하지는 않습니다."],
+      intent: "무면허 교육 온라인",
+    },
   ],
   "reckless-retaliatory-driving-prevention": [
     {
@@ -394,6 +404,18 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       links: [VERIFY],
       intent: "성범죄 수료조건",
     },
+    {
+      question: "성폭력 교육 이수증도 받을 수 있나요?",
+      answer: ["기본 수료과정은 모든 강의를 수강하면 ‘성범죄 재범방지교육 수료증’이 발급됩니다. 이수증이 필요하다면 심화이수과정을 선택하세요. 인지행동기반(CBT) 재범방지교육 이수증과 준법의식교육 수료증, 교육이수 상세내역서가 추가로 발급되며 모든 문서는 발급번호로 진위를 확인할 수 있습니다. 법원이 명령한 성폭력 치료프로그램 이수명령은 지정된 기관에서 이행해야 하며 이 민간 교육으로 대신할 수 없습니다."],
+      links: [VERIFY],
+      intent: "성폭력 이수증",
+    },
+    {
+      question: "성폭력 사건은 어떤 교육과정을 선택하나요?",
+      answer: ["강제추행·강간·준강간 등 신체 접촉이 있었던 성폭력 사건은 이 성범죄 재범방지교육을 선택합니다. 불법촬영·유포나 딥페이크처럼 촬영물과 온라인 공간이 중심인 사건은 디지털성범죄 과정, 성구매 사건은 성매매 과정이 사건 내용에 더 맞습니다."],
+      links: [course("digital-sexual-crime-prevention", "디지털성범죄 재범방지교육"), course("prostitution-prevention", "성매매 재범방지교육")],
+      intent: "성폭력 교육 선택",
+    },
   ],
   "digital-sexual-crime-prevention": [
     {
@@ -421,6 +443,12 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["사건이 촬영·합성·유포 등 디지털 행위 중심이면 디지털성범죄 과정을, 직접적인 신체 접촉이 있었다면 성범죄 과정을 선택하세요. 두 과정 모두 동의와 피해자 권리를 다루지만 실천계획의 초점이 다릅니다."],
       links: [course("sexual-offense-prevention", "성범죄 재범방지교육 보기")],
       intent: "과정 선택",
+    },
+    {
+      question: "디지털성범죄 양형자료로 무엇을 준비할 수 있나요?",
+      answer: ["기본 수료과정에서는 디지털성범죄 재범방지교육 수료증과 재범방지계획서·예방 실천계획서·서약서를 준비합니다. 심화이수과정은 인지행동기반 재범방지교육 이수증, 준법의식교육 수료증, 반성문 작성 참고자료, 교육소감문, 교육이수 상세내역서를 더하고, 심리상담 종합과정은 상담 후 심리상담의견서와 기관탄원서를 제공합니다. 제출한 자료의 반영 여부는 수사기관·법원이 판단합니다."],
+      links: [column("sentencing-materials-guide", "양형자료 준비 안내 칼럼")],
+      intent: "디지털성범죄 양형자료",
     },
   ],
   "prostitution-prevention": [
@@ -478,6 +506,12 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       answer: ["수용 중에는 온라인 수강이 어려우므로 수용자 서면교육을 이용할 수 있습니다. 마약 사건용 교재와 워크북으로 학습하고 작성자료를 회신하면 이수 확인 후 관련 문서를 발급합니다."],
       links: [PRISON],
       intent: "구속 중 마약 교육",
+    },
+    {
+      question: "마약 교육 이수증은 어떤 서류로 받나요?",
+      answer: ["기본 수료과정은 모든 강의를 수강하면 ‘마약중독 재범방지교육 수료증’과 재범방지계획서·실천계획서·서약서를 받습니다. 심화이수과정은 인지행동기반(CBT) 재범방지교육 이수증, 준법의식교육 수료증, 교육이수 상세내역서가 추가됩니다. 법원이 명령한 약물치료 강의 수강명령·이수명령은 지정된 기관에서 이행해야 하며 이 과정으로 대신할 수 없습니다."],
+      links: [VERIFY],
+      intent: "마약 교육 이수증",
     },
   ],
   "gambling-relapse-prevention": [
@@ -590,6 +624,11 @@ export const courseFaqs: Readonly<Record<string, readonly FaqItem[]>> = {
       question: "보이스피싱 재발방지계획서에는 무엇을 적나요?",
       answer: ["구직 전 확인 절차, 급한 돈이 필요할 때 이용할 합법적 지원, 의심 연락을 끊고 신고하는 방법, 미리 준비한 거절 문장처럼 다시 가담하지 않기 위한 행동을 적습니다."],
       intent: "보이스피싱 계획서",
+    },
+    {
+      question: "보이스피싱 교육은 어떻게 신청하고 수강하나요?",
+      answer: ["회원가입 후 보이스피싱 재범방지교육의 과정을 선택해 결제하면 바로 PC·모바일로 수강할 수 있습니다. 기본 수료과정은 약 1시간 이내에 마칠 수 있고, 모든 강의를 수강하면 수료증과 보이스피싱 재범방지계획서·예방 실천계획서·서약서를 받습니다."],
+      intent: "보이스피싱 교육 신청",
     },
   ],
   "property-crime-prevention": [
