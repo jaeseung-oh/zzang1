@@ -137,3 +137,42 @@ test("queues verified orders on both routes, retries a rejected dispatch, and de
   reloaded.queueNaverPurchase(second);
   assert.deepEqual(reloaded.purchases(), [{ type: "purchase", value: "234", id: second.orderId }]);
 });
+
+test("sends one sign_up without member details, on the email and Naver sign-up routes", () => {
+  for (const path of ["/signup/", "/auth/naver/"]) {
+    const site = browser();
+    site.localStorage.setItem(site.naverSignupConsentKey, "granted");
+    site.parent.location = new URL(`https://resetedu.kr${path}?next=private`);
+    site.trackNaverPage();
+    site.trackNaverSignup();
+    assert.equal(site.purchases().length, 0);
+    site.child.accepted = false;
+    site.child.loadSdk();
+    site.child.accepted = true;
+    site.parent.location = new URL("https://resetedu.kr/");
+    site.trackNaverPage();
+    site.trackNaverPage();
+    assert.deepEqual(site.purchases(), Array(2).fill({ type: "sign_up" }));
+    assert.equal(site.child.wcs_add.wa, "s_282e28d6411b");
+    assert.doesNotMatch(JSON.stringify(site.events), /private/);
+  }
+});
+
+test("sign_up needs consent that lists sign-up; purchase consent alone is not enough", () => {
+  for (const consent of [false, true]) {
+    const site = browser(storage(), consent);
+    site.parent.location = new URL("https://resetedu.kr/signup/");
+    site.trackNaverPage();
+    site.trackNaverSignup();
+    site.child.loadSdk?.();
+    site.trackNaverPage();
+    assert.equal(site.purchases().length, 0);
+  }
+});
+
+test("both sign-up completions report the Naver sign_up conversion", () => {
+  for (const path of ["../app/components/auth-page.tsx", "../app/auth/naver/naver-login-complete.tsx"]) {
+    const page = readFileSync(new URL(path, import.meta.url), "utf8");
+    assert.match(page, /trackEvent\("sign_up", [^\n]+\n\s*trackNaverSignup\(\);/);
+  }
+});

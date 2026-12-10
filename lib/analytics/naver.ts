@@ -4,6 +4,8 @@ const successPath = "/payment/success/";
 const completionPaths = new Set([successPath, "/prison-education/payment/success/"]);
 const landingStorageKey = "resetedu:naver:landing";
 export const naverConsentKey = "resetedu:naver:consent:v1";
+// Sign-up measurement was added to the consent text later, so it needs its own record.
+export const naverSignupConsentKey = "resetedu:naver:consent:signup:v1";
 
 function hasNaverConsent() {
   try {
@@ -13,11 +15,19 @@ function hasNaverConsent() {
   }
 }
 
+function hasNaverSignupConsent() {
+  try {
+    return hasNaverConsent() && localStorage.getItem(naverSignupConsentKey) === "granted";
+  } catch {
+    return false;
+  }
+}
+
 type VerifiedPurchase = { paymentId: string; orderId: string; amount: number };
 type TrackingWindow = Window & {
   wcs?: {
     inflow?: (domain: string) => void;
-    trans?: (conversion: { type: "purchase"; value: string; id: string }) => boolean;
+    trans?: (conversion: { type: "purchase"; value: string; id: string } | { type: "sign_up" }) => boolean;
   };
   wcs_add?: { wa?: string };
   wcs_do?: () => boolean;
@@ -38,6 +48,7 @@ let frame: HTMLIFrameElement | undefined;
 let sdk: TrackingWindow | undefined;
 let sdkRetryCount = 0;
 let sdkRetryTimer: number | undefined;
+let pendingSignup = false;
 const pendingPurchases = new Map<string, VerifiedPurchase>();
 const sentPurchases = new Set<string>();
 const sendingPurchases = new Set<string>();
@@ -56,6 +67,7 @@ function getPage(url: URL): Page | undefined {
     : "";
   const safePath = completionPaths.has(pathname) ? successPath
     : publicPaths.has(pathname) ? pathname
+    : pathname === "/auth/naver/" ? "/login/"
     : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) ? "/courses/detail/"
     : landingQuery ? "/" : "";
   return safePath ? { pathname, safePath, landingQuery } : undefined;
@@ -94,6 +106,7 @@ function flushNaverTracking() {
         clearLanding();
       }
     }
+    if (pendingSignup) sendNaverSignup(target);
     if (completionPaths.has(page.pathname)) {
       for (const purchase of pendingPurchases.values()) {
         void sendNaverPurchase(target, page, purchase);
@@ -164,6 +177,7 @@ export function trackNaverPage() {
     landingPage = undefined;
     lastLanding = undefined;
     pendingPurchases.clear();
+    pendingSignup = false;
     clearLanding();
     return;
   }
@@ -210,6 +224,23 @@ function clearLanding() {
   } catch {
     // Session storage is optional for attribution.
   }
+}
+
+// Call once, when a new member account has been completed. Sends no member details.
+export function trackNaverSignup() {
+  if (!hasNaverSignupConsent()) return;
+  pendingSignup = true;
+  trackNaverPage();
+}
+
+function sendNaverSignup(target: TrackingWindow) {
+  if (!hasNaverSignupConsent()) {
+    pendingSignup = false;
+    return;
+  }
+  if (!navigator.onLine || target.wcs_add?.wa !== accountId || typeof target.wcs?.trans !== "function"
+    || !hasSafeAttributionCookies(target)) return;
+  if (target.wcs.trans({ type: "sign_up" }) === true) pendingSignup = false;
 }
 
 export function queueNaverPurchase(purchase: VerifiedPurchase) {

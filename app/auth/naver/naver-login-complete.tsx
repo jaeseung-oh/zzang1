@@ -8,6 +8,7 @@ import { getFirebaseServices } from "@/lib/firebase/client";
 import { consumeNaverLoginNonce, getAuthApiBaseUrl, NAVER_LOGIN_RESULT_KEY, safeNaverNextPath } from "@/lib/auth/naver-login";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import { trackEvent } from "@/lib/analytics/ga";
+import { trackNaverSignup } from "@/lib/analytics/naver";
 import { buttonClass } from "@/app/components/ui/button-styles";
 
 type Prefill = { name: string; birthDate: string; phone: string; email: string };
@@ -130,6 +131,7 @@ export default function NaverLoginComplete() {
         });
         await recordMemberEvent(user, "member_joined", { name: name.trim(), birthDate: normalizedBirthDate, phone: normalizedPhone, agreements: { terms: policyVersions.terms, privacy: policyVersions.privacy } });
         trackEvent("sign_up", { method: "naver" });
+        trackNaverSignup();
         router.replace(nextPath);
       } catch (saveError) {
         setError(saveError instanceof Error ? saveError.message : "회원정보 저장 중 오류가 발생했습니다.");

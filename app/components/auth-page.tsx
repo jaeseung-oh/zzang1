@@ -25,6 +25,7 @@ import {
   type StoredUserProfile,
 } from "@/lib/firebase/user-profile";
 import { trackEvent } from "@/lib/analytics/ga";
+import { trackNaverSignup } from "@/lib/analytics/naver";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import NaverLoginButton from "@/app/components/naver-login-button";
 import AccountWithdrawal from "@/app/components/account-withdrawal";
@@ -557,6 +558,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           throw new Error("회원정보 저장 확인에 실패했습니다. 생년월일과 연락처를 다시 저장해 주세요.");
         }
         trackEvent("sign_up", { method: "password" });
+        trackNaverSignup();
         setProfile(storedProfile ?? fallbackProfile);
         setPassword("");
         setPasswordConfirm("");
