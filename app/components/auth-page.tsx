@@ -26,6 +26,7 @@ import {
 } from "@/lib/firebase/user-profile";
 import { trackEvent } from "@/lib/analytics/ga";
 import { trackNaverSignup } from "@/lib/analytics/naver";
+import NaverSignupConsent from "@/app/components/analytics/naver-signup-consent";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import NaverLoginButton from "@/app/components/naver-login-button";
 import AccountWithdrawal from "@/app/components/account-withdrawal";
@@ -1091,6 +1092,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
                         <span>[필수] <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-4">개인정보 수집 및 이용 동의</Link></span>
                       </label>
                     </div>
+                    <NaverSignupConsent />
                   </div>
                 ) : null}
 

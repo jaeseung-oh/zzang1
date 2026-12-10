@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { naverConsentKey, naverSignupConsentKey, trackNaverPage } from "@/lib/analytics/naver";
+import { naverConsentEvent, naverConsentKey, naverSignupConsentKey, saveNaverConsent, trackNaverPage } from "@/lib/analytics/naver";
 
 export default function NaverAnalyticsPageTracker() {
   const pathname = usePathname();
@@ -14,14 +14,7 @@ export default function NaverAnalyticsPageTracker() {
   const adLanding = searchParams.has("NaPm");
 
   function updateChoice(value: "granted" | "denied") {
-    try {
-      localStorage.setItem(naverConsentKey, value);
-      localStorage.setItem(naverSignupConsentKey, value);
-      setChoice(value);
-      setAskAgain(false);
-    } finally {
-      trackNaverPage();
-    }
+    saveNaverConsent(value);
   }
 
   useEffect(() => {
@@ -38,10 +31,20 @@ export default function NaverAnalyticsPageTracker() {
   }, [pathname, searchParams]);
 
   useEffect(() => {
+    const syncChoice = () => {
+      try {
+        setChoice(localStorage.getItem(naverConsentKey));
+        setAskAgain(false);
+      } catch {
+        // Keep the box as it is when storage is unavailable.
+      }
+    };
+    window.addEventListener(naverConsentEvent, syncChoice);
     window.addEventListener("online", trackNaverPage);
     window.addEventListener("pageshow", trackNaverPage);
     window.addEventListener("storage", trackNaverPage);
     return () => {
+      window.removeEventListener(naverConsentEvent, syncChoice);
       window.removeEventListener("online", trackNaverPage);
       window.removeEventListener("pageshow", trackNaverPage);
       window.removeEventListener("storage", trackNaverPage);

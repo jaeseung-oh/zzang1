@@ -9,6 +9,7 @@ import { consumeNaverLoginNonce, getAuthApiBaseUrl, NAVER_LOGIN_RESULT_KEY, safe
 import { policyVersions } from "@/lib/legal/policy-versions";
 import { trackEvent } from "@/lib/analytics/ga";
 import { trackNaverSignup } from "@/lib/analytics/naver";
+import NaverSignupConsent from "@/app/components/analytics/naver-signup-consent";
 import { buttonClass } from "@/app/components/ui/button-styles";
 
 type Prefill = { name: string; birthDate: string; phone: string; email: string };
@@ -189,6 +190,7 @@ export default function NaverLoginComplete() {
                   <span>[필수] <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-4">개인정보 수집 및 이용 동의</Link></span>
                 </label>
               </div>
+              <NaverSignupConsent />
             </div>
             {error ? <p className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold leading-7 text-rose-900">{error}</p> : null}
             <button type="button" onClick={handleSubmit} disabled={saving || !consentComplete} className={buttonClass("primary", "md", "min-h-[54px] w-full rounded-2xl font-semibold !text-white disabled:opacity-60")}>

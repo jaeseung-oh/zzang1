@@ -23,6 +23,23 @@ function hasNaverSignupConsent() {
   }
 }
 
+export const naverConsentEvent = "resetedu:naver:consent-changed";
+
+export function readNaverConsent() {
+  return hasNaverSignupConsent();
+}
+
+// The ad-visit box and the sign-up forms share one choice.
+export function saveNaverConsent(value: "granted" | "denied") {
+  try {
+    localStorage.setItem(naverConsentKey, value);
+    localStorage.setItem(naverSignupConsentKey, value);
+  } finally {
+    window.dispatchEvent(new Event(naverConsentEvent));
+    trackNaverPage();
+  }
+}
+
 type VerifiedPurchase = { paymentId: string; orderId: string; amount: number };
 type TrackingWindow = Window & {
   wcs?: {

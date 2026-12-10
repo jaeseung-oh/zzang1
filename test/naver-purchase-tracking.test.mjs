@@ -60,7 +60,7 @@ function browser(localStorage = storage(), consent = true) {
     body: { appendChild(frame) { frame.onload(); } },
   };
   vm.runInNewContext(compiled, {
-    exports, window: parent, document, navigator: { onLine: true }, URL, localStorage, sessionStorage: storage(),
+    exports, window: parent, Event, document, navigator: { onLine: true }, URL, localStorage, sessionStorage: storage(),
   });
   return { ...exports, child, parent, localStorage, events, purchases: () => events.filter((event) => event.type) };
 }
@@ -175,4 +175,29 @@ test("both sign-up completions report the Naver sign_up conversion", () => {
     const page = readFileSync(new URL(path, import.meta.url), "utf8");
     assert.match(page, /trackEvent\("sign_up", [^\n]+\n\s*trackNaverSignup\(\);/);
   }
+});
+
+test("a direct visitor who ticks the sign-up consent is measured; unticking stops it", () => {
+  for (const allow of [true, false]) {
+    const site = browser(storage(), false);
+    site.parent.dispatchEvent = () => true;
+    site.parent.location = new URL("https://resetedu.kr/signup/");
+    site.trackNaverPage();
+    assert.equal(site.child.loadSdk, undefined);
+    site.saveNaverConsent("granted");
+    site.child.loadSdk();
+    if (!allow) site.saveNaverConsent("denied");
+    assert.equal(site.readNaverConsent(), allow);
+    site.trackNaverSignup();
+    assert.deepEqual(site.purchases(), allow ? [{ type: "sign_up" }] : []);
+  }
+});
+
+test("both sign-up forms offer the optional Naver measurement consent", () => {
+  for (const path of ["../app/components/auth-page.tsx", "../app/auth/naver/naver-login-complete.tsx"]) {
+    assert.match(readFileSync(new URL(path, import.meta.url), "utf8"), /<NaverSignupConsent \/>/);
+  }
+  const consent = readFileSync(new URL("../app/components/analytics/naver-signup-consent.tsx", import.meta.url), "utf8");
+  assert.match(consent, /useState\(false\)/);
+  assert.match(consent, /\[선택\]/);
 });
