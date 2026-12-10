@@ -11,7 +11,12 @@ export default function NaverSignupConsent() {
     const sync = () => setChecked(readNaverConsent());
     sync();
     window.addEventListener(naverConsentEvent, sync);
-    return () => window.removeEventListener(naverConsentEvent, sync);
+    // The choice can also change in another tab, such as the privacy policy page.
+    window.addEventListener("storage", sync);
+    return () => {
+      window.removeEventListener(naverConsentEvent, sync);
+      window.removeEventListener("storage", sync);
+    };
   }, []);
 
   return (

@@ -199,5 +199,6 @@ test("both sign-up forms offer the optional Naver measurement consent", () => {
   }
   const consent = readFileSync(new URL("../app/components/analytics/naver-signup-consent.tsx", import.meta.url), "utf8");
   assert.match(consent, /useState\(false\)/);
+  assert.match(consent, /addEventListener\("storage", sync\)/);
   assert.match(consent, /\[선택\]/);
 });
