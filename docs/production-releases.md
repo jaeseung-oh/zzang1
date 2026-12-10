@@ -16,6 +16,18 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-10 Naver sign_up conversion (general dec10nsu)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-10 07:30:32 UTC (Claude Code), deployment `c60e4846-a3ff-4a49-875e-60a3ba7c04f6`. User request: fix the NHN DATA inspection failure (sign-up conversion not collected). |
+| Source | General Pages `49cc74e`, router `cb7ff2d`, branch `main`, no tag. |
+| Scope | Cause: only `purchase` was ever sent. `trackNaverSignup()` sends `wcs.trans({ type: "sign_up" })` once after an email or Naver sign-up completes. Consent text and privacy policy section 11 list 회원가입 여부; separate record `resetedu:naver:consent:signup:v1`, earlier consenters are asked again on an ad visit. `/auth/naver/` is reported as `/login/`. Purchase logic unchanged. |
+| Pages | `ebcdd908-a66e-4ace-a0c7-30babbcb0313` (branch `general-dec10nsu`), browser 104/104. |
+| Workers | Router `4c243717-9e06-4964-ad23-2d45027f44ed` 100% (alias `dec10nsu`), 28 general origins. API Worker unchanged. |
+| Tests | Static 462/462. Live PC/mobile with the real `wcslog.js`, mocked auth/API and intercepted collection: consent → one sign_up with account key and ad click ID; refused or old consent → none. Purchase check: Google and Naver still sent. Route audit 24/24. Email sign-up not run end to end (static test only). Codex review unavailable (usage limit). Receipt by Naver not verified. |
+| Rollback | Router `--promote-version ed6fc1b6-d6a8-476c-a918-0e52e6ae52ab` (dec09wd2). |
+
 ## 2026-12-09 Member withdrawal (API withdraw endpoint, general dec09wd2)
 
 | Field | Record |
