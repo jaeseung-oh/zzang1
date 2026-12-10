@@ -16,6 +16,18 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-10 Naver consent on sign-up forms (general dec10nsu2)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-10 10:24:29 UTC (Claude Code), deployment `bd2f8e25-90ee-4043-a4b1-ee5dce56c5ef`. User request: make the Naver sign-up conversion collectable (NHN DATA inspection). |
+| Source | General Pages `ba256f2`, router `c233200`, branch `main`, no tag. |
+| Scope | Direct visitors (no `NaPm`) never saw the consent box, so `sign_up` was never sent for them. Both sign-up forms (`/signup/`, `/auth/naver/`) now have an unticked, optional `[선택] 네이버 광고 측정 동의`, sharing one choice with the ad-visit box. Nothing is sent without it. Purchase logic unchanged. |
+| Pages | `a0eef5a4-96bc-41ab-9858-7e61d26a8c7e` (branch `general-dec10nsu2`), artifact SHA-256 `ae8b66de11dc4a408ef9a542b3713719012c05d14fc26267ddfb56d8b3c653e1`, browser 104/104. |
+| Workers | Router `205aaa19-6ff8-4b58-9766-9e597227e9a8` 100% (alias `dec10nsu2`). API Worker unchanged. |
+| Tests | Static 464/464. `scripts/verify-live-signup-conversion.mjs` on the artifact and live: email and Naver sign-up, PC/mobile, ticked → one sign_up with the account key, unticked → no Naver request (8/8; servers faked, real `wcslog.js`). Live purchase check passed (Google and Naver). Route audit 24 checks, exit 0. Codex review: 2 findings; cross-tab checkbox state fixed in `ba256f2`, the other recorded in HANDOFF. Receipt by Naver not verified. |
+| Rollback | Router `--promote-version 4c243717-9e06-4964-ad23-2d45027f44ed` (dec10nsu). |
+
 ## 2026-12-10 Naver sign_up conversion (general dec10nsu)
 
 | Field | Record |
