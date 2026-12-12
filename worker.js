@@ -10601,6 +10601,21 @@ function sanitizeSupabaseSearchTerm(value) {
     return String(value || '').trim().replace(/[(),*]/g, ' ').replace(/\s+/g, ' ').slice(0, 80);
 }
 
+// Phone numbers are stored with or without hyphens ("010-1234-5678" or "01012345678"); a search in either form finds both.
+function getLedgerPhoneSearchPatterns(term) {
+    const digits = String(term || '').replace(/\D/g, '');
+    if (digits.length < 4 || !/^[0-9\s-]+$/.test(String(term || '').trim())) return [];
+    const patterns = new Set([digits]);
+    if (digits.length === 11) patterns.add(`${digits.slice(0, 3)}-${digits.slice(3, 7)}-${digits.slice(7)}`);
+    if (digits.length === 10) {
+        patterns.add(`${digits.slice(0, 3)}-${digits.slice(3, 6)}-${digits.slice(6)}`);
+        patterns.add(`${digits.slice(0, 2)}-${digits.slice(2, 6)}-${digits.slice(6)}`);
+    }
+    if (digits.length === 8) patterns.add(`${digits.slice(0, 4)}-${digits.slice(4)}`);
+    if (digits.length === 7) patterns.add(`${digits.slice(0, 3)}-${digits.slice(3)}`);
+    return Array.from(patterns);
+}
+
 async function findSupabaseUidsForLedgerSearch(env, search) {
     const term = sanitizeSupabaseSearchTerm(search);
     if (!term) return [];
@@ -10661,6 +10676,8 @@ async function handleAdminSupabaseMembers(request, env, corsHeaders) {
         url.searchParams.set('offset', String(offset));
         if (safeSearch) {
             const memberTerms = [`firebase_uid.ilike.*${safeSearch}*`, `email.ilike.*${safeSearch}*`, `name.ilike.*${safeSearch}*`];
+            if (/\d/.test(safeSearch)) memberTerms.push(`phone.ilike.*${safeSearch}*`);
+            for (const pattern of getLedgerPhoneSearchPatterns(safeSearch)) if (pattern !== safeSearch) memberTerms.push(`phone.ilike.*${pattern}*`);
             if (relatedUids.length) memberTerms.push('firebase_uid.in.' + supabaseInFilter(relatedUids));
             url.searchParams.set('or', '(' + memberTerms.join(',') + ')');
         }
