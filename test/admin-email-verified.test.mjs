@@ -17,7 +17,7 @@ test("worker grants email-based admin rights only to a verified address", () => 
 
 test("firestore rules grant email-based admin rights only with email_verified", () => {
   const isAdmin = rules.match(/function isAdmin\(\) \{[\s\S]*?\n    \}/)?.[0] || "";
-  assert.match(isAdmin, /request\.auth\.token\.email_verified == true\s*&& request\.auth\.token\.email in \[/);
+  assert.match(isAdmin, /request\.auth\.token\.get\("email_verified", false\) == true\s*&& request\.auth\.token\.get\("email", ""\) in \[/);
   assert.doesNotMatch(isAdmin, /\|\| request\.auth\.token\.email in \[/);
 });
 
