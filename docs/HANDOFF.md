@@ -4,6 +4,26 @@
 
 ---
 
+## 운영 안정성 점검: "오류 떴다가 다시 하니 열림" 민원 (2026-12-12, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 변경 없음. 읽기 전용 점검만 함 |
+| 기준 커밋 | `4c2794a` |
+| 테스트 | Node 22.21.1 `npm test` 464 통과, 0 실패 (Node 22.16은 ESM 3개 파일 실패, 환경 문제) |
+
+### 완료
+- 주요 7개 경로 각 5회, 홈·목록·Pages 고정 원본·자산 12회 반복 요청: 모두 정상(200, 대부분 0.1초대, 최대 0.31초). 홈 HTML이 참조하는 자산 21개 전부 200.
+- `scripts/audit-live-routes.mjs`(데스크톱·모바일 12경로): 전부 200, 자산 오류 0, 페이지 스크립트 오류 0. 콘솔의 `ERR_FAILED`는 스크립트가 외부 요청을 차단해서 생기는 것.
+- 원인 후보(미확정): 라우터 `releases/home-cards/worker.js`의 `forward()`·`fetch()`에 예외 처리와 재시도가 없음. Pages 원본 호출이 순간적으로 실패하면 Cloudflare 기본 오류 화면(1101 등)이 그대로 보이고, 새로고침하면 열린다. 민원 증상과 일치하지만 기록으로 확인하지 못함.
+
+### 미완료
+- Cloudflare 분석(GraphQL)으로 라우터 Worker 오류 건수 확인: 자동 권한 판단에서 거부되어 못 함. 대시보드 Workers → `resetedu-home-card-release` → Metrics의 Errors로 확인 필요.
+- 라우터에 1회 재시도·안내 화면 추가는 사용자 승인 시 진행(라우터 배포 필요).
+- 점검 중 실수로 `~/.config/resetedu/cloudflare/deploy.json`의 두 토큰 값이 대화 도구 출력에 표시됨. 운영자가 두 토큰을 Cloudflare에서 재발급하고 `python3 scripts/cloudflare-deploy.py register`로 다시 등록해야 함.
+
+---
+
 ## 수용자교육 관리 시스템 이식용 프롬프트 작성 (2026-12-11, Claude Code)
 
 | 항목 | 현재 상태 |
