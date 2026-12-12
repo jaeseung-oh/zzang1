@@ -16,6 +16,17 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-12 API Worker: admin rights require a verified email
+
+| Field | Record |
+| --- | --- |
+| Time | Upload 05:49:12 UTC (alias `adminverify`), promote 05:50:14 UTC (Claude Code), deployment `cfc97a0f-d048-45b6-90ac-a1a46ef2c3ee`. User approval: "배포해". |
+| Source | `69c9c3d2948419f6097b9920d6b0387d192dde89`, branch `main`, no tag, clean detached worktree. Worker change is `c0f0b01` only. |
+| Scope | `isWorkerAdminUser` and `requireFirebaseAdmin` grant email-based admin rights only when `emailVerified === true`; role-based admin (`users/{uid}.role`) unchanged. `x-admin-key` compared with `timingSafeEqual`. Firestore rules change `69c9c3d` committed but NOT deployed (live rules not yet compared). |
+| Workers | API `reset-edu-kakao-auth` `076886bb-4568-4d68-8555-f292d7f048ca` 100% (alias `adminverify`). Router unchanged. Codex review of the change: ok (2026-12-12 05:24 UTC). |
+| Tests | `npm test` passed inside the wrapper before upload and before promote (Node 22.21.1). Preview and live after promote: `/api/auth/naver/start` 302, `/api/admin/payments` 403 (no key and wrong key), `/api/admin/counseling` without login "로그인이 필요합니다.", same as previous version. resetedu.kr `/`, `/login/`, `/courses/` 200. Real admin sign-in not run by Claude. |
+| Rollback | `python3 scripts/cloudflare-deploy.py workers --release-dir <new dir> --rollback-id 076886bb-4568-4d68-8555-f292d7f048ca --promote-version 97add7ca-b6cd-4d52-9d62-2cbd979e060f`. Receipts: `/home/user/resetedu-releases/api-dec12-adminverify-{upload,promote}/`. |
+
 ## 2026-12-10 Naver consent on sign-up forms (general dec10nsu2)
 
 | Field | Record |
