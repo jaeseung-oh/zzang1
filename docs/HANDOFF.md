@@ -4,6 +4,28 @@
 
 ---
 
+## Cloudflare 토큰 등록 401 수정 (2026-12-12, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 변경 없음. 배포·DB 변경 안 함 |
+| 최신 커밋 | 이 문서와 같은 커밋 |
+| 테스트 | `npm test` 474/474 통과(Node 22.21.1). 시스템 기본 Node 22.16은 `.ts` 테스트 3개가 환경 문제로 실패 |
+
+### 완료
+- 원인: `register`가 토큰 검증을 계정 토큰 전용 주소(`/accounts/{id}/tokens/verify`)로만 했다. 사용자 토큰(내 프로필 → API 토큰)은 이 주소에서 HTTP 401(코드 1000)이 난다.
+- 수정(`scripts/cloudflare-deploy.py`): 계정 주소에서 실패하면 `/user/tokens/verify`로 다시 검증한다. 실패하면 어느 토큰(workers/pages), 어느 검증 주소, HTTP 코드, Cloudflare 오류 코드를 보여 준다(토큰 값은 출력하지 않음).
+- `register --only workers|pages`를 추가했다. 토큰 하나만 바꾸고 저장된 다른 토큰은 그대로 둔다. Roll 전의 값이나 다른 종류의 토큰과 같은 값은 거부한다.
+- 입력 오류 안내를 넣었다(앞에 Bearer 붙음, 따옴표, 중간 공백·줄바꿈). 앞뒤 공백과 줄바꿈은 자동으로 제거한다.
+- 모든 검사를 통과해야만 파일을 바꾼다(원자적 교체). 실패하면 기존 파일을 그대로 둔다. 테스트로 확인했다.
+- 테스트: `test/test_cloudflare_register.py`(9개, Cloudflare API는 모의 응답으로 대체), `test/cloudflare-register.test.mjs`로 `npm test`에 포함.
+
+### 미완료 (사용자 작업)
+- 사용자가 터미널에서 `python3 scripts/cloudflare-deploy.py register --only <workers|pages>`로 새 토큰을 등록해야 한다. 나머지 토큰도 Roll한 뒤 같은 방법으로 등록한다.
+- 이전 세션이 남긴 미커밋 파일(스테이징된 키워드 CSV, `project_files.txt`)은 손대지 않았다.
+
+---
+
 ## 보안 후속 작업 + 회원 원장 검색 (2026-12-12, Claude Code)
 
 | 항목 | 현재 상태 |

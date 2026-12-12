@@ -52,4 +52,5 @@
 - 감사 로그: Cloudflare 대시보드 → 계정 → Manage Account → Audit Logs. 기간을 토큰이 노출된 시점(2026-12-12 오전)부터 지금까지로 잡는다. 행위자가 API 토큰인 항목 중 Workers 스크립트·버전·배포, Pages 배포, 시크릿·환경 변수, 라우트·DNS, API 토큰·멤버 변경을 본다.
 - 배포 기록 대조: Workers → `reset-edu-kakao-auth`와 `resetedu-home-card-release` → Deployments, Pages → `zzang1` → Deployments. 목록을 `docs/production-releases.md`와 비교한다. 2026-12-12 확인 결과(읽기 전용): API Worker 최신 버전은 `076886bb`(이번 배포)와 `97add7ca`(12-09)이고 기록과 일치. 라우터 최신 버전은 `205aaa19`(12-10)이고 기록과 일치. 모르는 버전 없음. Pages 목록은 대시보드에서 확인 필요.
 - 토큰 사용 기록: 내 프로필 → API 토큰에서 각 토큰의 최근 사용 시각을 본다.
-- 토큰 재발급(Roll) 후 `python3 scripts/cloudflare-deploy.py register`로 다시 등록한다. 재발급 전까지 노출된 값은 유효하다.
+- 토큰 재발급(Roll) 후 `python3 scripts/cloudflare-deploy.py register --only workers` 또는 `--only pages`로 바꾼 토큰만 다시 등록한다(둘 다 바꿨으면 `--only` 없이). 재발급 전까지 노출된 값은 유효하다.
+- 2026-12-12 등록 401 수정: 등록 스크립트가 계정 토큰 검증 주소만 써서 사용자 토큰이 401로 거부됐다. 이제 사용자 토큰 검증 주소도 시도한다. 실패해도 기존 저장 파일은 바뀌지 않는다.

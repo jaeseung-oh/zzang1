@@ -37,43 +37,88 @@ class NoRedirect(HTTPRedirectHandler):
         return None
 
 
-def register(account, worker, project):
-    if not re.fullmatch(r"[a-fA-F0-9]{32}", account):
-        raise RegistrationError("Cloudflare 계정 ID 형식을 확인하세요.")
-    opener = build_opener(ProxyHandler({}), NoRedirect())
-    base = f"https://api.cloudflare.com/client/v4/accounts/{account}"
+API_BASE = "https://api.cloudflare.com/client/v4"
+TOKEN_KINDS = ("workers", "pages")
 
-    def get(token, path, label):
-        request = Request(base + path, headers={"Authorization": "Bearer " + token})
+
+def describe_token_input(token):
+    """Explain a malformed token without revealing any of its characters."""
+    if token.lower().startswith("bearer "):
+        return "앞의 'Bearer '를 빼고 토큰 원문만 입력하세요."
+    if token[:1] in "\"'" or token[-1:] in "\"'":
+        return "따옴표 없이 토큰 원문만 입력하세요."
+    if any(character.isspace() for character in token):
+        return "토큰 중간에 공백이나 줄바꿈이 들어갔습니다. 한 줄로 다시 복사해 입력하세요."
+    if not token:
+        return "입력된 토큰이 없습니다."
+    return f"토큰에 허용되지 않는 문자가 있습니다(입력 길이 {len(token)}자). 토큰 원문만 다시 복사하세요."
+
+
+def cloudflare_get(opener, url, token):
+    """Return (HTTP status, parsed body or None). Never includes the token in any result."""
+    request = Request(url, headers={"Authorization": "Bearer " + token})
+    try:
+        with opener.open(request, timeout=15) as response:
+            return response.status, json.load(response)
+    except HTTPError as error:
         try:
-            with opener.open(request, timeout=15) as response:
-                data = json.load(response)
-        except HTTPError as error:
-            raise RegistrationError(f"{label} 실패 (HTTP {error.code}).") from None
-        if data.get("success") is not True:
-            raise RegistrationError(f"{label} 실패.")
-        return data.get("result")
+            body = json.load(error)
+        except (ValueError, OSError):
+            body = None
+        return error.code, body
+    except (OSError, ValueError):
+        return None, None
 
-    paths = {
-        "workers": f"/workers/scripts/{quote(worker, safe='')}/deployments",
-        "pages": f"/pages/projects/{quote(project, safe='')}",
-    }
-    credentials = {"account_id": account}
-    warnings.simplefilter("error", getpass.GetPassWarning)
-    with open("/dev/tty", "w") as terminal:
-        for kind, path in paths.items():
-            token = getpass.getpass(f"{kind} 토큰: ", stream=terminal).strip()
-            if not TOKEN_PATTERN.fullmatch(token):
-                raise RegistrationError("토큰 원문 형식을 확인하세요.")
-            if token == credentials.get("workers"):
-                raise RegistrationError("Pages용으로 발급한 별도 토큰을 입력하세요.")
-            result = get(token, "/tokens/verify", f"{kind} 인증")
+
+def error_codes(body):
+    if not isinstance(body, dict):
+        return ""
+    codes = [str(item.get("code")) for item in body.get("errors") or [] if isinstance(item, dict)]
+    return f", Cloudflare 오류 코드 {'/'.join(codes)}" if codes else ""
+
+
+def verify_token(opener, account, token, kind):
+    """Verify an account-owned token first, then a user-owned token (My Profile > API Tokens)."""
+    attempts = (
+        ("계정 API 토큰", f"{API_BASE}/accounts/{account}/tokens/verify"),
+        ("사용자 API 토큰", f"{API_BASE}/user/tokens/verify"),
+    )
+    failures = []
+    for token_type, url in attempts:
+        status, body = cloudflare_get(opener, url, token)
+        if status == 200 and isinstance(body, dict) and body.get("success") is True:
+            result = body.get("result")
             if not isinstance(result, dict) or result.get("status") != "active":
-                raise RegistrationError(f"{kind} 토큰이 활성 상태가 아닙니다.")
-            get(token, path, f"{kind} 리소스 조회")
-            credentials[kind] = token
-            print(f"{kind} 토큰 활성 상태 및 리소스 조회 권한 확인.", flush=True)
+                raise RegistrationError(f"{kind} 토큰({token_type})이 활성 상태가 아닙니다. 대시보드에서 상태를 확인하세요.")
+            return token_type
+        failures.append(f"{token_type} 검증 HTTP {status if status is not None else '연결 실패'}{error_codes(body)}")
+        if status is None:
+            break
+    raise RegistrationError(
+        f"{kind} 토큰 인증 실패 ({'; '.join(failures)}). "
+        "Roll 직후 새로 표시된 값을 전부 복사했는지, Roll 전의 값을 넣지 않았는지 확인하세요."
+    )
 
+
+def read_stored_credentials(account):
+    if CREDENTIALS.is_symlink() or not CREDENTIALS.is_file():
+        raise RegistrationError("저장된 토큰이 없습니다. --only 없이 두 토큰을 모두 등록하세요.")
+    info = CREDENTIALS.stat()
+    if info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o600:
+        raise RegistrationError("자격 증명 파일의 소유권과 권한 600을 확인하세요.")
+    try:
+        stored = json.loads(CREDENTIALS.read_text())
+    except ValueError:
+        raise RegistrationError("저장된 자격 증명 파일을 읽을 수 없습니다. --only 없이 다시 등록하세요.") from None
+    if not isinstance(stored, dict) or stored.get("account_id") != account:
+        raise RegistrationError("저장된 계정 ID가 다릅니다. --only 없이 두 토큰을 모두 등록하세요.")
+    for kind in TOKEN_KINDS:
+        if not isinstance(stored.get(kind), str) or not TOKEN_PATTERN.fullmatch(stored[kind]):
+            raise RegistrationError("저장된 자격 증명 형식이 올바르지 않습니다. --only 없이 다시 등록하세요.")
+    return stored
+
+
+def save_credentials(credentials):
     os.umask(0o077)
     DIRECTORY.mkdir(mode=0o700, parents=True, exist_ok=True)
     if DIRECTORY.is_symlink() or DIRECTORY.stat().st_uid != os.getuid():
@@ -87,7 +132,54 @@ def register(account, worker, project):
             os.replace(pending, CREDENTIALS)
         finally:
             pending.unlink(missing_ok=True)
-    print("두 토큰을 저장했습니다. 운영 배포는 실행하지 않았습니다.")
+
+
+def register(account, worker, project, only=None, read_token=None):
+    """Check each entered token and store the file only when every check passed.
+
+    A failed check leaves the existing credentials file untouched.
+    """
+    if not re.fullmatch(r"[a-fA-F0-9]{32}", account):
+        raise RegistrationError("Cloudflare 계정 ID 형식을 확인하세요.")
+    opener = build_opener(ProxyHandler({}), NoRedirect())
+    paths = {
+        "workers": f"/workers/scripts/{quote(worker, safe='')}/deployments",
+        "pages": f"/pages/projects/{quote(project, safe='')}",
+    }
+    kinds = (only,) if only else TOKEN_KINDS
+    credentials = dict(read_stored_credentials(account)) if only else {"account_id": account}
+
+    def check(kind, token):
+        token = token.strip()
+        if not TOKEN_PATTERN.fullmatch(token):
+            raise RegistrationError(f"{kind} 토큰 형식 오류: {describe_token_input(token)}")
+        other = credentials.get("pages" if kind == "workers" else "workers")
+        if token == other:
+            raise RegistrationError("Workers용과 Pages용은 서로 다른 토큰이어야 합니다.")
+        if only and token == credentials.get(kind):
+            raise RegistrationError(f"이미 저장된 {kind} 토큰과 같습니다. Roll 후 새로 표시된 값을 입력하세요.")
+        token_type = verify_token(opener, account, token, kind)
+        status, body = cloudflare_get(opener, f"{API_BASE}/accounts/{account}{paths[kind]}", token)
+        if status != 200 or not isinstance(body, dict) or body.get("success") is not True:
+            raise RegistrationError(
+                f"{kind} 토큰은 유효하지만({token_type}) 리소스 조회 실패 "
+                f"(HTTP {status if status is not None else '연결 실패'}{error_codes(body)}). 토큰 권한과 계정 범위를 확인하세요."
+            )
+        credentials[kind] = token
+        print(f"{kind} 토큰 확인: {token_type}, 활성 상태, 리소스 조회 권한 있음.", flush=True)
+
+    if read_token is None:
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        with open("/dev/tty", "w") as terminal:
+            for kind in kinds:
+                check(kind, getpass.getpass(f"{kind} 토큰 (입력 내용은 보이지 않습니다): ", stream=terminal))
+    else:
+        for kind in kinds:
+            check(kind, read_token(kind))
+
+    save_credentials(credentials)
+    names = " ".join(kinds)
+    print(f"{names} 토큰을 저장했습니다. 운영 배포는 실행하지 않았습니다.")
 
 
 def git_output(*args):
@@ -554,6 +646,8 @@ def main():
     registration.add_argument("--account", default=ACCOUNT_ID)
     registration.add_argument("--worker", default="reset-edu-kakao-auth")
     registration.add_argument("--project", default="zzang1")
+    registration.add_argument("--only", choices=("workers", "pages"),
+                              help="Replace one token and keep the other stored token")
     for sub in ("workers", "pages"):
         commands.add_parser(sub).add_argument("--rollback-id", required=True)
     for sub in ("workers", "pages"):
@@ -575,7 +669,7 @@ def main():
     worker_action.add_argument("--promote-version", help="Promote an uploaded Worker version without changing triggers")
     options = parser.parse_args()
     if options.command == "register":
-        register(options.account, options.worker, options.project)
+        register(options.account, options.worker, options.project, options.only)
     elif options.command == "prepare-pages":
         prepared_pages(options.release_dir.resolve(), options.general_release_id, options.prison_release_id)
     elif options.command == "worker-versions":
