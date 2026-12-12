@@ -2100,7 +2100,8 @@ function getAdminEmailsFromEnvValue(env) {
 }
 
 function isWorkerAdminUser(user, env) {
-    return Boolean(user?.email && getAdminEmailsFromEnvValue(env).includes(String(user.email).toLowerCase()));
+    // An unverified address can be typed by anyone at sign-up: only a verified one proves admin identity.
+    return Boolean(user?.email && user.emailVerified === true && getAdminEmailsFromEnvValue(env).includes(String(user.email).toLowerCase()));
 }
 
 function maskLogIdentifier(value) {
@@ -8162,7 +8163,7 @@ async function requireFirebaseAdmin(request, env) {
     if (!idToken) throw new Error("로그인이 필요합니다.");
     const user = await verifyFirebaseIdToken(idToken, env);
     const adminEmails = getAdminEmailsFromEnv(env);
-    const emailAllowed = adminEmails.includes(String(user.email || "").toLowerCase());
+    const emailAllowed = user.emailVerified === true && adminEmails.includes(String(user.email || "").toLowerCase());
     const profile = await firestoreGetData(env, "users", user.uid).catch((error) => error.status === 404 ? null : Promise.reject(error));
     const role = String(profile?.role || profile?.adminRole || "").toLowerCase();
     const roleAllowed = ["admin", "superadmin", "operator", "viewer"].includes(role);
@@ -9388,7 +9389,7 @@ async function handleAdminCertificateIssue(request, env, corsHeaders) {
 
 async function handleAdminPayments(request, env, corsHeaders) {
     const providedKey = request.headers.get('x-admin-key') || '';
-    if (!env.ADMIN_API_KEY || providedKey !== env.ADMIN_API_KEY) {
+    if (!env.ADMIN_API_KEY || !timingSafeEqual(String(providedKey), String(env.ADMIN_API_KEY))) {
         return json({ message: '관리자 확인 키가 올바르지 않습니다.', code: 'ADMIN_FORBIDDEN' }, 403, corsHeaders);
     }
     const payments = await firestoreListLimited(env, 'payments', { pageSize: 30, orderBy: 'createdAt desc' });
