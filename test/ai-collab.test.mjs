@@ -91,6 +91,47 @@ test("dangerous commands are blocked; quoted text and ordinary commands are not"
   for (const command of allowed) assert.equal(hook(work, "claude", "PreToolUse", { session_id: "s1", ...bash(command) }).code, 0, `should allow: ${command}`);
 });
 
+test("credential files cannot be read by any command or file tool; metadata checks stay possible", () => {
+  const { work } = makeRepo();
+  const home = process.env.HOME;
+  const cf = "~/.config/resetedu/cloudflare";
+  const deniedCmds = [
+    `python3 -c "print(open('/home/u/.config/resetedu/cloudflare/deploy.json').read())"`,
+    `node -e "console.log(require('fs').readFileSync(process.env.HOME+'/.config/resetedu/cloudflare/deploy.json','utf8'))"`,
+    `jq . ${cf}/deploy.json`,
+    `grep -r token ${cf}`,
+    `base64 < ${cf}/deploy.json`,
+    `cp ${cf}/deploy.json /tmp/x`,
+    `sed -n 1p "$HOME/.config/resetedu/cloudflare/deploy.json"`,
+    "awk 1 ~/.codex/auth.json",
+    `ls ${cf} && cat ${cf}/deploy.json`,
+  ];
+  for (const command of deniedCmds) {
+    const r = hook(work, "claude", "PreToolUse", { session_id: "s1", ...bash(command) });
+    assert.equal(r.code, 2, `should block: ${command}`);
+    assert.match(r.stderr, /인증정보/);
+  }
+  const deniedTools = [
+    { tool_name: "Read", tool_input: { file_path: `${home}/.config/resetedu/cloudflare/deploy.json` } },
+    { tool_name: "Read", tool_input: { file_path: "~/.codex/auth.json" } },
+    { tool_name: "Grep", tool_input: { pattern: "token", path: `${home}/.config` } },
+    { tool_name: "Grep", tool_input: { pattern: "token", path: home } },
+    { tool_name: "Write", tool_input: { file_path: `${home}/.config/resetedu/cloudflare/deploy.json`, content: "{}" } },
+  ];
+  for (const input of deniedTools) assert.equal(hook(work, "claude", "PreToolUse", { session_id: "s1", ...input }).code, 2, JSON.stringify(input));
+  const allowedCmds = [`ls -l ${cf}`, `stat -c %a ${cf}/deploy.json`, `chmod 600 ${cf}/deploy.json`, `test -f ${cf}/deploy.json`, "python3 scripts/cloudflare-deploy.py --help"];
+  for (const command of allowedCmds) assert.equal(hook(work, "claude", "PreToolUse", { session_id: "s1", ...bash(command) }).code, 0, `should allow: ${command}`);
+  const allowedTools = [
+    { tool_name: "Read", tool_input: { file_path: path.join(work, "README.md") } },
+    { tool_name: "Grep", tool_input: { pattern: "token", path: work } },
+  ];
+  for (const input of allowedTools) assert.equal(hook(work, "claude", "PreToolUse", { session_id: "s1", ...input }).code, 0, JSON.stringify(input));
+  const claude = JSON.parse(fs.readFileSync(path.join(REPO, ".claude/settings.json"), "utf8"));
+  assert.match(claude.hooks.PreToolUse[0].matcher, /Read/);
+  assert.match(claude.hooks.PreToolUse[0].matcher, /Grep/);
+  assert.ok(claude.permissions.deny.some((r) => r.includes("resetedu/cloudflare")));
+});
+
 test("two live sessions cannot edit the same checkout; reading stays possible", () => {
   const { work } = makeRepo();
   const claudePid = liveProcess();

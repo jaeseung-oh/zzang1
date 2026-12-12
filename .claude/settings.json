@@ -24,7 +24,7 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit",
+        "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Read|Grep|Glob",
         "hooks": [
           {
             "type": "command",
@@ -79,6 +79,17 @@
           }
         ]
       }
+    ]
+  },
+  "permissions": {
+    "deny": [
+      "Read(~/.config/resetedu/cloudflare/**)",
+      "Edit(~/.config/resetedu/cloudflare/**)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.config/gcloud/**)",
+      "Read(~/.wrangler/config/**)",
+      "Read(**/.dev.vars)"
     ]
   }
 }

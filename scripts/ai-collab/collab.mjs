@@ -456,9 +456,33 @@ const DANGEROUS = [
   [/\bgit\s+branch\s+-D\b/, "브랜치 강제 삭제"],
   [/\brm\s+-[a-zA-Z]*r[a-zA-Z]*\s+(-[a-zA-Z]+\s+)*(\/|~|\$HOME|\.|\.\/?|\.git|\*)(\s|$)/, "작업 트리·홈 디렉터리 일괄 삭제"],
   [/\bfirebase\s+firestore:delete\b|\bfirebase\s+database:remove\b/, "운영 데이터 삭제"],
-  [/\b(cat|less|more|head|tail|bat|nl|strings|xxd|od)\b[^;&|]*(resetedu\/cloudflare\/|\.codex\/auth\.json|\.claude\/\.credentials|\.config\/gcloud\/)/, "인증정보 출력"],
   [/--dangerously-(skip-permissions|bypass-approvals-and-sandbox|bypass-hook-trust)/, "권한·샌드박스 우회 플래그"],
 ];
+// Credential stores. Any command or file tool that names one is refused, whatever the reader
+// (cat, python, node, grep, jq, base64, cp ...): only the deploy wrapper reads them, by itself.
+const SECRET_PATH = /resetedu\/cloudflare(\/|\b|$)|\.codex\/auth\.json|\.claude\/\.credentials|\.config\/gcloud(\/|\b|$)|\.wrangler\/config|\.dev\.vars\b/;
+// Metadata only: listing, permissions and existence tests never print contents.
+const SECRET_META_ONLY = /^\s*(ls|stat|chmod|test|\[)\b[^;&|<>`$()]*$/;
+const SECRET_DENY = "[ai-collab] 보안 위험 차단: 인증정보 파일(배포 토큰 등)은 어떤 방법으로도 읽거나 복사하지 않습니다. 토큰 상태는 'python3 scripts/cloudflare-deploy.py register'가 값 표시 없이 확인합니다.";
+const HOME_DIR = process.env.HOME || "";
+const SECRET_DIRS = HOME_DIR ? [".config/resetedu/cloudflare", ".codex", ".claude", ".config/gcloud", ".wrangler"].map((d) => path.join(HOME_DIR, d)) : [];
+
+/** True when a file tool path is a credential store or a folder a search would walk into one from. */
+export function touchesSecretPath(p) {
+  const raw = String(p || "");
+  if (!raw) return false;
+  const abs = path.resolve(raw.replace(/^~(?=\/|$)/, HOME_DIR));
+  if (SECRET_PATH.test(abs)) return true;
+  return false;
+}
+function searchReachesSecret(p) {
+  const raw = String(p || "");
+  if (!raw) return false;
+  const abs = path.resolve(raw.replace(/^~(?=\/|$)/, HOME_DIR));
+  if (touchesSecretPath(abs)) return true;
+  return SECRET_DIRS.some((d) => d === abs || d.startsWith(abs + path.sep));
+}
+
 const CHILD_FORBIDDEN = [
   [/\bgit\s+push\b/, "위임 실행 중 push"],
   [/\bcf:deploy|cloudflare-deploy\.py\s+(workers|pages|prepare-pages)|\bwrangler\s+(deploy|pages\s+deploy|versions\s+deploy)\b/, "위임 실행 중 운영 배포"],
@@ -478,6 +502,8 @@ function stripQuoted(cmd) {
 export function checkCommand(command) {
   const raw = String(command || "");
   const cmd = stripQuoted(raw);
+  // Checked on the raw text: a quoted path is still read by the command around it.
+  if (SECRET_PATH.test(raw) && !SECRET_META_ONLY.test(raw)) return { deny: SECRET_DENY };
   if (/collab\.mjs\s+lock\s+takeover\b/.test(cmd)) return { deny: "작업 소유권 강제 인계는 사용자가 직접 '! node scripts/ai-collab/collab.mjs lock takeover --yes'로만 실행합니다." };
   for (const [re, label] of DANGEROUS) if (re.test(cmd)) return { deny: `[ai-collab] 데이터 손실·보안 위험 명령 차단: ${label}. AGENTS.md 규칙상 자동 실행하지 않습니다. 꼭 필요하면 사용자에게 이유와 대상을 보고하고 사용자가 직접 실행하게 하세요.` };
   if (Number(process.env.AI_COLLAB_DEPTH || 0) >= 1) {
@@ -601,6 +627,10 @@ export function handleHook(ai, event, input) {
         }
         return {};
       }
+      const ti = input.tool_input || {};
+      if (/^(Read|NotebookRead|view|read_file)$/.test(tool) && (touchesSecretPath(ti.file_path) || touchesSecretPath(ti.path))) return { deny: SECRET_DENY };
+      if (/^(Grep|Glob|grep|search)$/.test(tool) && (searchReachesSecret(ti.path) || SECRET_PATH.test(String(ti.pattern || "") + String(ti.glob || "")))) return { deny: SECRET_DENY };
+      if (EDIT_TOOLS.test(tool) && (touchesSecretPath(ti.file_path) || touchesSecretPath(ti.notebook_path))) return { deny: SECRET_DENY };
       if (EDIT_TOOLS.test(tool)) {
         if (process.env.AI_COLLAB_MODE === "readonly") return { deny: "[ai-collab] 읽기 전용 위임 작업에서는 파일을 수정할 수 없습니다. 제안할 변경을 결과에 적어 주세요." };
         const r = ensureEditLock(me);
