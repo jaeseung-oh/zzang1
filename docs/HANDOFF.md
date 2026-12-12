@@ -20,7 +20,13 @@
 - 모든 검사를 통과해야만 파일을 바꾼다(원자적 교체). 실패하면 기존 파일을 그대로 둔다. 테스트로 확인했다.
 - 테스트: `test/test_cloudflare_register.py`(9개, Cloudflare API는 모의 응답으로 대체), `test/cloudflare-register.test.mjs`로 `npm test`에 포함.
 
+### 추가 확인: Roll한 토큰은 Stream 토큰이었음
+- 사용자가 Roll한 "관리자토"는 Stream(Media) 권한만 있는 토큰이었다. 배포 토큰이 아니라서 등록이 실패했다. 노출된 배포 토큰 2개는 아직 Roll 전이다.
+- Stream 토큰은 운영 API Worker 시크릿 `CLOUDFLARE_STREAM_API_TOKEN`으로 수강실·관리자 강의 영상 재생(`/api/stream/token`)과 업로드에 쓰인다. 이 시크릿이 옛 값이면 영상 재생이 실패한다(4xx는 대체 재생 없음). 사용자가 대시보드에서 시크릿을 교체해야 한다. 교체하면 새 Worker 버전이 바로 배포된다.
+- 등록 스크립트: 배포 권한 없는 토큰은 "배포 권한이 없습니다(Stream 등 다른 용도일 수 있음)"로 거부. 토큰 용도 표는 `docs/SECURITY_LOG.md`.
+
 ### 미완료 (사용자 작업)
+- Stream 시크릿 교체 후 수강실 영상 재생 확인, 새 Worker 버전 ID를 production-releases.md에 기록.
 - 사용자가 터미널에서 `python3 scripts/cloudflare-deploy.py register --only <workers|pages>`로 새 토큰을 등록해야 한다. 나머지 토큰도 Roll한 뒤 같은 방법으로 등록한다.
 - 이전 세션이 남긴 미커밋 파일(스테이징된 키워드 CSV, `project_files.txt`)은 손대지 않았다.
 

@@ -118,7 +118,8 @@ class RegisterTest(unittest.TestCase):
         self.store(old)
         with self.assertRaises(ERROR) as caught:
             self.run_register(FakeOpener({OTHER, USER}, set(), {USER}), {"workers": USER, "pages": OTHER})
-        self.assertIn("리소스 조회 실패", str(caught.exception))
+        self.assertIn("배포 권한이 없습니다", str(caught.exception))
+        self.assertIn("Stream", str(caught.exception))
         self.assertEqual(json.loads(self.path.read_text()), old)
 
     def test_only_replaces_one_token_and_keeps_the_other(self):

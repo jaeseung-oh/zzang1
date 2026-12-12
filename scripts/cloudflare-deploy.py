@@ -160,6 +160,11 @@ def register(account, worker, project, only=None, read_token=None):
             raise RegistrationError(f"이미 저장된 {kind} 토큰과 같습니다. Roll 후 새로 표시된 값을 입력하세요.")
         token_type = verify_token(opener, account, token, kind)
         status, body = cloudflare_get(opener, f"{API_BASE}/accounts/{account}{paths[kind]}", token)
+        if status in (401, 403):
+            raise RegistrationError(
+                f"{kind} 토큰은 유효하지만({token_type}) {kind} 배포 권한이 없습니다 (HTTP {status}{error_codes(body)}). "
+                "Stream(영상)용 등 다른 용도의 토큰일 수 있습니다. 배포용 토큰을 입력하세요. 저장된 토큰은 바뀌지 않았습니다."
+            )
         if status != 200 or not isinstance(body, dict) or body.get("success") is not True:
             raise RegistrationError(
                 f"{kind} 토큰은 유효하지만({token_type}) 리소스 조회 실패 "

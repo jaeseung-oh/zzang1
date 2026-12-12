@@ -2,6 +2,20 @@
 
 보안 관련 변경, 점검, 남은 조치를 날짜순(최신이 위)으로 기록한다. 토큰 값이나 인증정보는 절대 적지 않는다.
 
+## Cloudflare 토큰 용도 구분 (2026-12-12 기준)
+
+값은 적지 않는다. 용도가 다른 토큰을 섞어 등록하지 않는다.
+
+| 토큰 | 권한 | 쓰는 곳 | 저장 위치 | 바꾸는 방법 |
+|---|---|---|---|---|
+| Workers 배포 | Workers 스크립트 편집 | API Worker·라우터 배포 | 작업 공간 배포 자격 증명 파일의 `workers` 항목 | `python3 scripts/cloudflare-deploy.py register --only workers` |
+| Pages 배포 | Pages 편집 | 홈페이지 `zzang1` 배포 | 같은 파일의 `pages` 항목 | `register --only pages` |
+| Stream(영상) | Stream 편집(Media) | 운영 API Worker `reset-edu-kakao-auth`의 `/api/stream/token`(수강실·관리자 강의 영상 재생용 서명 토큰), `/api/stream/direct-upload` | Worker 시크릿 `CLOUDFLARE_STREAM_API_TOKEN`(Cloudflare에만 있음. 저장소·작업 공간에는 없음) | 대시보드 Worker → Settings → Variables and Secrets에서 값 교체(새 Worker 버전이 바로 배포됨) |
+
+- Stream 토큰이 무효가 되면 `/api/stream/token`이 Cloudflare의 4xx를 그대로 돌려줘 수강실 영상이 재생되지 않는다. 대체 재생은 Cloudflare 5xx일 때만 동작한다.
+- 2026-12-12: 사용자가 Stream 토큰("관리자토")을 Roll했다. 이 시점에 노출된 배포 토큰 2개는 아직 Roll 전이다(Workers 토큰으로 읽기 전용 조회 성공, 운영 버전 `076886bb`).
+- 등록 스크립트는 배포 권한이 없는 토큰(예: Stream 토큰)을 넣으면 "배포 권한이 없습니다"로 거부하고, 저장된 토큰은 바꾸지 않는다.
+
 ## 2026-12-12 관리자 권한 강화와 토큰 노출 대응 (Claude Code)
 
 ### 배경
