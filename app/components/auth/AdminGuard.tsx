@@ -12,7 +12,8 @@ export function AdminGuard({ children }: { children: React.ReactNode }) {
     const check = async () => {
       try {
         const user = await requireAuthenticatedUser();
-        if (!cancelled) setState(isSuperAdmin(user) ? "allowed" : "denied");
+        // Same rule as the API Worker: the admin email must be verified.
+        if (!cancelled) setState(user.emailVerified === true && isSuperAdmin(user) ? "allowed" : "denied");
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
         if (!cancelled) setState(message === "AUTH_LOGIN_REQUIRED" ? "login" : "denied");

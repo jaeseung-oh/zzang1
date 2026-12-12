@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import { signOut } from "firebase/auth";
-import { useEffect, useMemo, useState } from "react";
+import { onAuthStateChanged, signOut, type User } from "firebase/auth";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { DUI_CBT_ADVANCED_COURSE_ID, allCourseCatalog, duiBasicModules, duiCbtAdvancedModules, getCourseModules, managedCourseCatalog } from "@/lib/course/catalog";
 import { duiPreventionCourseProduct, formatKrw } from "@/lib/course/product";
 import { APPLICATION_PRICES, applicationCourseCategories, getApplicationProductDisplayName, isCounselingProductId } from "@/lib/course/application-products";
@@ -61,7 +61,28 @@ const menu: Array<{ view: AdminMenuView; label: string; href: string; group: str
 ];
 
 const emptyData: AdminDataset = { authUsers: [], users: [], payments: [], purchases: [], orders: [], enrollments: [], certificates: [], progress: [], refundPolicies: [], adminLogs: [], paymentLogs: [], documentOutputLogs: [] };
-const adminDatasetCacheKey = "resetedu:admin-dataset:v16";
+const adminDatasetCachePrefix = "resetedu:admin-dataset:";
+const adminDatasetCacheKey = adminDatasetCachePrefix + "v17";
+const adminRoles = ["admin", "superadmin", "operator", "viewer"];
+// The UID that AdminGuard confirmed as an admin. Admin data is read and cached only for this UID.
+const AdminAccessContext = createContext("");
+
+// Same rule as the API Worker: an admin email counts only when Firebase marks it verified.
+function hasVerifiedAdminEmail(user: Pick<User, "email" | "emailVerified">) {
+  return user.emailVerified === true && isAdminEmail(user.email);
+}
+
+function clearAdminDatasetCache() {
+  if (typeof window === "undefined") return;
+  try {
+    for (let index = window.sessionStorage.length - 1; index >= 0; index -= 1) {
+      const key = window.sessionStorage.key(index);
+      if (key?.startsWith(adminDatasetCachePrefix)) window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // 캐시 삭제 실패는 화면 동작에 영향을 주지 않습니다.
+  }
+}
 const adminDatasetCacheTtlMs = 5 * 60_000;
 function warnAdminDataLoad(scope: string, error: unknown) {
   const message = error instanceof Error ? error.message : String(error || "unknown");
@@ -126,14 +147,14 @@ async function loadAdminDatasetFromWorker(view: AdminView, options?: { offset?: 
 }
 
 
-function getAdminDatasetCacheKey(view: AdminView) {
-  return adminDatasetCacheKey + ":" + view;
+function getAdminDatasetCacheKey(uid: string, view: AdminView) {
+  return adminDatasetCacheKey + ":" + uid + ":" + view;
 }
 
-function readAdminDatasetCache(view: AdminView) {
-  if (typeof window === "undefined") return null;
+function readAdminDatasetCache(uid: string, view: AdminView) {
+  if (typeof window === "undefined" || !uid) return null;
   try {
-    const raw = window.sessionStorage.getItem(getAdminDatasetCacheKey(view));
+    const raw = window.sessionStorage.getItem(getAdminDatasetCacheKey(uid, view));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as { savedAt?: number; data?: AdminDataset };
     if (!parsed.savedAt || !parsed.data || Date.now() - parsed.savedAt > adminDatasetCacheTtlMs) return null;
@@ -143,10 +164,10 @@ function readAdminDatasetCache(view: AdminView) {
   }
 }
 
-function writeAdminDatasetCache(view: AdminView, data: AdminDataset) {
-  if (typeof window === "undefined") return;
+function writeAdminDatasetCache(uid: string, view: AdminView, data: AdminDataset) {
+  if (typeof window === "undefined" || !uid) return;
   try {
-    window.sessionStorage.setItem(getAdminDatasetCacheKey(view), JSON.stringify({ savedAt: Date.now(), data }));
+    window.sessionStorage.setItem(getAdminDatasetCacheKey(uid, view), JSON.stringify({ savedAt: Date.now(), data }));
   } catch {
     // 관리자 캐시는 비용 절감용 보조 기능입니다.
   }
@@ -885,8 +906,9 @@ function usePagination<T>(items: T[], pageSize = 10) {
 function AdminGuard({ children, view }: { children: React.ReactNode; view: AdminView }) {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [allowed, setAllowed] = useState(false);
+  const [allowedUid, setAllowedUid] = useState("");
   const [checking, setChecking] = useState(true);
+  const allowed = Boolean(allowedUid);
 
   useEffect(() => {
     let cancelled = false;
@@ -899,9 +921,16 @@ function AdminGuard({ children, view }: { children: React.ReactNode; view: Admin
         const { db } = getFirebaseServices();
         const profileSnapshot = await getDoc(doc(db, "users", user.uid)).catch(() => null);
         const role = String(profileSnapshot?.data()?.role || profileSnapshot?.data()?.adminRole || "").toLowerCase();
-        setAllowed(isAdminEmail(resolvedEmail) || ["admin", "superadmin", "operator", "viewer"].includes(role));
+        if (cancelled) return;
+        if (hasVerifiedAdminEmail(user) || adminRoles.includes(role)) {
+          setAllowedUid(user.uid);
+        } else {
+          clearAdminDatasetCache();
+          setAllowedUid("");
+        }
       } catch (error) {
         if (cancelled) return;
+        clearAdminDatasetCache();
         const message = error instanceof Error ? error.message : "";
         if (message === "AUTH_LOGIN_REQUIRED") router.replace(`/login?next=/admin/${view === "dashboard" ? "dashboard" : view}`);
       } finally {
@@ -912,11 +941,23 @@ function AdminGuard({ children, view }: { children: React.ReactNode; view: Admin
     return () => { cancelled = true; };
   }, [router, view]);
 
+  // Sign-out or a switch to another account drops the cached admin data and closes the screen.
+  useEffect(() => {
+    if (!allowedUid) return undefined;
+    const { auth } = getFirebaseServices();
+    return onAuthStateChanged(auth, (user) => {
+      if (user?.uid === allowedUid) return;
+      clearAdminDatasetCache();
+      setAllowedUid("");
+      if (!user || user.isAnonymous) router.replace(`/login?next=/admin/${view === "dashboard" ? "dashboard" : view}`);
+    });
+  }, [allowedUid, router, view]);
+
   if (checking) return <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 text-[#0f172a]"><p className="rounded-xl border border-[#d7deea] bg-white px-5 py-4 text-sm font-semibold shadow-[0_18px_48px_rgba(15,23,42,0.08)]">관리자 권한을 확인하고 있습니다.</p></main>;
   if (!allowed) {
     return <main className="flex min-h-screen items-center justify-center bg-[#eef3f8] px-4 text-[#0f172a]"><section className="max-w-md rounded-xl border border-rose-200 bg-white p-6 text-center shadow-[0_18px_48px_rgba(15,23,42,0.08)]"><h1 className="text-2xl font-black text-rose-800">관리자 권한이 없습니다.</h1><p className="mt-3 text-sm leading-6 text-slate-600">관리자 계정으로 로그인한 경우에만 접근할 수 있습니다.</p><Link href="/" className="mt-5 inline-flex rounded-full bg-[#10213f] px-4 py-2 text-sm font-bold text-white">사이트로 이동</Link></section></main>;
   }
-  return <>{children}</>;
+  return <AdminAccessContext.Provider value={allowedUid}>{children}</AdminAccessContext.Provider>;
 }
 
 function AdminFrame({ children, email, view }: { children: React.ReactNode; email: string; view: AdminView }) {
@@ -943,7 +984,7 @@ function AdminFrame({ children, email, view }: { children: React.ReactNode; emai
               </div>
               <div className="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:flex-wrap">
                 <Link href="/" className="rounded-full border border-[#d7deea] bg-white px-3 py-2 text-center text-sm font-semibold text-[#10213f] sm:px-4">사이트로 돌아가기</Link>
-                <button type="button" onClick={() => void signOut(auth)} className="rounded-full bg-[#173968] px-3 py-2 text-sm font-bold text-white sm:px-4">로그아웃</button>
+                <button type="button" onClick={() => { clearAdminDatasetCache(); void signOut(auth); }} className="rounded-full bg-[#173968] px-3 py-2 text-sm font-bold text-white sm:px-4">로그아웃</button>
               </div>
             </div>
           </header>
@@ -1035,6 +1076,7 @@ function mergeAdminDataset(base: AdminDataset, patch: Partial<AdminDataset>): Ad
 
 function AdminContent({ view }: { view: AdminView }) {
   const searchParams = useSearchParams();
+  const accessUid = useContext(AdminAccessContext);
   const [email, setEmail] = useState("");
   const [uid, setUid] = useState("");
   const [data, setData] = useState<AdminDataset>(emptyData);
@@ -1050,18 +1092,22 @@ function AdminContent({ view }: { view: AdminView }) {
     setLoading(true);
     setError("");
     try {
+      // Check the signed-in account before any cached admin data is shown.
+      const user = await requireAuthenticatedUser();
+      if (!accessUid || user.uid !== accessUid) {
+        clearAdminDatasetCache();
+        throw new Error("관리자 권한이 없습니다.");
+      }
+      setEmail(user.email || "");
+      setUid(user.uid);
       if (!options?.force) {
-        const cached = readAdminDatasetCache(view);
+        const cached = readAdminDatasetCache(user.uid, view);
         if (cached) {
           setData(cached);
           setLoading(false);
           return;
         }
       }
-      const user = await requireAuthenticatedUser();
-      if (!isAdminEmail(user.email)) throw new Error("관리자 권한이 없습니다.");
-      setEmail(user.email || "");
-      setUid(user.uid);
       if (view === "memberStatus" || view === "supabaseLedger") {
         setData(emptyData);
         setLoadedDetailUids([]);
@@ -1070,7 +1116,7 @@ function AdminContent({ view }: { view: AdminView }) {
       const next = await loadAdminDatasetFromWorker(view);
       setData(next);
       setLoadedDetailUids([]);
-      writeAdminDatasetCache(view, next);
+      writeAdminDatasetCache(user.uid, view, next);
     } catch (loadError) {
       console.error(loadError);
       setError(formatAdminDataError(loadError));

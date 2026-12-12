@@ -57,7 +57,7 @@ export default function AdminLecturesPage() {
         }
 
         setAdminEmail(email);
-        setAdminAllowed(isAdminEmail(email));
+        setAdminAllowed(user.emailVerified === true && isAdminEmail(email));
       } catch (error) {
         const message = error instanceof Error ? error.message : "";
 

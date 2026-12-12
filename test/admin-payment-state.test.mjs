@@ -132,7 +132,7 @@ test('CASE 17 admin CRM list removes noisy completion/progress columns', () => {
 });
 
 test('CASE 18 admin CRM cache key is bumped after payment matching changes', () => {
-  assert.ok(adminSource.includes('resetedu:admin-dataset:v16'));
+  assert.ok(adminSource.includes('const adminDatasetCachePrefix = "resetedu:admin-dataset:"') && adminSource.includes('adminDatasetCachePrefix + "v17"'));
 });
 
 test('CASE 19 admin users CRM includes the same recent payment ledgers as payment management', () => {
