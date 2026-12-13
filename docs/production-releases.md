@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-13 Course page certificate guide, course titles, 80% lesson completion (general dec13cert)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-13 06:19:19 UTC (Claude Code), deployment `01b658ec-03f3-4ca2-9b4f-2d975302f7cb`. User request: Naver Powerlink ad relevance for "○○재범방지교육"/"○○수료증", and lessons complete at 80% watched. |
+| Source | General Pages `30c5e1fc2a40df211afd2c314c821b35cb23556b` (feature `8373216` + register test `-B` fix), router `4e095c1`, branch `main`, no tag. |
+| Scope | 21 course pages: "○○ 수료증 발급 안내" section, titles/descriptions "○○ 재범방지교육·수료증", Course JSON-LD `educationalCredentialAwarded`. Lesson completion threshold 95% → 80% (course room, progress service; Functions source only, not redeployed). FAQ wording. Checkout, payment success, prison, admin stay on their pinned origins. |
+| Build | `prepare-pages --general-release-id dec13cert`, Node 22.21.1, Next.js from lockfile, `NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_CONVERSION_LABEL=8QAaCN7_lMUdENTr1slE`, prefix `/__general-dec13cert`. Artifact SHA-256 `b17e3dca50ad0081ecca5fac194b08a3d66c46a75115a6bc7564ec051f5cb3c4`. Receipts in `~/.local/state/resetedu/release-evidence/dec13cert/`. |
+| Pages | `d3b53043-2afb-4783-9b6d-eb80a93c6350` (branch `general-dec13cert`). Production alias `4c92e156` unchanged. |
+| Workers | Router `4d98aa72-380c-4c19-8db5-9b81370aa621` 100% (alias `dec13cert`), 30 general asset origins (dec13cert added, others kept). API Worker unchanged. |
+| Tests | Static 476/476, browser 104/104 (0 skipped/flaky) in prepare. Live: 21 course pages × Ads-Naver/Yeti/mobile UA 63/63 (200, no redirect, guide present, dec13cert); `seo:live` 44 URLs 0 findings; route audit 24 checks exit 0 (2 `ERR_FAILED` console lines on every route incl. unchanged origins: blocked third-party requests in the audit); `/course-room/`, `/certificate/` on dec13cert. Not verified: real account 80% watch → completion → certificate; Naver ad index change. |
+| Rollback | Router `--promote-version 205aaa19-6ff8-4b58-9766-9e597227e9a8` (dec10nsu2). |
+
 ## 2026-12-12 API Worker: admin rights require a verified email
 
 | Field | Record |
