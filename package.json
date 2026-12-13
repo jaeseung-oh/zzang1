@@ -13,7 +13,8 @@
     "test": "node --test test/*.mjs",
     "test:browser": "playwright test",
     "seo:check": "node scripts/seo-audit.mjs out",
-    "seo:live": "node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md"
+    "seo:live": "node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md",
+    "seo:render": "node scripts/seo-render-audit.mjs https://resetedu.kr"
   },
   "dependencies": {
     "@portone/browser-sdk": "^0.1.8",

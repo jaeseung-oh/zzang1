@@ -131,6 +131,19 @@ for (const path of ["/", "/courses/dui-prevention/", "/prison-education/", "/col
   adChecks.push(`| ${path}?utm_source=…&n_media=…&gclid=… | ${page.status} | ${cell(canonical)} | ${ok ? "OK" : "CHECK"} |`);
 }
 
+// One address per page: http and www must answer with a permanent redirect to the https apex.
+// A 200 there serves a second copy (www currently shows an older build) that Naver counts separately.
+const hostRows = [];
+for (const path of ["/", "/courses/", "/courses/dui-prevention/", "/columns/", "/family-education/"]) {
+  for (const host of ["http://resetedu.kr", "https://www.resetedu.kr", "http://www.resetedu.kr"]) {
+    const page = await get(host + path, "HEAD");
+    const location = page.headers.get("location") || "";
+    const ok = [301, 308].includes(page.status) && location === origin + path;
+    if (!ok) problems.push(`${host}${path}: status ${page.status}${location ? ` -> ${location}` : ""} (expected 301 to ${origin}${path})`);
+    hostRows.push(`| ${host}${path} | ${page.status} | ${cell(location || "-")} | ${ok ? "OK" : "CHECK"} |`);
+  }
+}
+
 // Private pages must keep blocking indexing; preview addresses must stay noindex.
 const privateRows = [];
 for (const path of privatePaths) {
@@ -174,6 +187,12 @@ ${rows.join("\n")}
 | 요청 URL | 상태 | Canonical | 결과 |
 |---|---|---|---|
 ${adChecks.join("\n")}
+
+## http·www 주소 정규화
+
+| 요청 URL | 상태 | Location | 결과 |
+|---|---|---|---|
+${hostRows.join("\n")}
 
 ## 비공개 페이지 색인 차단 유지
 
