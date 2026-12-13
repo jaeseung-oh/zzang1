@@ -4,6 +4,28 @@
 
 ---
 
+## 네이버 서치어드바이저 진단 대응 (2026-12-13, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 일반 dec13seo (Pages `0af55ae0`), 라우터 `faef5e51` 100% (2026-12-13 09:27 UTC). 소스 `5e0c860`, 라우터 설정 `d5caaa8`. 되돌리기 `--promote-version 4d98aa72-380c-4c19-8db5-9b81370aa621` |
+| 최신 커밋 | 이 문서와 같은 커밋(main) |
+| 테스트 | `npm test` 485/485(Node 22.21.1), `tsc --noEmit` 통과, prepare-pages 브라우저 104/104, 운영 `seo:live` 공개 44개 0건(www 10건은 운영자 작업), `seo:render` 0건, 경로 점검 24/24 |
+| 보고서 | `docs/investigations/2026-12-13-naver-search-advisor-seo-audit.md` |
+### 완료
+- 운영 전수 실측(약 160 URL, Yeti UA, PC·모바일 렌더링). 공개 사이트맵 44개는 원래 정상이었고, 문제는 www 사본(예전 빌드), http 200, 사이트맵 밖 보조 페이지(기본 title·noindex 누락), PC·모바일 이중 H1이었다.
+- 수정·배포: 보조·비공개 14개 경로 고유 title·description, 보조 4곳 noindex, 로그인·가입·수강신청 H1 1개, 라우터 http→https 301, 수용자 결제완료 400에 noindex. Codex 검토에서 나온 `//host` 오픈 리디렉션을 고쳤다(`4432da1`, 기존 www 분기에도 있던 결함).
+- 재발 방지: `seo:check`가 모든 빌드 페이지를 검사하고 prepare-pages에 포함됐다. `seo:live`에 http·www 검사를 추가했고 `seo:render`를 새로 만들었다.
+- 사용자 지시: 광고 연관지수·클릭지수 작업(`8373216`)은 건드리지 않았다(과정 페이지 소스 변경 없음 확인).
+### 미완료
+- www: Cloudflare 대시보드에서 라우터에 경로 `www.resetedu.kr/*`를 추가해야 한다(토큰 권한 없음, 운영자 작업). 그 전까지 www는 예전 빌드를 보여 준다.
+- 결제·결제완료·수용자교육·관리자 화면은 고정 빌드라 새 title이 미반영 상태다(모두 noindex, 소스에만 반영).
+- Codex 지적 중 보류: 로그인 화면은 모바일에서 보이는 제목이 H2다(접근성, noindex 페이지). 관리자 하위 페이지는 같은 title을 공유한다(noindex).
+- 네이버 재수집·진단 반영은 미확인(사용자 할 일은 보고서 6절).
+- 이 작업공간의 `/home` 디스크가 부족하다(빌드 중 ENOSPC). `.next/cache`를 비웠다. 릴리스는 /tmp 스크래치 클론에서 했다.
+
+---
+
 ## 과정 페이지 수료증 키워드 대응 + 강의 완료 기준 80% (2026-12-13, Claude Code)
 
 | 항목 | 현재 상태 |

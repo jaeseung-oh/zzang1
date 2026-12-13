@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-13 Naver Search Advisor fixes: titles, noindex, single H1, http→https (general dec13seo)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-13 09:27:34 UTC (Claude Code), deployment `d94e740f-9f9b-4871-b580-69c9b3241004`. User request: Naver Search Advisor findings (duplicate title/description, multiple H1, noindex, inaccessible page, alt). |
+| Source | General Pages `5e0c86065e4204bd8af989c513e055a2cd046224`, router `d5caaa8` (includes `4432da1` redirect host fix), branch `main`, no tag. |
+| Scope | Own title/description for private and utility routes; noindex for `/education-documents/`, `/family-education/documents/`, `/print/`, `certificate.html`; one H1 on login/signup/course application (hidden copy → H2, same classes). Router: plain-http apex GET/HEAD 301 to https; redirect target host fixed for `//host` paths; prison payment return without payment number keeps 400 + `X-Robots-Tag: noindex, nofollow`. Course pages (ad relevance work `8373216`) unchanged. Checkout, payment success, prison, admin stay on their pinned origins (their new titles are source-only). |
+| Build | `prepare-pages --general-release-id dec13seo`, Node 22.21.1, label `8QAaCN7_lMUdENTr1slE`, prefix `/__general-dec13seo`, seo-audit 44 sitemap + 46 other pages 0 errors. Artifact SHA-256 `a6a23d9a6c36fce07e7fda7081139027adec1da96ec96df84f2450dfdeb31e3f`. Receipts in `~/.local/state/resetedu/release-evidence/dec13seo/`. |
+| Pages | `0af55ae0-e982-4608-a325-6e554efd16a7` (branch `general-dec13seo`). Production alias `4c92e156` unchanged. |
+| Workers | Router `faef5e51-0f0a-4a1b-8a16-0e5e2f830171` 100% (alias `dec13seo`), dec13seo added to general asset origins (others kept). API Worker unchanged. Codex review of `5e0c860`: 1 high (open redirect via `//host`, fixed `4432da1` before upload), 3 recorded. |
+| Tests | Static 485/485, browser 104/104 (0 skipped/flaky) in prepare. Live: `seo:live` 44 URLs 0 findings except 10 www host checks (route not bound, operator); `seo:render` 44×PC/mobile 0 findings; route audit 24/24 200, 0 page errors; Ads label in live bundle; course pages Ads-Naver/Yeti 200. |
+| Rollback | Router `--promote-version 4d98aa72-380c-4c19-8db5-9b81370aa621` (dec13cert). |
+
 ## 2026-12-13 Course page certificate guide, course titles, 80% lesson completion (general dec13cert)
 
 | Field | Record |
