@@ -8,7 +8,7 @@
 
 | 항목 | 현재 상태 |
 |---|---|
-| 운영 | 일반 dec13seo (Pages `0af55ae0`), 라우터 `faef5e51` 100% (2026-12-13 09:27 UTC). 소스 `5e0c860`, 라우터 설정 `d5caaa8`. 되돌리기 `--promote-version 4d98aa72-380c-4c19-8db5-9b81370aa621` |
+| 운영 | 일반 dec13btn (Pages `ae4d4091`), 라우터 `084e3ac2` 100% (2026-12-13 10:01 UTC). 소스 `a263b8c`, 라우터 설정 `1c92438`. 되돌리기 `--promote-version faef5e51-0f0a-4a1b-8a16-0e5e2f830171`(dec13seo) |
 | 최신 커밋 | 이 문서와 같은 커밋(main) |
 | 테스트 | `npm test` 485/485(Node 22.21.1), `tsc --noEmit` 통과, prepare-pages 브라우저 104/104, 운영 `seo:live` 공개 44개 0건(www 10건은 운영자 작업), `seo:render` 0건, 경로 점검 24/24 |
 | 보고서 | `docs/investigations/2026-12-13-naver-search-advisor-seo-audit.md` |
@@ -17,8 +17,9 @@
 - 수정·배포: 보조·비공개 14개 경로 고유 title·description, 보조 4곳 noindex, 로그인·가입·수강신청 H1 1개, 라우터 http→https 301, 수용자 결제완료 400에 noindex. Codex 검토에서 나온 `//host` 오픈 리디렉션을 고쳤다(`4432da1`, 기존 www 분기에도 있던 결함).
 - 재발 방지: `seo:check`가 모든 빌드 페이지를 검사하고 prepare-pages에 포함됐다. `seo:live`에 http·www 검사를 추가했고 `seo:render`를 새로 만들었다.
 - 사용자 지시: 광고 연관지수·클릭지수 작업(`8373216`)은 건드리지 않았다(과정 페이지 소스 변경 없음 확인).
+- 후속(dec13btn): 회원가입 화면 "내 강의실 열기" 버튼 글자 흰색(`!text-white`; 전역 `a` 색이 Tailwind 레이어 유틸리티를 이겼음). 운영 계산 색 rgb(255,255,255) 확인.
+- www: 2026-12-13 10:0x UTC 확인 시 `www.resetedu.kr` → apex 301 동작(경로 등록됨). `seo:live` 0건.
 ### 미완료
-- www: Cloudflare 대시보드에서 라우터에 경로 `www.resetedu.kr/*`를 추가해야 한다(토큰 권한 없음, 운영자 작업). 그 전까지 www는 예전 빌드를 보여 준다.
 - 결제·결제완료·수용자교육·관리자 화면은 고정 빌드라 새 title이 미반영 상태다(모두 noindex, 소스에만 반영).
 - Codex 지적 중 보류: 로그인 화면은 모바일에서 보이는 제목이 H2다(접근성, noindex 페이지). 관리자 하위 페이지는 같은 title을 공유한다(noindex).
 - 네이버 재수집·진단 반영은 미확인(사용자 할 일은 보고서 6절).

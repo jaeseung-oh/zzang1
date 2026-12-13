@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-13 Signup "내 강의실 열기" button text white (general dec13btn)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-13 10:01:27 UTC (Claude Code), deployment `1cd39bf2-340b-4f4c-bd09-ded826c438a4`. User request: make the signup page "내 강의실 열기" button text white. |
+| Source | General Pages `a263b8cc492faad6ae213235ca7a7f31300615b9`, router `1c92438`, branch `main`, no tag. |
+| Scope | `app/components/auth-page.tsx`: `text-white` → `!text-white` (+ `hover:!text-white`). The unlayered global `a` colour beat Tailwind's layered utility (live measured rgb(37,50,71) → rgb(255,255,255)). Nothing else changed. |
+| Build | `prepare-pages --general-release-id dec13btn`, Node 22.21.1, label present, seo-audit 0 errors. Artifact SHA-256 `ea22832e3b11fc7dea11223ac440fd3ecbc81576b3630043a21e2a28624d27b9`. Receipts in `~/.local/state/resetedu/release-evidence/dec13btn/`. |
+| Pages | `ae4d4091-0ade-4c0a-b658-ec7384d32eb5` (branch `general-dec13btn`). Production alias `4c92e156` unchanged. |
+| Workers | Router `084e3ac2-590c-455a-b94c-55beda07b713` 100% (alias `dec13btn`), asset origins kept + dec13btn. |
+| Tests | Static 486/486, browser 104/104 in prepare. Live: button computed colour white on resetedu.kr; route audit 24/24; `seo:live` 44 URLs 0 findings (www now 301s to the apex: route `www.resetedu.kr/*` bound). |
+| Rollback | Router `--promote-version faef5e51-0f0a-4a1b-8a16-0e5e2f830171` (dec13seo). |
+
 ## 2026-12-13 Naver Search Advisor fixes: titles, noindex, single H1, http→https (general dec13seo)
 
 | Field | Record |

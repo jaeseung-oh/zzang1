@@ -82,3 +82,7 @@
    - 웹 페이지 수집 요청: 홈, `/courses/`, 21개 과정, `/columns/`와 칼럼 10개, `/family-education/`, `/prison-education/`, `/about/`(목록은 `docs/seo/CRAWL_REQUEST_URLS.md`).
    - 사이트 진단의 각 항목에서 URL 목록을 내려받아 전달해 주면 이 보고서의 추정과 대조할 수 있다.
 4. 재수집·진단 반영에는 보통 수일~수주가 걸린다. 반영 전까지 서치어드바이저 숫자가 남아 있어도 운영 오류가 남았다는 뜻은 아니다. 1~2주 뒤 다시 확인한다.
+
+## 7. 후속 확인 (2026-12-13 10:0x UTC)
+
+- `www.resetedu.kr`의 모든 경로가 `https://resetedu.kr`로 301 이동한다(Worker 경로 등록됨). `seo:live` 44개 URL과 http·www 검사 0건. 6절 1번 작업은 완료됐다.

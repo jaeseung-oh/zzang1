@@ -1,10 +1,10 @@
 # 공개 URL SEO 전수 점검
 
-- 점검 시각: 2026-12-13T09:28:37.042Z
+- 점검 시각: 2026-12-13T10:02:47.855Z
 - 대상: https://resetedu.kr/sitemap.xml 의 URL 44개, 네이버 검색로봇(Yeti) User-Agent, 읽기 전용 GET/HEAD
 - 생성: `node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md`
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.
-- 발견 항목: 10건
+- 발견 항목: 0건
 
 | URL | 상태 | Title | 설명 길이 | H1 | Canonical | Robots(meta / X-Robots-Tag, 4개 UA) | robots.txt | 구조화 데이터 | 초기 본문 글자수 | 과정 링크 | 칼럼 링크 | 깨진 링크·이미지 | 비고 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
@@ -67,20 +67,20 @@
 | 요청 URL | 상태 | Location | 결과 |
 |---|---|---|---|
 | http://resetedu.kr/ | 301 | https://resetedu.kr/ | OK |
-| https://www.resetedu.kr/ | 200 | - | CHECK |
-| http://www.resetedu.kr/ | 301 | https://www.resetedu.kr/ | CHECK |
+| https://www.resetedu.kr/ | 301 | https://resetedu.kr/ | OK |
+| http://www.resetedu.kr/ | 301 | https://resetedu.kr/ | OK |
 | http://resetedu.kr/courses/ | 301 | https://resetedu.kr/courses/ | OK |
-| https://www.resetedu.kr/courses/ | 200 | - | CHECK |
-| http://www.resetedu.kr/courses/ | 301 | https://www.resetedu.kr/courses/ | CHECK |
+| https://www.resetedu.kr/courses/ | 301 | https://resetedu.kr/courses/ | OK |
+| http://www.resetedu.kr/courses/ | 301 | https://resetedu.kr/courses/ | OK |
 | http://resetedu.kr/courses/dui-prevention/ | 301 | https://resetedu.kr/courses/dui-prevention/ | OK |
-| https://www.resetedu.kr/courses/dui-prevention/ | 200 | - | CHECK |
-| http://www.resetedu.kr/courses/dui-prevention/ | 301 | https://www.resetedu.kr/courses/dui-prevention/ | CHECK |
+| https://www.resetedu.kr/courses/dui-prevention/ | 301 | https://resetedu.kr/courses/dui-prevention/ | OK |
+| http://www.resetedu.kr/courses/dui-prevention/ | 301 | https://resetedu.kr/courses/dui-prevention/ | OK |
 | http://resetedu.kr/columns/ | 301 | https://resetedu.kr/columns/ | OK |
-| https://www.resetedu.kr/columns/ | 200 | - | CHECK |
-| http://www.resetedu.kr/columns/ | 301 | https://www.resetedu.kr/columns/ | CHECK |
+| https://www.resetedu.kr/columns/ | 301 | https://resetedu.kr/columns/ | OK |
+| http://www.resetedu.kr/columns/ | 301 | https://resetedu.kr/columns/ | OK |
 | http://resetedu.kr/family-education/ | 301 | https://resetedu.kr/family-education/ | OK |
-| https://www.resetedu.kr/family-education/ | 200 | - | CHECK |
-| http://www.resetedu.kr/family-education/ | 301 | https://www.resetedu.kr/family-education/ | CHECK |
+| https://www.resetedu.kr/family-education/ | 301 | https://resetedu.kr/family-education/ | OK |
+| http://www.resetedu.kr/family-education/ | 301 | https://resetedu.kr/family-education/ | OK |
 
 ## 비공개 페이지 색인 차단 유지
 
@@ -120,13 +120,4 @@
 
 ## 발견 항목
 
-- https://www.resetedu.kr/: status 200 (expected 301 to https://resetedu.kr/)
-- http://www.resetedu.kr/: status 301 -> https://www.resetedu.kr/ (expected 301 to https://resetedu.kr/)
-- https://www.resetedu.kr/courses/: status 200 (expected 301 to https://resetedu.kr/courses/)
-- http://www.resetedu.kr/courses/: status 301 -> https://www.resetedu.kr/courses/ (expected 301 to https://resetedu.kr/courses/)
-- https://www.resetedu.kr/courses/dui-prevention/: status 200 (expected 301 to https://resetedu.kr/courses/dui-prevention/)
-- http://www.resetedu.kr/courses/dui-prevention/: status 301 -> https://www.resetedu.kr/courses/dui-prevention/ (expected 301 to https://resetedu.kr/courses/dui-prevention/)
-- https://www.resetedu.kr/columns/: status 200 (expected 301 to https://resetedu.kr/columns/)
-- http://www.resetedu.kr/columns/: status 301 -> https://www.resetedu.kr/columns/ (expected 301 to https://resetedu.kr/columns/)
-- https://www.resetedu.kr/family-education/: status 200 (expected 301 to https://resetedu.kr/family-education/)
-- http://www.resetedu.kr/family-education/: status 301 -> https://www.resetedu.kr/family-education/ (expected 301 to https://resetedu.kr/family-education/)
+- 없음
