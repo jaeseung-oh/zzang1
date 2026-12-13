@@ -83,3 +83,11 @@ test("prepare-pages runs the SEO audit on the fresh build", () => {
   assert.match(audit, /not in the sitemap but indexable/);
   assert.match(audit, /errors\.push\(`\$\{url\}: \$\{h1\} <h1> elements`\)/);
 });
+
+test("signup/login '내 강의실 열기' button text is forced white over the global link colour", () => {
+  const auth = read("app/components/auth-page.tsx");
+  const start = auth.indexOf('href="/course-room/?v=202607161010"');
+  const block = auth.slice(start, auth.indexOf("내 강의실 열기", start));
+  assert.match(block, /!text-white/);
+  assert.match(block, /hover:!text-white/);
+});
