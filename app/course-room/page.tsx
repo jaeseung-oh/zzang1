@@ -114,7 +114,8 @@ function getLocalStorageKey(userId: string, courseId: string) {
 }
 
 const lectureActivityEvent = "resetedu:lecture-activity";
-const completionThreshold = 95;
+// A lesson counts as completed once 80% of its video has been watched (user decision, 2026-12-13).
+const completionThreshold = 80;
 
 function dispatchLectureActivity(active: boolean) {
   if (typeof window === "undefined") {

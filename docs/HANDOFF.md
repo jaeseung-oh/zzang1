@@ -4,6 +4,30 @@
 
 ---
 
+## 과정 페이지 수료증 키워드 대응 + 강의 완료 기준 80% (2026-12-13, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | **미배포**. 사용자 요청서가 "운영 배포 전 검증·위험·복구 보고"를 요구해 커밋·푸시까지 하고 배포 승인을 기다림 |
+| 최신 커밋 | 이 문서와 같은 커밋(main) |
+| 테스트 | `npm test` 476/476 통과(Node 22.21.1), `tsc --noEmit` 통과, `npm run build` 성공, 브라우저 82 통과·0 실패·22 건너뜀(기존 조건부 건너뜀, 12.5분) |
+| 보고서 | `docs/investigations/2026-12-13-naver-powerlink-certificate-relevance.md`, 광고 소재 `docs/seo/naver-ad-copy-2026-12-13.md` |
+
+### 완료
+- 네이버 공식 도움말 6건을 curl로 직접 읽음(WebFetch는 ads.naver.com 차단): faq/1429·1452·1974·1009, notice/22263·22719·24037. 근거는 보고서 1절.
+- 운영 21개 과정 URL을 Ads-Naver·Yeti·Googlebot·모바일 UA로 실측: 전부 200, 리다이렉트·챌린지 없음, title·H1 1개, alt 누락 0, JS 없이 본문 존재(보고서 2절).
+- 과정 title·description을 "○○ 재범방지교육·수료증" 중심으로 변경(`lib/seo/course-seo.ts`). "○○예방교육"은 대상에서 제외(사용자 지시).
+- 과정 상세페이지에 "○○ 수료증 발급 안내" 섹션 추가(`CourseCertificateGuide`). 결제 영역은 `order-first`라 신청 버튼 위치 변화 없음. Course JSON-LD에 `educationalCredentialAwarded`. FAQPage는 기존 결정대로 넣지 않음.
+- 사용자 지시로 강의 완료 기준 95% → 80%(수강실·진도 서비스·Functions 소스, FAQ 문구). API Worker는 완료 강의 수만 세므로 변경 없음. Functions는 화면이 보낸 완료 여부를 존중하므로 재배포 없이 동작.
+
+### 미완료
+- 운영 배포(사용자 승인 필요): 깨끗한 릴리스 클론에서 `prepare-pages` → Pages 업로드 → 라우터 승격, `npm run seo:live`, 운영 경로 점검.
+- 실제 계정으로 80% 시청 → 수료 → 수료증 발급 확인(테스트 계정·결제 필요, 미확인).
+- 광고 계정 작업(재수집·그룹 분리·소재 교체)은 사용자 몫(보고서 7절). 1~2주 뒤 연관지수 비교.
+- 사용자 CSV는 스테이징(A) 상태로 남아 있음. 커밋에 넣지 않도록 경로를 지정해 커밋했다. `project_files.txt`, `test/__pycache__/`도 손대지 않음.
+
+---
+
 ## Cloudflare 토큰 등록 401 수정 (2026-12-12, Claude Code)
 
 | 항목 | 현재 상태 |

@@ -947,7 +947,7 @@ export const saveCourseProgress = onCall({ region: "asia-northeast3" }, async (r
           durationSeconds,
           completionRate,
           lastPlaybackPositionSeconds,
-          isCompleted: item.isCompleted || completionRate >= 95,
+          isCompleted: item.isCompleted || completionRate >= 80,
         },
       ];
     })

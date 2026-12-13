@@ -28,6 +28,7 @@ import {
   type CourseCategory,
 } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
+import { courseCaseLabel, drivingCourseSlugs } from "@/lib/seo/course-seo";
 
 const intents: Record<
   string,
@@ -272,6 +273,69 @@ function ProductDocumentSection({ title, items, tone, showDescriptions = false }
 }
 
 
+// Certificate issuance guide shown on every course page. Every line restates how the site
+// actually issues documents: lesson completion at 80% watched (lib/course/progress-service.ts),
+// the fields printed by app/certificate/certificate-paper.tsx, issue-number lookup at
+// /verify-document/, and the per-plan documents from documents(). The certificate has no scan code.
+function CourseCertificateGuide({ course, advancedDocuments }: { course: CourseCategory; advancedDocuments: CourseDocumentItem[] }) {
+  const caseLabel = courseCaseLabel[course.slug];
+  const intro = caseLabel
+    ? `${course.title}은 ${caseLabel} 사건 당사자가 온라인으로 수강하는 재범방지교육입니다. 신청한 과정의 강의를 모두 수강해 수료요건을 충족하면 ${course.certificateTitle}이 발급됩니다.`
+    : `${course.title}은 형사사건 이후 법규 준수 태도를 점검하려는 분이 온라인으로 수강하는 교육입니다. 신청한 과정의 강의를 모두 수강해 수료요건을 충족하면 ${course.certificateTitle}이 발급됩니다.`;
+  const rows: [string, string][] = [
+    ["발급 대상", `${course.title} 과정(기본·심화·심리상담 종합)을 신청하고 직접 수강한 본인. 교육에 참여하지 않고 수료증만 발급받을 수는 없습니다.`],
+    ["수료요건", "신청한 과정의 모든 강의를 수강해야 합니다. 각 강의는 영상의 80% 이상을 시청하면 완료로 기록됩니다."],
+    ["발급 시점", "수료요건을 충족하는 즉시 발급됩니다(별도 심사·대기 없음). 기본 수료과정은 약 1시간 이내에 수강할 수 있습니다."],
+    ["발급·출력 방법", "로그인 후 내 강의실에서 수료증을 열어 바로 인쇄하거나 PDF로 저장합니다. 필요할 때 다시 출력할 수 있습니다."],
+    ["수료증 기재 항목", "발급번호, 성명, 생년월일, 교육과정명, 수료조건(전체 교육과정 수강 완료), 수료일자, 발급일, 발급기관명과 직인"],
+    ["발급번호·진위확인", "수료증마다 고유 발급번호가 기재됩니다. 제출받은 기관이나 변호인이 발급문서 진위확인 페이지에 발급번호를 입력해 실제 발급 기록을 확인할 수 있습니다."],
+    ["과정별 제공 증빙", `기본 수료과정은 수료증과 재발방지계획서·실천계획서·서약서, 심화이수과정은 여기에 ${advancedDocuments.map((item) => item.title).join("·")}가 추가됩니다. 심리상담 종합과정의 상담의견서·기관탄원서는 실제 상담과 검토를 거친 뒤 작성됩니다.`],
+    ["제출 시 참고", `민간 교육기관이 발급하는 교육 수료증입니다. 법원의 수강명령·이수명령이나 조건부 기소유예 지정 교육${drivingCourseSlugs.has(course.slug) ? ", 도로교통공단의 법정 교통안전교육" : ""}을 대신하지 않으며, 제출한 자료의 반영 여부는 수사기관과 법원이 판단합니다.`],
+  ];
+  return (
+    <section id="course-certificate" className="scroll-mt-20 px-5 py-10 sm:px-6 sm:py-16" aria-labelledby="course-certificate-title">
+      <div className="mx-auto max-w-[1120px]">
+        <p className="text-xs font-black tracking-[.14em] text-[#176B68]">CERTIFICATE</p>
+        <h2 id="course-certificate-title" className="mt-3 break-keep text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
+          {course.title} 수료증 발급 안내
+        </h2>
+        <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">{intro}</p>
+        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px] lg:items-start">
+          <dl className="grid gap-2.5 sm:grid-cols-2">
+            {rows.map(([label, value]) => (
+              <div key={label} className="rounded-xl border border-[#E2E8F0] bg-white px-4 py-3">
+                <dt className="text-[13px] font-black text-[#176B68]">{label}</dt>
+                <dd className="mt-1 break-keep text-[14px] leading-6 text-[#334155]">
+                  {label === "발급번호·진위확인" ? (
+                    <>
+                      {value}{" "}
+                      <Link href="/verify-document/" className="font-bold text-[#2457C5] underline underline-offset-2">발급문서 진위확인 바로가기</Link>
+                    </>
+                  ) : value}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <figure className="mx-auto w-full max-w-[240px] lg:max-w-[300px]">
+            <img
+              src={getCertificatePreview(course.slug)}
+              alt={`${course.certificateTitle} 견본`}
+              width={713}
+              height={1027}
+              loading="lazy"
+              decoding="async"
+              className="h-auto w-full rounded-xl border border-slate-200 bg-white p-2"
+            />
+            <figcaption className="mt-2 break-keep text-center text-[12px] leading-5 text-[#64748B]">
+              {course.certificateTitle} 견본입니다. 발급번호·성명·날짜는 실제 발급 시 자동으로 기재됩니다.
+            </figcaption>
+          </figure>
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export type CourseRelatedColumn = { href: string; title: string; summary: string };
 
 export default function CourseDetailRedesign({
@@ -406,7 +470,7 @@ export default function CourseDetailRedesign({
           <div className="hidden justify-center lg:flex">
             <img
               src={getCertificatePreview(course.slug)}
-              alt={`${course.certificateTitle} 예시`}
+              alt={`${course.certificateTitle} 견본`}
               className="max-h-[31rem] w-auto max-w-full rounded-xl border border-slate-200 bg-white object-contain p-3"
             />
           </div>
@@ -496,6 +560,8 @@ export default function CourseDetailRedesign({
           </Link>
         </div>
       </section>
+
+      <CourseCertificateGuide course={course} advancedDocuments={docs.advanced} />
 
       <section
         id="course-products"

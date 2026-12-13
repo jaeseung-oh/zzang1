@@ -44,7 +44,8 @@ export type ModuleProgressLike = {
   isCompleted: boolean;
 };
 
-const completionThreshold = 95;
+// A lesson counts as completed once 80% of its video has been watched (user decision, 2026-12-13).
+const completionThreshold = 80;
 
 export function lessonProgressStorageKey(userId: string, courseId: string, lessonId: string) {
   return "lesson-progress-" + userId + "-" + courseId + "-" + lessonId;

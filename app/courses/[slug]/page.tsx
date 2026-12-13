@@ -235,6 +235,7 @@ export default async function CourseIntroPage({ params }: CourseIntroPageProps) 
       inLanguage: "ko",
       provider: { "@type": "EducationalOrganization", name: "리셋 재범방지교육센터", url: siteOrigin + "/" },
       offers,
+      educationalCredentialAwarded: course.certificateTitle,
       hasCourseInstance: { "@type": "CourseInstance", courseMode: "Online" },
     },
     {
