@@ -14,7 +14,11 @@ export function canonicalHostRedirect(request) {
     const plainHttpApex = host === CANONICAL_HOST && url.protocol === "http:";
     if (!aliasHosts.has(host) && !plainHttpApex) return null;
     if (request.method !== "GET" && request.method !== "HEAD") return null;
-    const target = new URL(url.pathname + url.search, `https://${CANONICAL_HOST}`);
+    // Build on a fixed origin and assign path and query separately: a path such as
+    // "//example.com" must never become the redirect host.
+    const target = new URL(`https://${CANONICAL_HOST}/`);
+    target.pathname = url.pathname;
+    target.search = url.search;
     return new Response(null, {
         status: 301,
         headers: { Location: target.href, "Cache-Control": "public, max-age=3600" },

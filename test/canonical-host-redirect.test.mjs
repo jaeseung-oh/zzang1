@@ -27,6 +27,13 @@ test("plain-http apex page views move permanently to https with path and query i
     }
 });
 
+test("a path that looks like a host never moves the redirect off resetedu.kr", () => {
+    for (const url of ["http://resetedu.kr//evil.example/x?a=1", "https://www.resetedu.kr//evil.example/", "http://resetedu.kr/%2F%2Fevil.example/"]) {
+        const location = new URL(canonicalHostRedirect(new Request(url)).headers.get("Location"));
+        assert.equal(location.origin, "https://resetedu.kr");
+    }
+});
+
 test("the apex host and non-idempotent requests are never redirected", () => {
     assert.equal(canonicalHostRedirect(new Request("https://resetedu.kr/?gclid=x")), null);
     assert.equal(canonicalHostRedirect(new Request("https://zzang1.pages.dev/")), null);
