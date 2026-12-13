@@ -16,6 +16,17 @@ test("www page views move permanently to the apex host with path and query intac
         "https://resetedu.kr/payment/success/?paymentId=p1&code=");
 });
 
+test("plain-http apex page views move permanently to https with path and query intact", () => {
+    for (const method of ["GET", "HEAD"]) {
+        const response = canonicalHostRedirect(new Request("http://resetedu.kr/courses/dui-prevention/?n_media=27758&n_query=x", { method }));
+        assert.equal(response.status, 301);
+        assert.equal(response.headers.get("Location"), "https://resetedu.kr/courses/dui-prevention/?n_media=27758&n_query=x");
+    }
+    for (const method of ["POST", "PUT", "OPTIONS"]) {
+        assert.equal(canonicalHostRedirect(new Request("http://resetedu.kr/api/x", { method })), null);
+    }
+});
+
 test("the apex host and non-idempotent requests are never redirected", () => {
     assert.equal(canonicalHostRedirect(new Request("https://resetedu.kr/?gclid=x")), null);
     assert.equal(canonicalHostRedirect(new Request("https://zzang1.pages.dev/")), null);

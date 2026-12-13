@@ -71,14 +71,16 @@ const modeCopy = {
 const mainPath = "/";
 const signupDefaultMessage = "필수 정보 등록 후 바로 회원가입을 진행할 수 있습니다.";
 
-function AuthPromotionIntro() {
+// The intro renders in the PC column and again in the mobile column (one is hidden by CSS),
+// so only the PC copy is the page's H1; the others use H2 with identical styling.
+function AuthPromotionIntro({ heading: Heading = "h2" }: { heading?: "h1" | "h2" }) {
   return (
     <div>
       <Link href="/" className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#173968]">RESET EDU CENTER</Link>
-      <h1 className="mt-4 break-keep tracking-[-0.035em] text-[#102A43]">
+      <Heading className="mt-4 break-keep tracking-[-0.035em] text-[#102A43]">
         <span className="block text-[27px] font-extrabold leading-[1.3] lg:text-[37px] lg:leading-[1.24]">수료증은 한 장.</span>
         <span className="mt-1 block text-[27px] font-extrabold leading-[1.3] text-[#173968] lg:text-[37px] lg:leading-[1.24]">재범방지 노력은 그 이상.</span>
-      </h1>
+      </Heading>
       <p className="mt-5 break-keep text-[15px] font-bold leading-6 text-[#334155] lg:text-[18px] lg:leading-[1.5]">
         <strong className="font-extrabold text-[#173968]">양형자료</strong>, 단순한 교육이수 기록에서 끝내지 마세요.
       </p>
@@ -825,7 +827,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
       <div className="mx-auto grid min-h-screen max-w-[1440px] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
         <section className="hidden bg-[#F7F9FC] px-9 py-10 lg:block xl:px-11 xl:py-11">
           <div className="mx-auto flex min-h-full max-w-[540px] flex-col justify-center">
-            <AuthPromotionIntro />
+            <AuthPromotionIntro heading="h1" />
             <div className="mt-7">
               <AuthPromotionDetails documentHref="/#desktop-document-gallery" />
             </div>

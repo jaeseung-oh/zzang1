@@ -6,9 +6,13 @@
 export const CANONICAL_HOST = "resetedu.kr";
 const aliasHosts = new Set(["www.resetedu.kr"]);
 
+// Plain-http visits to the apex move to https the same way, so crawlers see one
+// address per page (Always Use HTTPS is off in the zone settings).
 export function canonicalHostRedirect(request) {
     const url = new URL(request.url);
-    if (!aliasHosts.has(url.hostname.toLowerCase())) return null;
+    const host = url.hostname.toLowerCase();
+    const plainHttpApex = host === CANONICAL_HOST && url.protocol === "http:";
+    if (!aliasHosts.has(host) && !plainHttpApex) return null;
     if (request.method !== "GET" && request.method !== "HEAD") return null;
     const target = new URL(url.pathname + url.search, `https://${CANONICAL_HOST}`);
     return new Response(null, {

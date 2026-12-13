@@ -57,7 +57,7 @@ for (const url of urls) {
 
   const h1 = (html.match(/<h1[\s>]/g) || []).length;
   if (h1 === 0) errors.push(`${url}: no <h1>`);
-  else if (h1 > 1) warnings.push(`${url}: ${h1} <h1> elements`);
+  else if (h1 > 1) errors.push(`${url}: ${h1} <h1> elements`);
 
   for (const [, json] of html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)) {
     try { JSON.parse(json); } catch { errors.push(`${url}: invalid JSON-LD`); }
@@ -67,6 +67,37 @@ for (const url of urls) {
     if (alt === undefined) errors.push(`${url}: <img> without alt (${attr(tag, "src")})`);
     else if (alt === "" && !/aria-hidden="true"|role="presentation"/.test(tag)) warnings.push(`${url}: empty alt on visible image (${attr(tag, "src")})`);
   }
+}
+
+// Every other page in the build: crawlers reach them through links, old addresses or
+// query variants even though the sitemap leaves them out. Each must be kept out of search
+// (noindex) or be a small redirect page, and none may ship the site-wide default title.
+const defaultTitle = "리셋 재범방지교육센터 | 온라인 재범방지교육";
+const sitemapPaths = new Set(urls.map((url) => new URL(url).pathname));
+const allPages = [];
+(function walk(dir) {
+  for (const name of fs.readdirSync(dir)) {
+    const file = path.join(dir, name);
+    if (fs.statSync(file).isDirectory()) { if (name !== "_next") walk(file); }
+    else if (name.endsWith(".html")) allPages.push(file);
+  }
+})(out);
+let otherPages = 0;
+for (const file of allPages) {
+  const relative = "/" + path.relative(out, file).split(path.sep).join("/");
+  const pathname = relative.replace(/index\.html$/, "");
+  if (sitemapPaths.has(pathname) || /^\/(404|404\.html|404\/)$/.test(pathname) || /^\/naver[0-9a-f]+\.html$/.test(pathname)) continue;
+  otherPages++;
+  const html = read(file);
+  const head = html.slice(0, html.indexOf("</head>") + 7 || undefined);
+  const title = decode(head.match(/<title>([^<]*)<\/title>/)?.[1] || "");
+  const robots = attr(head.match(/<meta name="robots"[^>]*>/)?.[0] || "", "content") || "";
+  const redirectPage = /<meta http-equiv="refresh"/i.test(head);
+  if (pathname.startsWith("/prison-education/")) continue; // served from the prison release
+  if (!/noindex/i.test(robots)) errors.push(`${pathname}: not in the sitemap but indexable (add noindex, or add it to the sitemap if it is public)`);
+  if (!redirectPage && (!title || title === defaultTitle)) errors.push(`${pathname}: uses the site default title; give the route its own title`);
+  if ((html.match(/<h1[\s>]/g) || []).length > 1) errors.push(`${pathname}: more than one <h1>`);
+  for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) if (attr(tag, "alt") === undefined) errors.push(`${pathname}: <img> without alt (${attr(tag, "src")})`);
 }
 
 for (const [title, pages] of titles) if (pages.length > 1) errors.push(`duplicate title "${title}": ${pages.join(", ")}`);
@@ -90,5 +121,5 @@ for (const file of ["favicon.ico", "icon.png"]) if (!fs.existsSync(path.join(out
 
 for (const warning of warnings) console.log("warn  " + warning);
 for (const error of errors) console.log("ERROR " + error);
-console.log(`seo-audit: ${urls.length} sitemap URLs, ${errors.length} errors, ${warnings.length} warnings`);
+console.log(`seo-audit: ${urls.length} sitemap URLs, ${otherPages} other pages, ${errors.length} errors, ${warnings.length} warnings`);
 process.exit(errors.length ? 1 : 0);

@@ -138,7 +138,11 @@ function servePrisonRelease(request, env, url) {
         if (pagePath === "/prison-education/payment/success/" &&
             !url.searchParams.get("paymentId")?.startsWith("prison-") &&
             !url.searchParams.get("code")) {
-            return new Response("수용자교육 결제번호를 확인해 주세요.", { status: 400 });
+            // A visit without a payment number (crawler, bookmark) is refused and kept out of search.
+            return new Response("수용자교육 결제번호를 확인해 주세요.", {
+                status: 400,
+                headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex, nofollow" },
+            });
         }
         if (path === pagePath.slice(0, -1)) {
             const location = new URL(url);

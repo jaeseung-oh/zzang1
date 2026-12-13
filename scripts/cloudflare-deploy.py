@@ -303,6 +303,10 @@ def prepared_pages(release_dir, general_release_id=None, prison_release_id=None)
     if clean_commit() != commit or not (out / "index.html").is_file():
         raise RegistrationError("빌드 이후 소스 또는 산출물이 예상과 다릅니다.")
     verify_ads_bundle(out, settings)
+    # Search metadata of the fresh build: titles, descriptions, noindex, H1, alt, canonical, sitemap.
+    seo = subprocess.run(["node", "scripts/seo-audit.mjs", str(out)], cwd=REPO, env=env)
+    if seo.returncode:
+        raise RegistrationError(f"SEO 점검 실패 (종료 코드 {seo.returncode}). node scripts/seo-audit.mjs out 결과를 확인하세요.")
     if general_release_id:
         namespace = out / f"__general-{general_release_id}"
         html = (out / "index.html").read_text()
