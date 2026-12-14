@@ -283,6 +283,25 @@ const courseVisuals: Record<string, { label: string; imageSrc: string }> = {
 const educationReviewImageSrc =
   "/images/%EA%B5%90%EC%9C%A1%EC%86%8C%EA%B0%90%EB%AC%B8.jpg";
 
+// Course icons are shown at 44–72px. The originals are 1254px PNGs of 0.5–1.4MB each, so the
+// home page loads 144px copies from /images/thumbs/ (originals stay for other pages).
+const courseIconThumbs: Record<string, string> = {
+  "/images/%EC%9E%AC%EC%82%B0%EB%B2%94%EC%A3%84.png": "/images/thumbs/property-crime-icon-144.png",
+  "/images/%ED%95%99%EA%B5%90%ED%8F%AD%EB%A0%A5.png": "/images/thumbs/school-violence-icon-144.png",
+  "/images/%EA%B0%80%EC%A0%95%ED%8F%AD%EB%A0%A5.png": "/images/thumbs/domestic-violence-icon-144.png",
+  "/images/obstruction-public-duty-prevention-icon-v1.png": "/images/thumbs/obstruction-public-duty-icon-144.png",
+  "/images/%EB%AC%B4%EB%A9%B4%ED%97%88%EC%9A%B4%EC%A0%84icon.png": "/images/thumbs/unlicensed-driving-icon-144.png",
+  "/images/%EB%82%9C%ED%8F%AD%EB%B3%B4%EB%B3%B5%EC%9A%B4%EC%A0%84ICON.png": "/images/thumbs/reckless-driving-icon-144.png",
+  "/images/%EB%AA%85%EC%98%88%ED%9B%BC%EC%86%90icon.png": "/images/thumbs/defamation-icon-144.png",
+  "/images/%EC%A4%80%EB%B2%95%EC%9D%98%EC%8B%9Dicon.png": "/images/thumbs/legal-compliance-icon-144.png",
+  "/images/%EC%88%99%EC%B7%A8%EC%9A%B4%EC%A0%84icon.png": "/images/thumbs/hangover-driving-icon-144.png",
+  "/images/%EC%82%AC%EA%B8%B0icon.png": "/images/thumbs/fraud-icon-144.png",
+};
+
+function courseIconSrc(imageSrc: string) {
+  return courseIconThumbs[imageSrc] ?? imageSrc;
+}
+
 function getCourseImageClass(imageSrc: string) {
   const lower = imageSrc.toLowerCase();
   return lower.includes("icon") || lower.endsWith(".png")
@@ -541,7 +560,7 @@ function CourseCard({
       <div className="flex items-start gap-4">
         <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 sm:h-[72px] sm:w-[72px]">
           <img
-            src={visual.imageSrc}
+            src={courseIconSrc(visual.imageSrc)}
             alt=""
             aria-hidden="true"
             className={getCourseImageClass(visual.imageSrc)}
@@ -1091,7 +1110,7 @@ function MobileHomePage({
           <div className="mobile-hero-shell relative z-[1] mx-auto max-w-[430px]">
             <div className="mobile-hero-message relative isolate">
               <img
-                src="/images/%EB%A6%AC%EC%85%8B%EC%97%90%EB%93%80%EC%84%BC%ED%84%B0%20%EB%A1%9C%EA%B3%A0%EB%A7%8C1.png"
+                src="/images/thumbs/resetedu-logo-watermark-640.webp"
                 alt=""
                 aria-hidden="true"
                 className="mobile-hero-logo-watermark pointer-events-none absolute left-1/2 top-1/2 z-0 h-[340px] w-[340px] -translate-x-1/2 -translate-y-1/2 object-contain opacity-[0.07]"
@@ -1440,7 +1459,7 @@ export default function HomePage() {
               </div>
               <aside className="home-usage-panel relative flex h-full flex-col justify-center overflow-hidden border border-slate-200 bg-[#f6f8fb] p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)] lg:p-7">
                 <img
-                  src="/images/%EB%A6%AC%EC%85%8B%EC%97%90%EB%93%80%EC%84%BC%ED%84%B0%20%EB%A1%9C%EA%B3%A0%EB%A7%8C1.png"
+                  src="/images/thumbs/resetedu-logo-watermark-640.webp"
                   alt=""
                   aria-hidden="true"
                   className="pointer-events-none absolute left-1/2 top-1/2 h-[26rem] w-[26rem] -translate-x-1/2 -translate-y-1/2 select-none object-contain opacity-[0.08] lg:h-[32rem] lg:w-[32rem]"
@@ -1536,7 +1555,7 @@ export default function HomePage() {
                   >
                     <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-[#eef4fb]">
                       <img
-                        src={visual.imageSrc}
+                        src={courseIconSrc(visual.imageSrc)}
                         alt=""
                         aria-hidden="true"
                         className={getCourseImageClass(visual.imageSrc)}
@@ -1556,7 +1575,7 @@ export default function HomePage() {
               >
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
                   <img
-                    src="/images/%EC%88%98%EA%B0%90%EC%9E%90%EA%B5%90%EC%9C%A1icon.png"
+                    src="/images/thumbs/prison-education-icon-144.png"
                     alt=""
                     aria-hidden="true"
                     className="h-full w-full object-contain p-1"
@@ -1620,7 +1639,7 @@ export default function HomePage() {
                   <div className="flex items-start gap-4">
                     <div className="h-16 w-16 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-100 sm:h-[72px] sm:w-[72px]">
                       <img
-                        src="/images/%EC%88%98%EA%B0%90%EC%9E%90%EA%B5%90%EC%9C%A1icon.png"
+                        src="/images/thumbs/prison-education-icon-144.png"
                         alt="수용자 재범방지교육 아이콘"
                         className="h-full w-full object-contain p-1"
                       />

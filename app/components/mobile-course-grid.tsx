@@ -9,12 +9,13 @@ import { publicCourseGuide } from "@/lib/course/public-course-guide";
 type MobileCourse = { id: string; slug: string; shortTitle: string };
 
 
+// 144px copies of the 1254px icons (originals: /images/재산범죄.png, 학교폭력.png, 가정폭력.png).
 const courseImageSrc: Record<string, string> = {
-  "property-crime-prevention": "/images/%EC%9E%AC%EC%82%B0%EB%B2%94%EC%A3%84.png",
+  "property-crime-prevention": "/images/thumbs/property-crime-icon-144.png",
   "gambling-venue-prevention": "/images/gambling-venue-prevention-icon.webp",
   "corporate-crime-prevention": "/images/corporate-crime-prevention-icon.webp",
-  "school-violence-prevention": "/images/%ED%95%99%EA%B5%90%ED%8F%AD%EB%A0%A5.png",
-  "domestic-violence-prevention": "/images/%EA%B0%80%EC%A0%95%ED%8F%AD%EB%A0%A5.png",
+  "school-violence-prevention": "/images/thumbs/school-violence-icon-144.png",
+  "domestic-violence-prevention": "/images/thumbs/domestic-violence-icon-144.png",
 };
 
 export function CourseIcon({ id }: { id: string }) {

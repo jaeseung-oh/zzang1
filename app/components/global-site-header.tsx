@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import AuthNav from "@/app/components/auth-nav";
 import HeaderCourseSearch from "@/app/components/header-course-search";
 import { buttonClass } from "@/app/components/ui/button-styles";
-import { centerLogoPath } from "@/app/components/SealStamp";
+import { headerLogoPath } from "@/app/components/SealStamp";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import { homeCourseRank } from "@/lib/course/home-course-order";
 import "./account-bar.css";
@@ -114,7 +114,7 @@ export default function GlobalSiteHeader() {
       <div className="mobile-header-row mx-auto flex max-w-7xl flex-col px-3 py-1 sm:px-6 lg:hidden">
         <div className="mobile-top-row flex w-full items-center justify-between gap-2">
           <Link href="/" className="mobile-brand-link flex min-w-0 items-center gap-1.5 text-left" aria-label="리셋 재범방지교육센터 홈" onClick={closeAllMenus}>
-            <img src={centerLogoPath} alt="리셋 재범방지교육센터 로고" width={30} height={30} style={{ width: 30, height: 30 }} className="h-[30px] w-[30px] shrink-0 object-contain" />
+            <img src={headerLogoPath} alt="리셋 재범방지교육센터 로고" width={30} height={30} style={{ width: 30, height: 30 }} className="h-[30px] w-[30px] shrink-0 object-contain" />
             <span className="mobile-brand-text min-w-0 whitespace-nowrap text-[13px] font-black leading-none text-[#173968]">리셋재범방지<wbr />교육센터</span>
           </Link>
           <HeaderCourseSearch key={pathname} mobile onOpen={closeAllMenus} />
@@ -144,7 +144,7 @@ export default function GlobalSiteHeader() {
       <div className="desktop-header-row mx-auto hidden w-full flex-nowrap items-center justify-between gap-3 px-4 py-3 lg:flex">
         <div className="flex min-w-0 shrink-0 items-center gap-2">
           <Link href="/" className="flex min-w-0 flex-1 items-center gap-2 text-left" aria-label="리셋 재범방지교육센터 홈" onClick={closeCourseMenu}>
-            <img src={centerLogoPath} alt="리셋 재범방지교육센터 로고" width={40} height={40} style={{ width: 40, height: 40 }} className="h-10 w-10 xl:h-11 xl:w-11 shrink-0 object-contain" />
+            <img src={headerLogoPath} alt="리셋 재범방지교육센터 로고" width={40} height={40} style={{ width: 40, height: 40 }} className="h-10 w-10 xl:h-11 xl:w-11 shrink-0 object-contain" />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="whitespace-nowrap text-[16px] font-black leading-tight text-[#173968] xl:text-lg">리셋재범방지교육센터</span>
               <span className="hidden text-xs font-bold leading-tight text-slate-500 xl:block">Prevention Education Center</span>

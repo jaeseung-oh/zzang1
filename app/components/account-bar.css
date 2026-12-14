@@ -1,4 +1,5 @@
-.global-site-header img[src="/images/resetedu-document-watermark.png"] {
+.global-site-header img[src="/images/resetedu-document-watermark.png"],
+.global-site-header img[src="/images/thumbs/resetedu-logo-96.png"] {
   filter: none;
   mix-blend-mode: multiply;
 }
