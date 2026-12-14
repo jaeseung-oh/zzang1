@@ -7,6 +7,18 @@
 
 ---
 
+## 2026-12-14 [수정] 네이버 간편로그인 중복가입 방지 (미배포)
+
+- 네이버 회원 이메일로 일반 가입·이메일 로그인 시 "네이버 간편로그인으로 이미 가입" 안내, 이메일 회원 주소로 네이버 첫 가입 시 거절하고 이메일 로그인 안내. 계정 병합·삭제 없음. API `/api/account/signup-check` 추가.
+
+## 2026-12-14 [수정] 구글 애즈 소재·랜딩페이지 개선 (미배포)
+
+- 6개 과정(기업범죄·가정폭력·도박장개설·공무집행방해·재산범죄·학교폭력) 상세페이지에 실제 강의 주제로 "주요 학습내용" 섹션 추가(`lib/course/public-curriculum.ts`).
+- 헤더 로고 96px 사본, 메인 아이콘 144px 사본·배경 워터마크 WebP 사용(원본 파일 유지). 메인 이미지 약 11.2MB→0.78MB, 과정 페이지 약 2.2MB→0.11MB.
+- 라우터가 `/courses/`에 넣는 문구에서 없는 서비스 "시험평가결과서" 삭제(`releases/home-cards/course-premium-content.txt`).
+- 구글 애즈 RSA 84개·사이트링크·콜아웃·스니펫·가격 애셋 생성기와 결과물(`scripts/google-ads/`, `docs/google-ads/`), 보고서 `docs/investigations/2026-12-14-google-ads-quality-landing.md`.
+- 기존 title·description·canonical·H1·FAQ·수료증 안내·전환 추적 코드는 변경 없음.
+
 - [2026-12-13] [배포] 네이버 서치어드바이저 진단 대응(dec13seo, 라우터 `faef5e51`): 보조·비공개 페이지 고유 title과 noindex, 로그인·가입·수강신청 H1 1개, http→https 301, 수용자 결제완료 400에 noindex, `seo:check` 전 페이지 검사와 `seo:render` 추가. 보고서 `docs/investigations/2026-12-13-naver-search-advisor-seo-audit.md`.
 
 ## 2026-12-13 [수정] 과정 페이지 수료증 발급 안내·제목 개선, 강의 완료 기준 80%
