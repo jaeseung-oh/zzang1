@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { signInWithCustomToken, type User } from "firebase/auth";
+import { signInWithCustomToken, signOut, type User } from "firebase/auth";
 import { getFirebaseServices } from "@/lib/firebase/client";
 import { consumeNaverLoginNonce, getAuthApiBaseUrl, NAVER_LOGIN_RESULT_KEY, safeNaverNextPath } from "@/lib/auth/naver-login";
 import { policyVersions } from "@/lib/legal/policy-versions";
@@ -90,6 +90,14 @@ export default function NaverLoginComplete() {
         const credential = await signInWithCustomToken(auth, token);
         setUser(credential.user);
         const session = await callNaverApi(credential.user, "/api/auth/naver/session", { profile });
+        if (session.emailMemberExists) {
+          // Same address as an existing email member: do not create a second account.
+          await signOut(auth).catch(() => undefined);
+          setUser(null);
+          setError(session.message || "이 네이버 계정의 이메일은 이미 이메일 회원가입으로 가입되어 있습니다. 기존 이메일과 비밀번호로 로그인해 주세요.");
+          setStage("error");
+          return;
+        }
         const prefill: Prefill = session.prefill || { name: "", birthDate: "", phone: "", email: "" };
         if (session.complete) {
           await recordMemberEvent(credential.user, "member_login", { name: prefill.name, birthDate: prefill.birthDate, phone: prefill.phone });
@@ -135,7 +143,16 @@ export default function NaverLoginComplete() {
         trackNaverSignup();
         router.replace(nextPath);
       } catch (saveError) {
-        setError(saveError instanceof Error ? saveError.message : "회원정보 저장 중 오류가 발생했습니다.");
+        const message = saveError instanceof Error ? saveError.message : "회원정보 저장 중 오류가 발생했습니다.";
+        if (message.includes("이미 이메일 회원가입으로 가입되어")) {
+          // The Worker refused a second account for this address (409): end the Naver session.
+          await signOut(getFirebaseServices().auth).catch(() => undefined);
+          setUser(null);
+          setError(message);
+          setStage("error");
+          return;
+        }
+        setError(message);
         setSaving(false);
       }
     })();

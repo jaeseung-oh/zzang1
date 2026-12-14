@@ -256,6 +256,34 @@ function getAuthApiBaseUrl() {
   );
 }
 
+// A Naver member has no email in Firebase Authentication, so Firebase alone cannot stop a second
+// account with the same address. The API Worker looks the address up in the member profiles.
+// A failed check never blocks sign-up (fail open); the Worker also refuses the reverse case.
+const NAVER_MEMBER_EMAIL_MESSAGE =
+  "이 이메일은 네이버 간편로그인으로 이미 가입되어 있습니다. 같은 아이디로 계정이 두 개 생기지 않도록 아래 '네이버로 로그인' 버튼으로 로그인해 주세요.";
+
+async function isNaverMemberEmail(email: string) {
+  const baseUrl = getAuthApiBaseUrl();
+  if (!baseUrl) return false;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 4000);
+  try {
+    const response = await fetch(baseUrl + "/api/account/signup-check", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    const payload = await response.json().catch(() => ({}));
+    return response.ok && payload?.ok === true && payload?.naverMember === true;
+  } catch {
+    return false;
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
 function resolveNextPath(value: string | null) {
   if (!value) {
     return null;
@@ -523,6 +551,10 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           throw new Error("올바른 이메일 주소를 입력해 주세요.");
         }
 
+        if (await isNaverMemberEmail(email)) {
+          throw new Error(NAVER_MEMBER_EMAIL_MESSAGE);
+        }
+
         const { auth } = getFirebaseServices();
         const credential = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
         await updateProfile(credential.user, { displayName: realName.trim() });
@@ -597,6 +629,11 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
         router.replace(postLoginPath);
       } catch (submitError) {
         console.error(submitError);
+        const code = getAuthErrorCode(submitError);
+        if ((code === "auth/invalid-credential" || code === "auth/user-not-found" || code === "auth/wrong-password") && (await isNaverMemberEmail(email))) {
+          setError(NAVER_MEMBER_EMAIL_MESSAGE);
+          return;
+        }
         setError(getAuthErrorMessage(submitError));
       }
     });

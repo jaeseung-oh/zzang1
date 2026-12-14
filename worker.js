@@ -280,6 +280,10 @@ async function handleRequest(request, env, ctx) {
             return handleAccountWithdraw(request, env, corsHeaders);
         }
 
+        if (url.pathname === '/api/account/signup-check' && request.method === 'POST') {
+            return handleSignupEmailCheck(request, env, corsHeaders);
+        }
+
         if (url.pathname === '/api/account/find-id' && request.method === 'POST') {
             return handleAccountFindId(request, env, corsHeaders);
         }
@@ -777,6 +781,56 @@ async function handleOAuthCallback(request, env, provider) {
     return redirect(withParams(next, { login: 'success', mode, provider }), headers);
 }
 
+// Naver members exist in Firebase Authentication without an email (uid naver_<Naver id>); their
+// address lives only in users/{uid}. Firebase therefore cannot stop a second account with the same
+// address, so email sign-up and a first Naver sign-up look the address up in users. Accounts are
+// never merged or deleted here; withdrawn members (personal fields cleared) do not count.
+function normalizeMemberEmail(value) {
+    const email = String(value || '').trim().toLowerCase();
+    return /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/.test(email) ? email : '';
+}
+
+// Judged by the document id (the Firebase uid), which a member cannot change, not by profile fields.
+function isNaverMemberRow(row) {
+    return String(row?.id || '').startsWith('naver_');
+}
+
+async function findActiveMembersByEmail(env, email) {
+    const normalized = normalizeMemberEmail(email);
+    if (!normalized) return [];
+    // Both sign-up routes store the lower-cased address in email (loginId repeats it), so one query is enough.
+    const rows = await firestoreQuery(env, 'users', [{ field: 'email', value: normalized }]);
+    return rows.filter((row) => row.id && row.status !== 'withdrawn' && String(row.email || '').trim().toLowerCase() === normalized);
+}
+
+// Answers only whether a Naver member already uses the address (an email member is reported by
+// Firebase itself at sign-up), so the sign-up and login screens can point to Naver login.
+async function handleSignupEmailCheck(request, env, corsHeaders) {
+    try {
+        const body = await request.json().catch(() => ({}));
+        const email = normalizeMemberEmail(body?.email);
+        if (!email) return json({ ok: false, message: '올바른 이메일 주소를 입력해 주세요.', code: 'INVALID_EMAIL' }, 400, corsHeaders);
+        const members = await findActiveMembersByEmail(env, email);
+        return json({ ok: true, naverMember: members.some(isNaverMemberRow) }, 200, corsHeaders);
+    } catch (error) {
+        console.error('[signup-email-check:failed]', String(error?.message || error).split(':')[0].slice(0, 80));
+        return json({ ok: false, message: '가입 여부를 확인하지 못했습니다.', code: 'SIGNUP_CHECK_FAILED' }, 500, corsHeaders);
+    }
+}
+
+// A failed lookup never blocks Naver login (fail open), like the client-side sign-up check.
+async function findEmailMemberForNewNaverUser(env, uid, email) {
+    try {
+        const members = await findActiveMembersByEmail(env, email);
+        return members.find((row) => String(row.id) !== uid && !isNaverMemberRow(row)) || null;
+    } catch (error) {
+        console.error('[naver-login:email-check-failed]', String(error?.message || error).split(':')[0].slice(0, 80));
+        return null;
+    }
+}
+
+const NAVER_EMAIL_MEMBER_EXISTS_MESSAGE = '이 네이버 계정의 이메일은 이미 이메일 회원가입으로 가입되어 있습니다. 같은 아이디로 계정이 두 개 생기지 않도록, 기존 이메일과 비밀번호로 로그인해 주세요.';
+
 // Naver login signs the member in to the existing Firebase Authentication with a custom token
 // (uid naver_<Naver id>), so payments, enrollments and certificates work as for email members.
 // An email match never merges accounts. The Naver profile travels only as an encrypted,
@@ -884,8 +938,15 @@ async function handleNaverFirebaseCallback(request, env) {
         if (!token?.access_token) throw new Error('Naver access token missing');
         const naverUser = await fetchProviderUser('naver', token.access_token);
         const uid = getNaverFirebaseUid(naverUser.providerUserId);
+        const naverFields = getNaverProfileFields(naverUser.rawUser);
+        // A first Naver sign-up whose address already belongs to an email member is refused here,
+        // before the custom token, so no second Firebase Authentication account is created.
+        const existingMember = await firestoreGetDataOrNull(env, 'users', uid).catch(() => null);
+        if ((!existingMember || existingMember.status === 'withdrawn') && !isCompleteMemberProfile(existingMember) && await findEmailMemberForNewNaverUser(env, uid, naverFields.email)) {
+            return naverLoginErrorRedirect(env, 'naver_email_member', nextPath, headers);
+        }
         const customToken = await createFirebaseCustomToken(env, uid);
-        const sealedProfile = await sealNaverProfile({ v: 1, uid, exp: Date.now() + NAVER_PROFILE_TTL_MS, ...getNaverProfileFields(naverUser.rawUser) }, env.SESSION_SECRET);
+        const sealedProfile = await sealNaverProfile({ v: 1, uid, exp: Date.now() + NAVER_PROFILE_TTL_MS, ...naverFields }, env.SESSION_SECRET);
         const target = new URL(NAVER_COMPLETE_PATH, env.APP_BASE_URL);
         target.hash = new URLSearchParams({ token: customToken, profile: sealedProfile, next: nextPath, mode, nonce }).toString();
         return redirect(target.toString(), headers);
@@ -919,6 +980,10 @@ async function handleNaverSession(request, env, corsHeaders) {
         if (error) return json({ ok: false, message: error }, status, corsHeaders);
         const member = await firestoreGetDataOrNull(env, 'users', user.uid);
         const complete = isCompleteMemberProfile(member);
+        if (!complete && (!member || member.status === 'withdrawn')) {
+            const emailMember = await findEmailMemberForNewNaverUser(env, user.uid, naverProfile?.email);
+            if (emailMember) return json({ ok: true, complete: false, emailMemberExists: true, message: NAVER_EMAIL_MEMBER_EXISTS_MESSAGE }, 200, corsHeaders);
+        }
         if (complete) {
             await firestorePatch(env, firestoreDocumentPath(env, 'users', user.uid), { lastLoginAt: new Date().toISOString(), updatedAt: new Date().toISOString() });
         }
@@ -966,6 +1031,9 @@ async function handleNaverComplete(request, env, corsHeaders) {
         const rejoining = member?.status === 'withdrawn';
         const now = new Date().toISOString();
         const email = String(member?.email || naverProfile?.email || '').trim().toLowerCase() || null;
+        if ((!member || rejoining) && await findEmailMemberForNewNaverUser(env, user.uid, email)) {
+            return json({ ok: false, message: NAVER_EMAIL_MEMBER_EXISTS_MESSAGE, code: 'EMAIL_MEMBER_EXISTS' }, 409, corsHeaders);
+        }
         const data = {
             uid: user.uid,
             userId: user.uid,

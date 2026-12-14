@@ -48,3 +48,30 @@ test("Naver button is on with a build kill switch and the completion page clears
 test("privacy policy lists the items received through Naver login", () => {
   assert.match(read("app/privacy-policy/page.tsx"), /네이버 로그인 이용 시:.*네이버 회원 고유식별자, 이름, 이메일주소, 생일, 출생연도, 휴대전화번호/);
 });
+
+test("one email address cannot become a Naver member and an email member at the same time", () => {
+  // The lookup only refuses a second account; it never signs anyone in to the account it finds.
+  assert.match(worker, /async function findActiveMembersByEmail\(env, email\)/);
+  assert.match(worker, /row\.id && row\.status !== 'withdrawn' && String\(row\.email \|\| ''\)\.trim\(\)\.toLowerCase\(\) === normalized/);
+  assert.match(worker, /'\/api\/account\/signup-check' && request\.method === 'POST'/);
+  assert.match(worker, /return json\(\{ ok: true, naverMember: members\.some\(isNaverMemberRow\) \}/);
+  assert.match(section, /if \(emailMember\) return json\(\{ ok: true, complete: false, emailMemberExists: true, message: NAVER_EMAIL_MEMBER_EXISTS_MESSAGE \}/);
+  assert.match(section, /code: 'EMAIL_MEMBER_EXISTS' \}, 409/);
+  assert.equal((section.match(/await createFirebaseCustomToken\(/g) || []).length, 1);
+  // Refused before the custom token, so no second Firebase Authentication account is created.
+  const callback = section.slice(section.indexOf("async function handleNaverFirebaseCallback"), section.indexOf("async function readNaverMemberRequest"));
+  assert.ok(callback.indexOf("return naverLoginErrorRedirect(env, 'naver_email_member'") < callback.indexOf("await createFirebaseCustomToken("));
+  assert.match(read("lib/auth/naver-login.ts"), /naver_email_member: "이 네이버 계정의 이메일은 이미 이메일 회원가입으로 가입되어 있습니다/);
+  // Naver members are recognised by the document id, which a member cannot edit.
+  assert.match(worker, /function isNaverMemberRow\(row\) \{\s*return String\(row\?\.id \|\| ''\)\.startsWith\('naver_'\);/);
+  assert.match(section, /const customToken = await createFirebaseCustomToken\(env, uid\);/);
+
+  const authPage = read("app/components/auth-page.tsx");
+  assert.match(authPage, /if \(await isNaverMemberEmail\(email\)\) \{\s*throw new Error\(NAVER_MEMBER_EMAIL_MESSAGE\);\s*\}\s*const \{ auth \} = getFirebaseServices\(\);\s*const credential = await createUserWithEmailAndPassword/);
+  assert.match(authPage, /네이버 간편로그인으로 이미 가입되어 있습니다/);
+  // A failed check never blocks sign-up.
+  assert.match(authPage, /\} catch \{\s*return false;\s*\}/);
+
+  const complete = read("app/auth/naver/naver-login-complete.tsx");
+  assert.match(complete, /if \(session\.emailMemberExists\) \{[\s\S]*?await signOut\(auth\)[\s\S]*?setStage\("error"\);/);
+});

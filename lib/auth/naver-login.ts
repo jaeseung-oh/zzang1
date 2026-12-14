@@ -47,4 +47,5 @@ export const naverLoginErrorMessages: Record<string, string> = {
   naver_cancelled: "네이버 로그인이 취소되었습니다. 다시 시도하거나 이메일로 로그인해 주세요.",
   naver_expired: "네이버 로그인 시간이 지났습니다. 네이버 로그인 버튼을 다시 눌러 주세요.",
   naver_failed: "네이버 로그인 중 오류가 발생했습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.",
+  naver_email_member: "이 네이버 계정의 이메일은 이미 이메일 회원가입으로 가입되어 있습니다. 같은 아이디로 계정이 두 개 생기지 않도록 기존 이메일과 비밀번호로 로그인해 주세요.",
 };
