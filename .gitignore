@@ -18,6 +18,7 @@ tmp-screenshots/
 *.zip
 *.sha256
 resetedu-*.png
+!public/images/thumbs/resetedu-logo-96.png
 resetedu-main-check.png
 "+label*"
 "+label, text-[16px]"
