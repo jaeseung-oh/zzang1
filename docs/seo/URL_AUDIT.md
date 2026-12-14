@@ -1,6 +1,6 @@
 # 공개 URL SEO 전수 점검
 
-- 점검 시각: 2026-12-13T10:02:47.855Z
+- 점검 시각: 2026-12-14T13:03:38.898Z
 - 대상: https://resetedu.kr/sitemap.xml 의 URL 44개, 네이버 검색로봇(Yeti) User-Agent, 읽기 전용 GET/HEAD
 - 생성: `node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md`
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.
@@ -12,7 +12,7 @@
 | /verify-document/ | 200 | 발급문서 진위확인 / 리셋재범방지교육센터 | 63 | 발급문서 진위확인 | self | index 허용 | allowed | - | 763 | 4 | 0 | 0 | OK |
 | / | 200 | 온라인 재범방지교육·양형자료 준비 / 리셋 재범방지교육센터 | 75 | 온라인 재범방지교육 및 양형자료 준비 | self | index 허용 | allowed | EducationalOrganization, WebSite | 10612 | 21 | 0 | 0 | OK |
 | /about/ | 200 | 센터소개 / 리셋 재범방지교육센터 | 64 | 재범방지를 위한 교육부터 양형자료까지 | self | index 허용 | allowed | - | 2581 | 4 | 0 | 0 | OK |
-| /courses/ | 200 | 교육과정 / 리셋 재범방지교육센터 | 61 | 나에게 맞는 재범방지교육을 선택하세요 | self | index 허용 | allowed | - | 4452 | 21 | 0 | 0 | OK |
+| /courses/ | 200 | 교육과정 / 리셋 재범방지교육센터 | 61 | 나에게 맞는 재범방지교육을 선택하세요 | self | index 허용 | allowed | - | 4451 | 21 | 0 | 0 | OK |
 | /reviews/ | 200 | 이용후기 / 리셋 재범방지교육센터 | 64 | 이용후기 | self | index 허용 | allowed | - | 904 | 4 | 0 | 0 | OK |
 | /columns/ | 200 | 전문가 칼럼 / 리셋재범방지교육센터 | 53 | 전문가 칼럼 | self | index 허용 | allowed | - | 2575 | 4 | 10 | 0 | OK |
 | /family-education/ | 200 | 가족참여형 재범방지교육 / 리셋재범방지교육센터 | 67 | 가족의 재범방지 노력도 선처 자료로 준비하세요. | self | index 허용 | allowed | - | 2878 | 4 | 0 | 0 | OK |
@@ -36,12 +36,12 @@
 | /courses/voice-phishing-prevention/ | 200 | 보이스피싱 재범방지교육·수료증 발급 / 리셋 재범방지교육센터 | 73 | 보이스피싱 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 9241 | 20 | 0 | 0 | OK |
 | /courses/digital-sexual-crime-prevention/ | 200 | 디지털성범죄(불법촬영) 재범방지교육·수료증 / 리셋 재범방지교육센터 | 66 | 디지털성범죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 9223 | 20 | 0 | 0 | OK |
 | /courses/legal-compliance-awareness/ | 200 | 준법의식 교육·준법교육 수료증 발급 / 리셋 재범방지교육센터 | 73 | 준법의식 교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8438 | 20 | 0 | 0 | OK |
-| /courses/obstruction-public-duty-prevention/ | 200 | 공무집행방해 재범방지교육·수료증 발급 / 리셋 재범방지교육센터 | 66 | 공무집행방해 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8429 | 20 | 0 | 0 | OK |
-| /courses/gambling-venue-prevention/ | 200 | 도박장개설죄 재범방지교육·수료증 발급 / 리셋 재범방지교육센터 | 67 | 도박장개설죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8509 | 20 | 0 | 0 | OK |
-| /courses/corporate-crime-prevention/ | 200 | 기업범죄(횡령·배임) 재범방지교육·수료증 / 리셋 재범방지교육센터 | 70 | 횡령,배임,담합 등 기업범죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8619 | 20 | 0 | 0 | OK |
-| /courses/property-crime-prevention/ | 200 | 재산범죄(절도·횡령) 재범방지교육·수료증 / 리셋 재범방지교육센터 | 66 | 재산범죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8484 | 20 | 0 | 0 | OK |
-| /courses/school-violence-prevention/ | 200 | 학교폭력 재범방지·재발방지교육 수료증 / 리셋 재범방지교육센터 | 68 | 학교폭력 재발방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8411 | 20 | 0 | 0 | OK |
-| /courses/domestic-violence-prevention/ | 200 | 가정폭력 재범방지·재발방지교육 수료증 / 리셋 재범방지교육센터 | 69 | 가정폭력 재발방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8369 | 20 | 0 | 0 | OK |
+| /courses/obstruction-public-duty-prevention/ | 200 | 공무집행방해 재범방지교육·수료증 발급 / 리셋 재범방지교육센터 | 66 | 공무집행방해 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8650 | 20 | 0 | 0 | OK |
+| /courses/gambling-venue-prevention/ | 200 | 도박장개설죄 재범방지교육·수료증 발급 / 리셋 재범방지교육센터 | 67 | 도박장개설죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8768 | 20 | 0 | 0 | OK |
+| /courses/corporate-crime-prevention/ | 200 | 기업범죄(횡령·배임) 재범방지교육·수료증 / 리셋 재범방지교육센터 | 70 | 횡령,배임,담합 등 기업범죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8883 | 20 | 0 | 0 | OK |
+| /courses/property-crime-prevention/ | 200 | 재산범죄(절도·횡령) 재범방지교육·수료증 / 리셋 재범방지교육센터 | 66 | 재산범죄 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8762 | 20 | 0 | 0 | OK |
+| /courses/school-violence-prevention/ | 200 | 학교폭력 재범방지·재발방지교육 수료증 / 리셋 재범방지교육센터 | 68 | 학교폭력 재발방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8691 | 20 | 0 | 0 | OK |
+| /courses/domestic-violence-prevention/ | 200 | 가정폭력 재범방지·재발방지교육 수료증 / 리셋 재범방지교육센터 | 69 | 가정폭력 재발방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 8634 | 20 | 0 | 0 | OK |
 | /columns/certificate-issuance-and-submission/ | 200 | 재범방지교육 수료증 발급방법·제출 전 확인사항 / 리셋재범방지교육센터 | 67 | 재범방지교육 수료증 발급방법과 제출 전에 확인할 것 | self | index 허용 | allowed | Article, BreadcrumbList | 3270 | 5 | 3 | 0 | OK |
 | /columns/drug-relapse-prevention-plan/ | 200 | 마약중독 재발방지계획서 작성방법과 예시 / 리셋재범방지교육센터 | 71 | 마약중독 재발방지계획서 작성방법: 고위험 상황부터 지지체계까지 | self | index 허용 | allowed | Article, BreadcrumbList | 3666 | 5 | 3 | 0 | OK |
 | /columns/family-application-for-inmates/ | 200 | 수용자 재범방지교육 가족 대리신청 방법·진행 순서 / 리셋재범방지교육센터 | 68 | 수용자 재범방지교육 가족 대리신청 방법과 진행 순서 | self | index 허용 | allowed | Article, BreadcrumbList | 2654 | 4 | 1 | 0 | OK |

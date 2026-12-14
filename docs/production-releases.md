@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-14 Google Ads quality, lesson topics, light images, tag fix, Naver duplicate sign-up block (general dec14gads + API Worker)
+
+| Field | Record |
+| --- | --- |
+| Time | API Worker promote 2026-12-14 12:48:05 UTC (deployment `91d53aef-addc-402b-b03f-e89aaa0740a8`); router promote 13:02:23 UTC (deployment `a7c7da92-1430-4393-93b2-e666f349c0c2`). Claude Code. User approved merge, deploy and tag fix on 2026-12-14. |
+| Source | `593d340e5bc2c122705c914c06f0d8a5a2731a02` (API Worker and general Pages), router config `c402732`, branch `main` (fast-forward of `collab/google-ads-2026-12-14` + `f40e196` + `593d340`), no tag. Clean clone. |
+| Scope | Six templated courses show real lesson topics; 96px header logo and 144px home icons (originals kept; `f40e196` commits the header logo that `.gitignore` had hidden); signup duplicate check (`/api/account/signup-check`, Naver↔email); router `/courses/` text without 시험평가결과서; Google tag: `allow_ad_personalization_signals:false` on every general page, custom events and manual page_view `send_to` GA4 only. Purchase conversion and label unchanged. Checkout, payment success, prison and admin stay on their pinned origins (their layout keeps the old tag config; payment pages already had personalization off). |
+| Build | `prepare-pages --general-release-id dec14gads`, Node 22.21.1, label present, seo-audit 44 sitemap + 46 other pages 0 errors. Artifact SHA-256 `eeeda73f8aca4dbfc78e329ca67db73a51d4f4cb299f53d1a0003163f38142f4`. Receipts in `~/.local/state/resetedu/release-evidence/dec14gads/`. |
+| Pages | `fe919b2b-2820-4d80-8472-c77e2e42c30f` (branch `general-dec14gads`). Production alias `4c92e156` unchanged. |
+| Workers | API `reset-edu-kakao-auth` `2d4acb5c-33c6-421e-b058-61599f190769` 100% (alias `dec14signup`; secrets kept). Router `46ed1c3f-fbac-497a-bc90-b0831192a311` 100% (alias `dec14gads`), dec14gads added to asset origins (others kept). Codex review of `593d340`: no regressions. |
+| Tests | Static 502/502, browser 104/104 (0 skipped/flaky) in prepare. API preview and live: signup-check 200, `/api/auth/naver/start` 302, `/api/admin/payments` 403. Live: route audit 24/24 exit 0 (first run right after promote saw 6 chunk 404s during edge propagation; same files 200 on recheck), `seo:live` 44 URLs 0 findings, Ads label in live bundle, `allow_ad_personalization_signals: false` in live HTML, header logo 200. Not verified: real Naver/email duplicate sign-up attempt, PageSpeed score. |
+| Rollback | Router `--promote-version 084e3ac2-590c-455a-b94c-55beda07b713` (dec13btn). API Worker `--promote-version 68ce6ddd-7d23-4626-af5b-6281f25cf20f`. |
+
 ## 2026-12-13 Signup "내 강의실 열기" button text white (general dec13btn)
 
 | Field | Record |

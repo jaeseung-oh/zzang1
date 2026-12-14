@@ -4,7 +4,28 @@
 
 ---
 
-## 구글 애즈 품질 대응 + 네이버 간편로그인 중복가입 방지 (2026-12-14, Claude Code) — 미배포
+## 구글 애즈 품질 대응 운영 배포 dec14gads (2026-12-14, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 일반 dec14gads (Pages `fe919b2b`), 라우터 `46ed1c3f` 100% (13:02 UTC), API Worker `2d4acb5c` 100% (12:48 UTC). 되돌리기: 라우터 `084e3ac2`, API `68ce6ddd` |
+| 최신 커밋 | 이 문서와 같은 커밋(main). 소스 `593d340`, 라우터 설정 `c402732` |
+| 테스트 | `npm test` 502/502(Node 22.21.1), `tsc` 통과, prepare-pages 브라우저 104/104, 운영 경로 점검 24/24, `seo:live` 44개 0건, Codex 검토 이상 없음 |
+
+### 완료
+- 브랜치 `collab/google-ads-2026-12-14`를 main에 fast-forward로 합침.
+- 구글 태그 수정(사용자 승인): 전 페이지 Ads config `allow_ad_personalization_signals: false`, 맞춤 이벤트·page_view는 GA4로만(`593d340`, 테스트 `test/google-tag-sensitive-signals.test.mjs`). 구매 전환·라벨은 그대로.
+- 발견·수정: 헤더 로고 96px 사본이 `.gitignore`(`resetedu-*.png`)에 막혀 커밋되지 않았다. 그대로 배포했으면 헤더 로고가 깨졌다. 원본에서 다시 만들고 예외 규칙 추가(`f40e196`).
+- 배포: API Worker(중복가입 방지) → 일반 Pages → 라우터. 기록은 `docs/production-releases.md`.
+
+### 미완료
+- 결제·결제완료·수용자교육·관리자 화면은 고정 빌드라 새 태그 설정 미반영(결제 화면은 원래 개인화 꺼짐). 수용자교육은 전용 빌드가 필요.
+- 실제 계정으로 네이버↔이메일 중복가입 차단 확인, PageSpeed 재측정은 하지 않음.
+- 구글 애즈 계정 작업(소재 등록, 리마케팅 목록·고객 매치 확인)은 사용자 몫: `docs/google-ads/ACCOUNT_ACTIONS.md`.
+
+---
+
+## 구글 애즈 품질 대응 + 네이버 간편로그인 중복가입 방지 (2026-12-14, Claude Code) — 이후 dec14gads로 배포됨
 
 | 항목 | 현재 상태 |
 |---|---|
