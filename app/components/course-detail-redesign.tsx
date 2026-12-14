@@ -28,6 +28,7 @@ import {
   type CourseCategory,
 } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
+import { getCourseLessonTopics } from "@/lib/course/public-curriculum";
 import { courseCaseLabel, drivingCourseSlugs } from "@/lib/seo/course-seo";
 
 const intents: Record<
@@ -345,6 +346,7 @@ export default function CourseDetailRedesign({
   course: CourseCategory;
   relatedColumns?: CourseRelatedColumn[];
 }) {
+  const lessonTopics = hasCourseSpecificLearning(course) ? [] : getCourseLessonTopics(course.slug);
   const intent = intents[course.id] || {
     headline: `${course.shortTitle} 사건, 제출할 양형자료를 준비하고 계신가요?`,
     audience: `${course.shortTitle} 관련 수사·재판을 앞두고 양형자료를 준비하는 분`,
@@ -525,6 +527,24 @@ export default function CourseDetailRedesign({
                   ))}
                 </ol>
               </div>
+            </div>
+          </div>
+        </section>
+      ) : lessonTopics.length ? (
+        <section className="px-5 pb-10 sm:px-6 sm:pb-16" aria-labelledby="course-curriculum">
+          <div className="mx-auto max-w-[1120px]">
+            <p className="text-xs font-black tracking-[.14em] text-[#176B68]">CURRICULUM</p>
+            <h2 id="course-curriculum" className="mt-3 text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
+              {course.title} 주요 학습내용
+            </h2>
+            <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">{course.summary}</p>
+            <div className="mt-6 rounded-2xl border border-[#E2E8F0] bg-[#F5F8FC] p-5">
+              <h3 className="text-[17px] font-black text-[#102A43]">{course.shortTitle} 교육 주제</h3>
+              <ol className="mt-3 grid gap-2 text-[14px] leading-6 text-[#334155] sm:grid-cols-2">
+                {lessonTopics.map((item, index) => (
+                  <li key={item} className="flex gap-2"><span className="font-black text-[#176B68]">{index + 1}.</span><span className="break-keep">{item}</span></li>
+                ))}
+              </ol>
             </div>
           </div>
         </section>
