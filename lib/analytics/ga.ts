@@ -44,10 +44,10 @@ function sanitizeParams(params: GaParams = {}) {
 
 export function trackEvent(eventName: string, params: GaParams = {}) {
   if (!canUseAnalytics()) return false;
-  const paymentEvent = eventName === "purchase" || eventName === "payment_success" || eventName === "payment_fail";
+  // 맞춤 이벤트는 GA4로만 보낸다(Google Ads 태그에 과정·위험도 등 민감 신호를 넘기지 않음).
   window.gtag?.("event", eventName, {
     ...sanitizeParams(params),
-    ...(paymentEvent ? { send_to: gaMeasurementId } : {}),
+    send_to: gaMeasurementId,
     debug_mode: getDebugMode() || undefined,
   });
   return true;
@@ -71,7 +71,8 @@ export function trackPageView(path: string, title?: string) {
     page_path: safePath,
     page_location: window.location.origin + safePath,
     page_title: isPaymentReturn ? "결제" : title || document.title,
-    ...(isPaymentReturn ? { send_to: gaMeasurementId, page_referrer: window.location.origin + "/" } : {}),
+    send_to: gaMeasurementId,
+    ...(isPaymentReturn ? { page_referrer: window.location.origin + "/" } : {}),
     debug_mode: getDebugMode() || undefined,
   });
   return true;

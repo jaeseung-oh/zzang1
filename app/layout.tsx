@@ -52,7 +52,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 page_title: '결제',
                 user_data: {}
               } : {};
-              gtag('config', '${googleAdsId}', paymentTagContext);
+              gtag('config', '${googleAdsId}', { ...paymentTagContext, allow_ad_personalization_signals: false });
               ${gaMeasurementId ? `gtag('config', '${gaMeasurementId}', { ...paymentTagContext, send_page_view: false });` : ""}
             `}
         </Script>
