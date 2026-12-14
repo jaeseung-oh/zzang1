@@ -22,6 +22,7 @@
 - 기존 title·description·canonical·H1·FAQ·수료증 안내·전환 추적 코드는 변경 없음(운영 HTML과 빌드 비교로 확인).
 
 ### 미완료·확인 필요
+- **다음 세션 시작점(2026-12-14 사용자 승인 완료):** 사용자가 3가지를 모두 승인함 — (1) 공간 확보: 완료(Codex 0.174·test-results 삭제, /home 1.1GB 여유), (2) 이 브랜치를 main에 합쳐 API Worker → 일반 Pages → 라우터 순서로 배포, (3) 구글 태그 수정(`app/layout.tsx` Ads config 전 페이지 `allow_ad_personalization_signals: false`, `lib/analytics/ga.ts` 맞춤 이벤트·page_view를 `send_to: gaMeasurementId`로). (2)(3)은 사용자가 컴퓨터를 꺼서 착수 전 중단.
 - 배포: API Worker(중복가입 방지) → 일반 Pages(학습내용·이미지·가입 화면) → 라우터(새 Pages 원본 + `/courses/` 문구). 사용자 승인과 `/home` 디스크 공간 필요.
 - 이미 생긴 중복 계정은 지우거나 합치지 않았다. 정리가 필요하면 백업 후 대상 확인을 따로 받는다.
 - 남은 위험(Codex 검토, 낮음): 두 가입이 동시에 진행되는 경합, 회원이 자기 프로필 이메일을 남의 주소로 바꿔 상대 가입을 막는 경우(이 경우 안내만 뜨고 고객센터로 해결), `/api/account/signup-check`가 네이버 가입 여부를 알려 주는 점(요청 제한 없음).
