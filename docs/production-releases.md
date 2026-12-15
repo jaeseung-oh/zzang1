@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-15 Home: bottom link list and two FAQ items replace the four-card intent section (general dec15links)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-15 14:07:27 UTC (deployment `e6577fd3-a0f1-452e-a8f6-c7e320d758d1`). Claude Code, user request and approval to deploy. |
+| Source | General Pages `03833fd` (`c848337` link list, `03833fd` FAQ), router config `0085162`, branch `main`. Clean clones. |
+| Scope | Home only: four-card 재범방지·재발방지·수료증·이수증 section removed; small visible link list at the bottom (each course's 재발방지교육 and 수료증·이수증 sections, /education-certificates/); two home FAQ items under 'more' (재발방지교육 vs 재범방지교육, 교육 이수증). User asked for hidden keywords; not done (Google spam policy, Naver guide); visible links and collapsed FAQ used instead. |
+| Build | `prepare-pages --general-release-id dec15links`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `05031876f85e01f7d36e4fa0203981b500d9d9af749f32b91a39ae3270248a24`. Receipts in `~/.local/state/resetedu/release-evidence/dec15links/`. |
+| Pages | `1b899df8-314d-4df5-b371-337567a7b30a` (branch `general-dec15links`). Production alias `4c92e156` unchanged. |
+| Workers | Router `b9a55c10-9b1d-4b40-9529-a39d59cc5fbe` 100% (alias `dec15links`), dec15links added to asset origins. API Worker unchanged. |
+| Tests | Static 508/508, browser 104/104 (0 skipped/flaky). Live: 5 robot UAs on `/` 200, no redirect or X-Robots-Tag, FAQ text and 41 course section links in server HTML, old section absent; route audit 24/24, `seo:live` 45 URLs 0 findings, Ads label, AW tag and naver-site-verification present. |
+| Rollback | Router `--promote-version 27d7d077-20a1-4152-a7b6-12cae9b8430c` (dec15intent). |
+
 ## 2026-12-15 Search intent: course icon names, relapse and proof-of-completion sections, certificate guide page (general dec15intent)
 
 | Field | Record |
