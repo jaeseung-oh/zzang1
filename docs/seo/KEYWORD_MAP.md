@@ -2,6 +2,10 @@
 
 2026-12-08 Claude Code 작성. 후보 202개.
 
+## 2026-12-15 추가
+
+○○재범방지교육·재발방지교육·수료증·이수증 키워드 704개의 랜딩 매핑과 변경 전 네이버 지수는 [keyword-intent-db-2026-12-15.csv](keyword-intent-db-2026-12-15.csv)(생성기 `scripts/seo/build-keyword-intent-db.mjs`)가 맡는다. 사건유형 있는 키워드는 과정 페이지(재발방지는 `#course-relapse-prevention`, 이수증은 `#course-completion-proof` 섹션이 근거), 사건유형 없는 수료증·이수증 키워드는 `/education-certificates/`.
+
 ## 데이터 한계
 
 - 네이버 검색광고 키워드 도구, 네이버 서치어드바이저, Google Search Console, 광고 계정의 키워드별 결제 데이터에 접근하지 못했다. **검색량·클릭·전환율은 넣지 않았다.**
@@ -66,13 +70,13 @@
 | 37 | 처벌불원서 양형자료 | 양형자료 준비 | `/columns/sentencing-materials-guide/` | - |  | 상 |
 | 38 | 형사공탁 양형 | 양형자료 준비 | `/columns/sentencing-materials-guide/` | - |  | 상 |
 | 39 | 진지한 반성 양형 | 양형자료 준비 | `/columns/sentencing-materials-guide/` | - |  | 상 |
-| 40 | 재범방지교육 수료증 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` | 기존 페이지 유지. 칼럼에서 링크 | 중 |
-| 41 | 재범방지교육 수료증 발급 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` |  | 중 |
-| 42 | 교육이수상세내역서 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` |  | 중 |
-| 43 | 재범방지교육 수료증 제출 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` |  | 중 |
-| 44 | 수료증 진위확인 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` |  | 중 |
-| 45 | 인지행동 이수증 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` |  | 중 |
-| 46 | 준법의식교육 수료증 | 발급자료 확인 | `/education-documents/` | `sentencing-materials-guide` |  | 중 |
+| 40 | 재범방지교육 수료증 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` | 2026-12-15 공개 안내 페이지 신설(`/education-documents/`는 회원 자료로 넘기는 이동 페이지). 사건유형별 수료증·이수증은 각 과정 페이지가 담당 | 중 |
+| 41 | 재범방지교육 수료증 발급 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` |  | 중 |
+| 42 | 교육이수상세내역서 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` |  | 중 |
+| 43 | 재범방지교육 수료증 제출 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` |  | 중 |
+| 44 | 수료증 진위확인 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` |  | 중 |
+| 45 | 인지행동 이수증 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` |  | 중 |
+| 46 | 준법의식교육 수료증 | 발급자료 확인 | `/education-certificates/` | `sentencing-materials-guide` |  | 중 |
 | 47 | 재발방지계획서 | 작성 방법 | `/guides/prevention-plan/` | `dui-relapse-prevention-plan` | 기존 가이드. 사건별 작성법은 칼럼이 담당(카니발라이제이션 주의) | 상 |
 | 48 | 재발방지계획서 작성법 | 작성 방법 | `/guides/prevention-plan/` | `dui-relapse-prevention-plan` |  | 상 |
 | 49 | 재발방지계획서 예시 | 작성 방법 | `/guides/prevention-plan/` | `dui-relapse-prevention-plan` |  | 상 |
