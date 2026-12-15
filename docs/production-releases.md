@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-15 Search intent: course icon names, relapse and proof-of-completion sections, certificate guide page (general dec15intent)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-15 13:42:07 UTC (deployment `ddf09a02-c550-4a64-a889-9ab2f9ffb3f9`). Claude Code. Routine homepage change under the delivery principle; user asked to finish through deployment. |
+| Source | General Pages `9289309` (code `f847001`, `e30d6a9`; docs), router config `813cbcd`, branch `main`, no tag. Clean clones. |
+| Scope | Home icon labels '○○ 재범방지교육/재발방지교육' (PC and mobile), section title '사건유형별 온라인 재범방지교육', shared home section for 재범방지교육·재발방지교육·수료증·이수증; course pages gain '○○ 재발방지교육 내용과 실천방법' and '○○ 교육 이수증·이수 증빙서류 안내'; new public page `/education-certificates/` (sitemap 45 URLs, footer link). Course titles, descriptions, H1, certificate guide, FAQ, checkout, payment, auth and conversion code unchanged. |
+| Build | `prepare-pages --general-release-id dec15intent`, Node 22.21.1, label present, seo-audit 45 sitemap + 46 other pages 0 errors. Artifact SHA-256 `1c2abd8ef41c9474df2735e18df5ece90fac9402047fabf84953dc817a5f976f`. Receipts in `~/.local/state/resetedu/release-evidence/dec15intent/`. |
+| Pages | `861d338d-aae9-49a0-8888-6c454fd9ff96` (branch `general-dec15intent`). Production alias `4c92e156` unchanged. |
+| Workers | Router `resetedu-home-card-release` `27d7d077-20a1-4152-a7b6-12cae9b8430c` 100% (alias `dec15intent`), dec15intent added to asset origins (others kept). API Worker unchanged (`2d4acb5c`). |
+| Tests | Static 508/508, browser 104/104 (0 skipped/flaky) in prepare (an earlier prepare of `f847001` had 1 flaky test that passed on retry; not deployed). Live: route audit 24/24 exit 0, `seo:live` 45 URLs 0 findings, Yeti/Ads-Naver/Googlebot/AdsBot-Google/AdsBot-Google-Mobile × 5 URLs 200 without redirects or X-Robots-Tag, new sections in server HTML, Ads label in live bundle, AW tag, naver-site-verification and `allow_ad_personalization_signals: false` present. |
+| Rollback | Router `--promote-version 46ed1c3f-fbac-497a-bc90-b0831192a311` (dec14gads). |
+
 ## 2026-12-14 Google Ads quality, lesson topics, light images, tag fix, Naver duplicate sign-up block (general dec14gads + API Worker)
 
 | Field | Record |

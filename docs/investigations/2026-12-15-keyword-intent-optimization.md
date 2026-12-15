@@ -169,7 +169,9 @@ PC 격자(`app/page.tsx`)와 모바일 격자(`app/components/mobile-course-grid
 
 ## 12. 배포
 
-배포 기록은 `docs/production-releases.md`와 `docs/HANDOFF.md`의 이 날짜 항목을 본다.
+2026-12-15 13:42 UTC 운영 반영(일반 dec15intent, Pages `861d338d`, 라우터 `27d7d077` 100%, 되돌리기 `46ed1c3f`). 배포 후 운영 실측: 로봇 5종(Yeti, Ads-Naver, Googlebot, AdsBot-Google, AdsBot-Google-Mobile) × `/`, 음주운전·성범죄·도박중독 과정, `/education-certificates/` 25건 모두 200·리디렉션 0·`X-Robots-Tag` 없음, 새 섹션이 서버 HTML에 있음. `seo:live` 45개 URL 0건, 경로 점검 24/24, 광고 라벨·AW 태그·네이버 소유확인 유지. 상세는 `docs/production-releases.md`.
+
+검색엔진 색인과 광고 지수의 실제 변화는 아직 확인되지 않았다(계정 데이터 필요, 9절).
 
 ## 13. 반복 관리 전략
 
