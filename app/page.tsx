@@ -7,8 +7,9 @@ import MobileDocumentCarousel from "@/app/components/mobile-document-carousel";
 import HomeDocumentShowcase from "@/app/components/home-document-showcase";
 import HomePremiumIntro from "@/app/components/home-premium-intro";
 import MobileCourseGrid from "@/app/components/mobile-course-grid";
+import HomeSearchIntentGuide from "@/app/components/home-search-intent-guide";
 import CourseGuideLink from "@/app/components/course-guide-link";
-import { publicCourseGuide } from "@/lib/course/public-course-guide";
+import { homeCourseIconLabel, publicCourseGuide } from "@/lib/course/public-course-guide";
 import MobileHomePlanSelector from "@/app/components/mobile-home-plan-selector";
 import MobileHomeLowerContent from "@/app/components/mobile-home-lower-content";
 import DesktopHomeExperience from "@/app/components/desktop-home-experience";
@@ -1398,10 +1399,11 @@ export default function HomePage() {
       <IntentBanner defaultCategoryId="dui" />
       <HomePremiumIntro basicPrice={basicPrice} courseCount={listedCourses.length}>
         <MobileCourseGrid
-          courses={listedCourses.map(({ id, slug, shortTitle }) => ({
+          courses={listedCourses.map(({ id, slug, shortTitle, title }) => ({
             id,
             slug,
             shortTitle,
+            title,
           }))}
         />
       </HomePremiumIntro>
@@ -1528,8 +1530,8 @@ export default function HomePage() {
           <div className="mx-auto max-w-7xl">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
               <SectionTitle
-                title="사건유형별 교육 안내"
-                body="21개 사건유형별로 체계적인 전문 재범방지교육 강의를 갖추고 있습니다. 내 사건 유형을 선택해 교육내용을 확인하세요."
+                title="사건유형별 온라인 재범방지교육"
+                body={`${listedCourses.length}개 사건유형별로 체계적인 전문 재범방지교육 강의를 갖추고 있습니다. 과정마다 재발방지 실천계획을 함께 세우고, 모든 강의를 수강하면 교육 수료증이 바로 발급됩니다. 심화이수과정은 이수증과 교육이수 상세내역서를 더합니다.`}
                 className="max-w-2xl"
               />
               <Link
@@ -1542,6 +1544,7 @@ export default function HomePage() {
             <div className="mt-8 grid grid-cols-3 gap-3 lg:grid-cols-5">
               {listedCourses.map((course) => {
                 const guide = publicCourseGuide[course.id];
+                const iconLabel = homeCourseIconLabel(course);
                 const visual = courseVisuals[course.id] || {
                   label: "교육 과정",
                   imageSrc: "/images/resetedu-logo-mark.png",
@@ -1561,8 +1564,14 @@ export default function HomePage() {
                         className={getCourseImageClass(visual.imageSrc)}
                       />
                     </span>
-                    <span className="mt-3 break-keep text-[15px] font-black leading-5 text-[#16243A]">
-                      {guide?.displayName ?? course.shortTitle}
+                    <span className="mt-3 flex flex-col items-center break-keep">
+                      <span className="text-[15px] font-black leading-5 text-[#16243A]">{iconLabel.name}</span>
+                      {iconLabel.kind ? (
+                        <>
+                          {" "}
+                          <span className="mt-0.5 text-[13px] font-bold leading-[18px] text-[#475569]">{iconLabel.kind}</span>
+                        </>
+                      ) : null}
                     </span>
                   </CourseGuideLink>
                 );
@@ -2025,6 +2034,7 @@ export default function HomePage() {
         supportPhone={siteInfo.supportPhone}
         columns={COLUMNS_LINKED ? <HomeColumns /> : null}
       >
+        <HomeSearchIntentGuide />
         <HomeReviews />
       </HomeSharedLower>
       </main>

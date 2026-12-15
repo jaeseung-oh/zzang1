@@ -9,6 +9,7 @@ const quickLinks = [
   ["성범죄 재범방지교육", "/courses/sexual-offense-prevention"],
   ["재발방지계획 가이드", "/guides/prevention-plan"],
   ["수용자 교육 안내", "/prison-education"],
+  ["수료증·이수증 발급 안내", "/education-certificates/"],
   ["발급문서 진위확인", "/verify-document/"],
   ["이용약관", "/terms"],
   ["개인정보처리방침", "/privacy-policy"],
@@ -17,7 +18,7 @@ const quickLinks = [
 ] as const;
 
 const visibleQuickLinks = process.env.RESETEDU_RELEASE_ASSET_PREFIX === "/__course-guide-release"
-  ? quickLinks.filter(([, href]) => href !== "/verify-document/")
+  ? quickLinks.filter(([, href]) => href !== "/verify-document/" && href !== "/education-certificates/")
   : quickLinks;
 
 export default function LegalFooter() {

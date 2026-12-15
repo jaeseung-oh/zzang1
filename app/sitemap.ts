@@ -9,6 +9,7 @@ export const dynamic = "force-static";
 const publicPaths = [
   "/prison-education/",
   "/verify-document/",
+  "/education-certificates/",
   "/",
   "/about/",
   "/courses/",

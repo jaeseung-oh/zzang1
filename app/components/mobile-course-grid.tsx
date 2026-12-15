@@ -4,9 +4,9 @@ import Link from "next/link";
 import { homeCourseRank } from "@/lib/course/home-course-order";
 import { type ReactNode } from "react";
 import CourseGuideLink from "./course-guide-link";
-import { publicCourseGuide } from "@/lib/course/public-course-guide";
+import { homeCourseIconLabel, publicCourseGuide } from "@/lib/course/public-course-guide";
 
-type MobileCourse = { id: string; slug: string; shortTitle: string };
+type MobileCourse = { id: string; slug: string; shortTitle: string; title: string };
 
 
 // 144px copies of the 1254px icons (originals: /images/재산범죄.png, 학교폭력.png, 가정폭력.png).
@@ -43,16 +43,26 @@ export function CourseIcon({ id }: { id: string }) {
   return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths[id] || paths["legal-compliance-awareness"]}</svg>;
 }
 
+// Case type on the first line, the course's education name (재범방지교육·재발방지교육) on the second.
+// Both lines are the visible text of the link.
+function MobileCourseLabel({ course }: { course: MobileCourse }) {
+  const { name, kind } = homeCourseIconLabel(course);
+  return <span className="flex min-w-0 flex-col items-center break-keep">
+    <span className="line-clamp-2 text-[13.5px] font-extrabold leading-[1.24] tracking-[-0.04em] text-[#16243A]">{name}</span>
+    {kind ? <>{" "}<span className="mt-0.5 whitespace-nowrap text-[11px] font-bold leading-[1.2] tracking-[-0.05em] text-[#52657A]">{kind}</span></> : null}
+  </span>;
+}
+
 export default function MobileCourseGrid({ courses }: { courses: MobileCourse[] }) {
   const ordered = [...courses].sort((a, b) => homeCourseRank(a.id) - homeCourseRank(b.id));
   return <section id="mobile-course-grid" className="scroll-mt-24 bg-[#F5F7FA] px-3 py-8 md:hidden" aria-labelledby="mobile-course-title">
     <div className="mx-auto max-w-md">
-      <h2 id="mobile-course-title" className="text-[22px] font-black tracking-[-0.025em] text-[#16243A]">사건유형을 선택하세요</h2>
-      <p className="mt-2 text-sm leading-6 text-[#627188]">해당 교육을 누르면 과정과 가격을 바로 비교할 수 있습니다.</p>
+      <h2 id="mobile-course-title" className="text-[22px] font-black tracking-[-0.025em] text-[#16243A]">사건유형별 온라인 재범방지교육</h2>
+      <p className="mt-2 break-keep text-sm leading-6 text-[#627188]">내 사건유형을 누르면 교육내용, 재발방지 실천계획, 수료증·이수증 발급 안내와 과정별 가격을 확인할 수 있습니다.</p>
       <div className="mt-5 grid grid-cols-4 gap-1">
-        {ordered.map((course) => <CourseGuideLink key={course.id} href={`/courses/${course.slug}/`} tooltip={publicCourseGuide[course.id]?.tooltip} className="flex h-[106px] min-w-0 flex-col items-center justify-center gap-2.5 rounded-xl border border-[#D7E0EA] bg-white px-0.5 text-center text-[#23476C] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#23476C]/15">
+        {ordered.map((course) => <CourseGuideLink key={course.id} href={`/courses/${course.slug}/`} tooltip={publicCourseGuide[course.id]?.tooltip} className="flex min-h-[118px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl py-2 border border-[#D7E0EA] bg-white px-0.5 text-center text-[#23476C] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#23476C]/15">
           <span className="h-[34px] w-[34px]"><CourseIcon id={course.id}/></span>
-          <span className="line-clamp-2 break-keep text-[13.5px] font-extrabold leading-[1.24] tracking-[-0.04em] text-[#16243A]">{publicCourseGuide[course.id]?.displayName ?? course.shortTitle}</span>
+          <MobileCourseLabel course={course}/>
         </CourseGuideLink>)}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-[#DFE5EC] pt-4">

@@ -29,6 +29,7 @@ import {
 } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
 import { getCourseLessonTopics } from "@/lib/course/public-curriculum";
+import { CourseCompletionProofSection, CourseRelapsePreventionSection } from "@/app/components/course-intent-sections";
 import { courseCaseLabel, drivingCourseSlugs } from "@/lib/seo/course-seo";
 
 const intents: Record<
@@ -550,6 +551,8 @@ export default function CourseDetailRedesign({
         </section>
       ) : null}
 
+      <CourseRelapsePreventionSection course={course} />
+
       <section
         id="course-documents"
         className="scroll-mt-20 bg-[#F5F8FC] px-5 py-10 sm:px-6 sm:py-16"
@@ -582,6 +585,7 @@ export default function CourseDetailRedesign({
       </section>
 
       <CourseCertificateGuide course={course} advancedDocuments={docs.advanced} />
+      <CourseCompletionProofSection course={course} />
 
       <section
         id="course-products"

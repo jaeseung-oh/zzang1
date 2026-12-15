@@ -59,3 +59,13 @@ export const publicCourseGuide: Partial<Record<string, PublicCourseGuide>> = {
     caseTypes: ["폭행", "협박", "신체적 폭력", "정서적 폭력", "경제적 폭력", "성적 폭력"],
   },
 };
+
+// Visible two-line label of a course icon on the main page (PC grid and mobile grid):
+// the case type on the first line and the course's own education name on the second,
+// both taken from the catalog title ("음주운전 재범방지교육", "도박중독 재발방지교육").
+// A course whose title is not a 재범방지/재발방지 education (준법의식 교육) keeps its own name.
+export function homeCourseIconLabel(course: { id: string; title: string; shortTitle: string }): { name: string; kind: string | null } {
+  const name = publicCourseGuide[course.id]?.displayName ?? course.shortTitle;
+  const kind = course.title.match(/(재범방지교육|재발방지교육)$/)?.[1] ?? null;
+  return { name, kind };
+}
