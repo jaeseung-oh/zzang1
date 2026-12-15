@@ -89,7 +89,7 @@ test("home icons show the case type and the course's own education name", () => 
 });
 
 test("new public copy makes only confirmed claims", () => {
-  const files = ["app/components/home-search-intent-guide.tsx", "app/components/course-intent-sections.tsx", "app/education-certificates/page.tsx"];
+  const files = ["app/components/course-intent-sections.tsx", "app/education-certificates/page.tsx"];
   for (const file of files) {
     // Visible copy only: code comments may name what the page must not claim.
     const source = read(file).split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
@@ -110,7 +110,12 @@ test("certificate guide page is indexable, linked and in the sitemap", () => {
   assert.ok(description.length <= 80, description);
   assert.match(read("app/sitemap.ts"), /"\/education-certificates\/"/);
   assert.match(read("app/components/legal-footer.tsx"), /\["수료증·이수증 발급 안내", "\/education-certificates\/"\]/);
-  assert.match(read("app/components/home-search-intent-guide.tsx"), /href: "\/education-certificates\/#completion-proof"/);
+  const homeLinks = read("app/components/home-search-intent-guide.tsx").split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
+  assert.match(homeLinks, /#course-relapse-prevention/);
+  assert.match(homeLinks, /#course-completion-proof/);
+  assert.match(homeLinks, /href="\/education-certificates\/"/);
+  // Visible links only: no hidden, tiny or transparent keyword text.
+  assert.doesNotMatch(homeLinks, /sr-only|(?<!aria-)hidden|opacity-0|text-transparent|text-\[(?:[0-9]|10)px\]/);
   assert.match(read("app/components/course-intent-sections.tsx"), /href="\/education-certificates\/"/);
   assert.match(page, /id="completion-proof"/);
   // Uses the real document names from app/certificate/page.tsx.

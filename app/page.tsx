@@ -2034,9 +2034,9 @@ export default function HomePage() {
         supportPhone={siteInfo.supportPhone}
         columns={COLUMNS_LINKED ? <HomeColumns /> : null}
       >
-        <HomeSearchIntentGuide />
         <HomeReviews />
       </HomeSharedLower>
+      <HomeSearchIntentGuide />
       </main>
     </>
   );
