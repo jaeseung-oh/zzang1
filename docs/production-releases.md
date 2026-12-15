@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-15 Remove the new 재발방지교육 content from home and course pages (general dec15clean)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-15 14:31:08 UTC (deployment `aedf97d1-d4bd-4a26-af4f-59064f10c8dc`). Claude Code, user request and approval to deploy. |
+| Source | General Pages `0dc1ce5`, router config `9bbc6b8`, branch `main`. Clean clones. |
+| Scope | Removed (user: pages looked cluttered): home bottom link list, home FAQ '재발방지교육과 재범방지교육은 무엇이 다른가요?', course section '○○ 재발방지교육 내용과 실천방법'. Kept: home icon labels, course '○○ 교육 이수증·이수 증빙서류 안내', `/education-certificates/`, home FAQ 이수증 item. |
+| Build | `prepare-pages --general-release-id dec15clean`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `f1ddceb808f727e68a020e29484b7d2f4763ed397bc6537c5ffa21bedcda7e4c`. Receipts in `~/.local/state/resetedu/release-evidence/dec15clean/`. |
+| Pages | `33c97b96-0fd4-4995-816f-65c9e26ec90b` (branch `general-dec15clean`). Production alias `4c92e156` unchanged. |
+| Workers | Router `0b425a7c-c053-4d9a-a6a0-0947d7ece7c0` 100% (alias `dec15clean`), dec15clean added to asset origins. API Worker unchanged. |
+| Tests | Static 508/508, browser 104/104 (0 skipped/flaky). Live: Yeti/Googlebot/AdsBot-Google × 3 URLs 200, removed text absent and kept sections present in server HTML; route audit 24/24, `seo:live` 45 URLs 0 findings, Ads label, AW tag and naver-site-verification present. |
+| Rollback | Router `--promote-version b9a55c10-9b1d-4b40-9529-a39d59cc5fbe` (dec15links). |
+
 ## 2026-12-15 Home: bottom link list and two FAQ items replace the four-card intent section (general dec15links)
 
 | Field | Record |

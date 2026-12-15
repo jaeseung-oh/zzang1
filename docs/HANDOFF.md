@@ -4,6 +4,20 @@
 
 ---
 
+## 신규 재발방지교육 내용 삭제 dec15clean (2026-12-15, Claude Code)
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 일반 dec15clean (Pages `33c97b96`), 라우터 `0b425a7c` 100% (14:31 UTC). 되돌리기 `--promote-version b9a55c10-9b1d-4b40-9529-a39d59cc5fbe` |
+| 최신 커밋 | 이 문서와 같은 커밋(main). 소스 `0dc1ce5`, 라우터 설정 `9bbc6b8` |
+| 테스트 | `npm test` 508/508, 브라우저 104/104, 운영 경로 24/24, `seo:live` 45개 0건, 로봇 3종×3 URL 200 |
+
+- 사용자 요청(메인·상세페이지가 지저분): 메인 하단 링크 목록, 메인 FAQ 재발방지교육 질문, 과정 페이지 '○○ 재발방지교육 내용과 실천방법' 섹션 삭제. 다시 넣지 말 것.
+- 남은 신규 요소: 메인 아이콘 두 줄 명칭, 과정 이수증 섹션, `/education-certificates/`, 메인 FAQ 이수증 질문 1개. 사용자가 이수증 섹션도 복잡하다고 하면 삭제 대상.
+- `lib/course/relapse-prevention-content.ts`의 재발방지 장 함수는 화면에서 쓰지 않음(이수증 섹션은 `getCompletionDetailHeadings`만 사용).
+
+---
+
 ## 메인 하단 링크·FAQ 2개로 교체 dec15links (2026-12-15, Claude Code)
 
 | 항목 | 현재 상태 |
