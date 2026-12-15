@@ -34,7 +34,7 @@ export function CourseRelapsePreventionSection({ course }: { course: CourseCateg
         </div>
         <p className="mt-5 max-w-4xl break-keep rounded-xl bg-[#F5F8FC] px-4 py-3 text-[14px] leading-7 text-[#334155]">
           교육을 마친 뒤에는 제공되는 예시문을 참고해 {course.shortTitle === "준법의식" ? "" : `${course.shortTitle} `}재발방지계획서·실천계획서·서약서를 본인 상황에 맞게 작성합니다. 계획서에는 다짐보다 위험신호, 중단 행동, 대안 행동처럼 확인할 수 있는 내용을 적습니다.{" "}
-          <Link href="/guides/prevention-plan/" className="font-bold text-[#2457C5] underline underline-offset-2">재발방지계획서 작성 방법</Link>
+          <Link href="/guides/prevention-plan/" className="font-bold !text-[#2457C5] !underline underline-offset-2">재발방지계획서 작성 방법</Link>
         </p>
       </div>
     </section>
@@ -62,22 +62,22 @@ export function CourseCompletionProofSection({ course }: { course: CourseCategor
         <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">
           ‘이수증’이라는 이름으로 찾으셨다면 실제 발급되는 서류 이름을 먼저 확인하세요. {course.title}의 교육 이수 사실은 신청한 과정에 따라 아래 서류로 증명합니다. 기본 수료과정에서는 {course.certificateTitle}이 이수 사실을 증명하고, 별도의 이수증이 필요하면 심화이수과정을 선택합니다.
         </p>
-        <div className="mt-6 overflow-x-auto rounded-2xl border border-[#D9E1EB] bg-white">
-          <table className="w-full min-w-[560px] border-collapse text-left text-[14px] leading-6 text-[#334155]">
+        <div className="mt-6 rounded-2xl border border-[#D9E1EB] bg-white">
+          <table className="block w-full border-collapse text-left text-[14px] leading-6 text-[#334155] sm:table">
             <caption className="sr-only">{course.title} 교육 이수 증빙서류와 제공 과정</caption>
-            <thead className="bg-[#EEF4FB] text-[13px] font-black text-[#102A43]">
+            <thead className="hidden bg-[#EEF4FB] text-[13px] font-black text-[#102A43] sm:table-header-group">
               <tr>
                 <th scope="col" className="px-4 py-3">발급서류</th>
                 <th scope="col" className="px-4 py-3">증명하는 내용</th>
                 <th scope="col" className="px-4 py-3">제공 과정</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="block sm:table-row-group">
               {rows.map(([title, proves, plans]) => (
-                <tr key={title} className="border-t border-[#E2E8F0] align-top">
-                  <th scope="row" className="break-keep px-4 py-3 font-black text-[#102A43]">{title}</th>
-                  <td className="break-keep px-4 py-3">{proves}</td>
-                  <td className="break-keep px-4 py-3">{plans}</td>
+                <tr key={title} className="block border-t border-[#E2E8F0] px-4 py-3 align-top first:border-t-0 sm:table-row sm:p-0 sm:first:border-t">
+                  <th scope="row" className="block break-keep font-black text-[#102A43] sm:table-cell sm:px-4 sm:py-3">{title}</th>
+                  <td className="block break-keep sm:table-cell sm:px-4 sm:py-3"><span className="font-bold text-[#176B68] sm:hidden">증명: </span>{proves}</td>
+                  <td className="block break-keep sm:table-cell sm:px-4 sm:py-3"><span className="font-bold text-[#176B68] sm:hidden">제공: </span>{plans}</td>
                 </tr>
               ))}
             </tbody>
@@ -104,7 +104,7 @@ export function CourseCompletionProofSection({ course }: { course: CourseCategor
           <li className="flex gap-2"><span aria-hidden="true" className="font-black text-[#176B68]">·</span><span className="break-keep">민간 교육기관의 교육 이수 확인서류이며 법원의 수강명령·이수명령을 대신하지 않습니다. 제출한 자료의 반영 여부는 수사기관과 법원이 판단합니다.</span></li>
         </ul>
         <p className="mt-5">
-          <Link href="/education-certificates/" className="inline-flex min-h-11 items-center text-[14px] font-black text-[#1D4E89] underline underline-offset-4">
+          <Link href="/education-certificates/" className="inline-flex min-h-11 items-center text-[14px] font-black !text-[#1D4E89] !underline underline-offset-4">
             교육과정별 수료증·이수증 발급서류 전체 안내 →
           </Link>
         </p>

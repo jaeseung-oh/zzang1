@@ -48,7 +48,7 @@ export function CourseIcon({ id }: { id: string }) {
 function MobileCourseLabel({ course }: { course: MobileCourse }) {
   const { name, kind } = homeCourseIconLabel(course);
   return <span className="flex min-w-0 flex-col items-center break-keep">
-    <span className="line-clamp-2 text-[13.5px] font-extrabold leading-[1.24] tracking-[-0.04em] text-[#16243A]">{name}</span>
+    <span className="line-clamp-2 text-[12.5px] font-extrabold leading-[1.24] tracking-[-0.04em] text-[#16243A] [overflow-wrap:anywhere] min-[360px]:text-[13.5px]">{name}</span>
     {kind ? <>{" "}<span className="mt-0.5 whitespace-nowrap text-[11px] font-bold leading-[1.2] tracking-[-0.05em] text-[#52657A]">{kind}</span></> : null}
   </span>;
 }

@@ -82,7 +82,7 @@ export default function EducationCertificatesPage() {
               <a href="#course-certificates" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#164E7A] px-5 font-black !text-white">
                 사건유형별 수료증 안내 보기
               </a>
-              <Link href="/verify-document/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#164E7A] px-5 font-black text-[#164E7A]">
+              <Link href="/verify-document/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#164E7A] px-5 font-black !text-[#164E7A]">
                 발급문서 진위확인
               </Link>
             </div>
@@ -122,22 +122,22 @@ export default function EducationCertificatesPage() {
           <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">
             ‘이수증’은 기관마다 부르는 이름이 다릅니다. 리셋에서는 기본 수료과정의 교육 수료증이 교육 이수 사실을 증명하고, 별도의 이수증은 심화이수과정에서 발급하는 인지행동기반 재발방지교육 이수증입니다. 교육 내용을 구체적으로 보여 줄 서류가 필요하면 교육이수 상세내역서를 함께 받습니다.
           </p>
-          <div className="mt-6 overflow-x-auto rounded-2xl border border-[#D9E1EB] bg-white">
-            <table className="w-full min-w-[620px] border-collapse text-left text-[14px] leading-6 text-[#334155]">
+          <div className="mt-6 rounded-2xl border border-[#D9E1EB] bg-white">
+            <table className="block w-full border-collapse text-left text-[14px] leading-6 text-[#334155] sm:table">
               <caption className="sr-only">검색할 때 쓰는 서류 이름과 리셋에서 실제로 발급하는 서류</caption>
-              <thead className="bg-[#EEF4FB] text-[13px] font-black text-[#102A43]">
+              <thead className="hidden bg-[#EEF4FB] text-[13px] font-black text-[#102A43] sm:table-header-group">
                 <tr>
                   <th scope="col" className="px-4 py-3">이렇게 찾으셨다면</th>
                   <th scope="col" className="px-4 py-3">실제 발급서류</th>
                   <th scope="col" className="px-4 py-3">제공 과정</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody className="block sm:table-row-group">
                 {searchNames.map(([searched, issued, plans]) => (
-                  <tr key={searched} className="border-t border-[#E2E8F0] align-top">
-                    <td className="break-keep px-4 py-3">{searched}</td>
-                    <th scope="row" className="break-keep px-4 py-3 font-black text-[#102A43]">{issued}</th>
-                    <td className="break-keep px-4 py-3">{plans}</td>
+                  <tr key={searched} className="block border-t border-[#E2E8F0] px-4 py-3 align-top first:border-t-0 sm:table-row sm:p-0 sm:first:border-t">
+                    <td className="block break-keep text-[13px] text-[#52657A] sm:table-cell sm:px-4 sm:py-3 sm:text-[14px] sm:text-[#334155]"><span className="font-bold sm:hidden">검색어: </span>{searched}</td>
+                    <th scope="row" className="block break-keep font-black text-[#102A43] sm:table-cell sm:px-4 sm:py-3">{issued}</th>
+                    <td className="block break-keep sm:table-cell sm:px-4 sm:py-3"><span className="font-bold text-[#176B68] sm:hidden">제공: </span>{plans}</td>
                   </tr>
                 ))}
               </tbody>
@@ -193,8 +193,8 @@ export default function EducationCertificatesPage() {
           </div>
           <p className="mt-5 break-keep text-[14px] leading-7 text-[#334155]">
             수용자 서면교육의 기관종합의견서와 가족참여 교육의 서류는 각 안내 페이지에서 확인하세요:{" "}
-            <Link href="/prison-education/" className="font-bold text-[#2457C5] underline underline-offset-2">수용자 재범방지교육</Link>,{" "}
-            <Link href="/family-education/" className="font-bold text-[#2457C5] underline underline-offset-2">가족참여형 재범방지교육</Link>.
+            <Link href="/prison-education/" className="font-bold !text-[#2457C5] !underline underline-offset-2">수용자 재범방지교육</Link>,{" "}
+            <Link href="/family-education/" className="font-bold !text-[#2457C5] !underline underline-offset-2">가족참여형 재범방지교육</Link>.
           </p>
         </div>
       </section>
@@ -229,10 +229,10 @@ export default function EducationCertificatesPage() {
             <li className="flex gap-2"><span aria-hidden="true" className="font-black text-[#176B68]">·</span><span className="break-keep">제출한 자료를 어떻게 반영할지는 수사기관과 법원이 판단합니다. 특정한 처분이나 판결 결과를 보장하지 않습니다.</span></li>
           </ul>
           <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-[14px] font-bold">
-            <Link href="/verify-document/" className="text-[#2457C5] underline underline-offset-2">발급문서 진위확인</Link>
-            <Link href="/guides/prevention-plan/" className="text-[#2457C5] underline underline-offset-2">재발방지계획서 작성 방법</Link>
-            <Link href="/columns/sentencing-materials-guide/" className="text-[#2457C5] underline underline-offset-2">양형자료 종류와 준비 순서</Link>
-            <Link href="/courses/" className="text-[#2457C5] underline underline-offset-2">사건유형별 재범방지교육 과정과 가격 비교</Link>
+            <Link href="/verify-document/" className="!text-[#2457C5] !underline underline-offset-2">발급문서 진위확인</Link>
+            <Link href="/guides/prevention-plan/" className="!text-[#2457C5] !underline underline-offset-2">재발방지계획서 작성 방법</Link>
+            <Link href="/columns/sentencing-materials-guide/" className="!text-[#2457C5] !underline underline-offset-2">양형자료 종류와 준비 순서</Link>
+            <Link href="/courses/" className="!text-[#2457C5] !underline underline-offset-2">사건유형별 재범방지교육 과정과 가격 비교</Link>
           </div>
         </div>
       </section>

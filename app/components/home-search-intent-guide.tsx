@@ -77,7 +77,7 @@ export default function HomeSearchIntentGuide() {
               </ul>
               <Link
                 href={intent.link.href}
-                className="mt-auto inline-flex min-h-11 items-center pt-4 text-[14px] font-black text-[#1D4E89] underline underline-offset-4"
+                className="mt-auto inline-flex min-h-11 items-center pt-4 text-[14px] font-black !text-[#1D4E89] !underline underline-offset-4"
               >
                 {intent.link.text} →
               </Link>
