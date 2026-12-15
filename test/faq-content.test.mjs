@@ -42,10 +42,10 @@ const allSets = () => [
 ];
 const text = (item) => [item.question, ...item.answer].join(" ");
 
-test("home FAQ has the 20 requested questions in priority order", () => {
-  assert.equal(faq.homeFaqs.length, 20);
+test("home FAQ has the 19 requested questions in priority order", () => {
+  assert.equal(faq.homeFaqs.length, 19);
   assert.equal(faq.homeFaqs[0].question, "재범방지교육이란 무엇이며, 누가 받아야 하나요?");
-  assert.equal(faq.homeFaqs[19].question, "리셋재범방지교육센터는 어떤 기관인가요?");
+  assert.equal(faq.homeFaqs[18].question, "리셋재범방지교육센터는 어떤 기관인가요?");
   assert.equal(faq.HOME_FAQ_TITLE, "재범방지교육 및 양형자료 자주 묻는 질문");
   assert.equal(faq.HOME_FAQ_PRIMARY_COUNT, 10);
 });

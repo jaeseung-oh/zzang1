@@ -1,45 +1,11 @@
 import Link from "next/link";
 import type { CourseCategory } from "@/lib/course/platform-courses";
-import { getCompletionDetailHeadings, getRelapsePreventionChapters } from "@/lib/course/relapse-prevention-content";
+import { getCompletionDetailHeadings } from "@/lib/course/relapse-prevention-content";
 
-// Two course-page sections for the 재발방지교육 and 이수증 search intents. Both are built from the
+// Course-page section for the 이수증 search intent, built from the
 // course's own 재범방지 교육 이수 상세 내역서 (lib/course/completion-detail-content.ts) and the documents
 // the site actually issues (documents() in course-detail-redesign.tsx, SEO_GUIDE.md section 2):
 // no exam, no 시험평가결과서, and 이수증 means the 심화이수과정's 인지행동기반 재발방지교육 이수증.
-
-export function CourseRelapsePreventionSection({ course }: { course: CourseCategory }) {
-  const chapters = getRelapsePreventionChapters(course.slug);
-  if (!chapters.length) return null;
-  const isCompliance = course.id === "legal-compliance-awareness";
-  const heading = isCompliance ? `${course.title} 인지왜곡 점검과 준법생활 실천계획` : `${course.shortTitle} 재발방지교육 내용과 실천방법`;
-  return (
-    <section id="course-relapse-prevention" className="scroll-mt-20 px-5 pb-10 sm:px-6 sm:pb-16" aria-labelledby="course-relapse-prevention-title">
-      <div className="mx-auto max-w-[1120px]">
-        <p className="text-xs font-black tracking-[.14em] text-[#176B68]">RELAPSE PREVENTION</p>
-        <h2 id="course-relapse-prevention-title" className="mt-3 break-keep text-[24px] font-black tracking-[-.035em] text-[#102A43] sm:text-[30px]">
-          {heading}
-        </h2>
-        <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">
-          {course.title}은 같은 행동이 반복되지 않도록 재발 위험상황과 스스로를 합리화하는 생각을 점검하고, 실제로 지킬 수 있는 실천계획을 세우는 과정을 포함합니다. 아래는 이 과정의 교육이수 상세내역서에 기재되는 학습내용 가운데 재발방지에 해당하는 부분입니다.
-        </p>
-        <div className="mt-6 grid gap-4 lg:grid-cols-2">
-          {chapters.map((chapter) => (
-            <article key={chapter.heading} className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-              <h3 className="break-keep text-[17px] font-black text-[#102A43]">{chapter.heading}</h3>
-              {chapter.paragraphs.map((paragraph) => (
-                <p key={paragraph.slice(0, 40)} className="mt-2 break-keep text-[14px] leading-7 text-[#334155]">{paragraph}</p>
-              ))}
-            </article>
-          ))}
-        </div>
-        <p className="mt-5 max-w-4xl break-keep rounded-xl bg-[#F5F8FC] px-4 py-3 text-[14px] leading-7 text-[#334155]">
-          교육을 마친 뒤에는 제공되는 예시문을 참고해 {course.shortTitle === "준법의식" ? "" : `${course.shortTitle} `}재발방지계획서·실천계획서·서약서를 본인 상황에 맞게 작성합니다. 계획서에는 다짐보다 위험신호, 중단 행동, 대안 행동처럼 확인할 수 있는 내용을 적습니다.{" "}
-          <Link href="/guides/prevention-plan/" className="font-bold !text-[#2457C5] !underline underline-offset-2">재발방지계획서 작성 방법</Link>
-        </p>
-      </div>
-    </section>
-  );
-}
 
 export function CourseCompletionProofSection({ course }: { course: CourseCategory }) {
   const { basic, advanced } = getCompletionDetailHeadings(course.slug);

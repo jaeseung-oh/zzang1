@@ -29,7 +29,7 @@ import {
 } from "@/lib/course/platform-courses";
 import { getPreventionDocumentsForCourse } from "@/lib/course/prevention-documents";
 import { getCourseLessonTopics } from "@/lib/course/public-curriculum";
-import { CourseCompletionProofSection, CourseRelapsePreventionSection } from "@/app/components/course-intent-sections";
+import { CourseCompletionProofSection } from "@/app/components/course-intent-sections";
 import { courseCaseLabel, drivingCourseSlugs } from "@/lib/seo/course-seo";
 
 const intents: Record<
@@ -551,7 +551,6 @@ export default function CourseDetailRedesign({
         </section>
       ) : null}
 
-      <CourseRelapsePreventionSection course={course} />
 
       <section
         id="course-documents"

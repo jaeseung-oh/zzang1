@@ -46,7 +46,7 @@ export const courses = [
 // Keyword types (suffixes) and the search intent each one carries.
 export const keywordTypes = [
   { suffix: "재범방지교육", family: "재범방지교육", intent: "사건유형별 교육 탐색·신청", section: "H1·과정 소개·주요 학습내용" },
-  { suffix: "재발방지교육", family: "재발방지교육", intent: "반복 원인 점검·재발방지 실천계획", section: "재발방지교육 내용과 실천방법(#course-relapse-prevention)" },
+  { suffix: "재발방지교육", family: "재발방지교육", intent: "반복 원인 점검·재발방지 실천계획", section: "커리큘럼·제공 자료(재발방지계획서 예시)" },
   { suffix: "수료증", family: "수료증", intent: "수료증 발급 조건·시점·진위확인", section: "수료증 발급 안내(#course-certificate)" },
   { suffix: "교육수료증", family: "수료증", intent: "수료증 발급 조건·시점·진위확인", section: "수료증 발급 안내(#course-certificate)" },
   { suffix: "재범방지교육수료증", family: "수료증", intent: "수료증 발급 조건·시점·진위확인", section: "수료증 발급 안내(#course-certificate)" },
@@ -265,7 +265,7 @@ function naverAdditions(summary, extra) {
   lines.push("# 네이버 파워링크 추가 소재: 이수증형·재발방지교육형 (2026-12-15)", "");
   lines.push("`scripts/seo/build-keyword-intent-db.mjs`가 생성한다. 직접 고치지 말고 스크립트를 고친 뒤 다시 실행한다.", "");
   lines.push("- 기존 자료 유지: `docs/seo/naver-ad-copy-2026-12-13.md`(과정별 A. 재범방지교육형, B. 수료증형). 이 문서는 그 위에 **C. 이수증형**과 **D. 재발방지교육형(선택)**만 더한다.");
-  lines.push("- 근거: 2026-12-15 과정 페이지에 '○○ 교육 이수증·이수 증빙서류 안내'와 '○○ 재발방지교육 내용과 실천방법' 섹션을 추가했다. 광고 문구가 약속하는 내용이 연결 페이지에 그대로 있다.");
+  lines.push("- 근거: 2026-12-15 과정 페이지에 '○○ 교육 이수증·이수 증빙서류 안내' 섹션을 추가했다. 재발방지교육형 소재는 기존 커리큘럼과 재발방지계획서 예시 제공 내용에 근거한다('○○ 재발방지교육 내용과 실천방법' 섹션은 같은 날 사용자 요청으로 삭제).");
   lines.push("- 글자 수: 제목 15자 이하, 설명 20~45자(공백 포함, 괄호 안 숫자). 12-13 자료와 같은 기준이며 등록 화면의 글자 수 표시가 최종 기준이다.");
   lines.push("- 연결 URL에는 `#`를 붙이지 않는다(네이버 로봇이 Fragment를 제거한다). 과정 페이지 URL 그대로 쓴다.");
   lines.push("- 쓰지 않는 표현: 감형·기소유예·집행유예 보장, 법원 인정·공식·국가, 국내 최대·1위, 교육 없이 발급, 시험평가·시험평가결과서, QR코드.", "");
@@ -303,7 +303,7 @@ function naverAdditions(summary, extra) {
     lines.push(`**D. 재발방지교육형(선택)** — 권장 광고그룹명 \`${compact(course.caseType)}_재발방지교육\` · 핵심 키워드: ${term}재발방지교육, ${term}재발방지교육수료증`, "");
     lines.push(`- 제목(${titlesD.length}개): ${titlesD.map(count).join(" / ")}`);
     lines.push(`- 설명: ${descD.map(count).join(" / ")}`);
-    lines.push("- 연결 URL: 위 과정 URL(근거 섹션: '재발방지교육 내용과 실천방법').", "");
+    lines.push("- 연결 URL: 위 과정 URL(근거: 커리큘럼·제공 자료의 재발방지계획서 예시).", "");
   }
   lines.push("## 사건유형 없는 수료증·이수증 키워드", "");
   lines.push(`- 재범방지교육수료증, 재범방지교육이수증, 재발방지교육수료증, 재발방지교육이수증, 교육수료증, 교육이수증 등은 \`${site}/education-certificates/\`(2026-12-15 신설, 수료증·이수증 종합 안내)로 연결을 검토한다. 메인으로 연결된 경우 연관지수를 비교한 뒤 바꾼다.`);

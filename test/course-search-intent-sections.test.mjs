@@ -110,12 +110,7 @@ test("certificate guide page is indexable, linked and in the sitemap", () => {
   assert.ok(description.length <= 80, description);
   assert.match(read("app/sitemap.ts"), /"\/education-certificates\/"/);
   assert.match(read("app/components/legal-footer.tsx"), /\["수료증·이수증 발급 안내", "\/education-certificates\/"\]/);
-  const homeLinks = read("app/components/home-search-intent-guide.tsx").split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
-  assert.match(homeLinks, /#course-relapse-prevention/);
-  assert.match(homeLinks, /#course-completion-proof/);
-  assert.match(homeLinks, /href="\/education-certificates\/"/);
-  // Visible links only: no hidden, tiny or transparent keyword text.
-  assert.doesNotMatch(homeLinks, /sr-only|(?<!aria-)hidden|opacity-0|text-transparent|text-\[(?:[0-9]|10)px\]/);
+  assert.ok(!fs.existsSync(new URL("../app/components/home-search-intent-guide.tsx", import.meta.url)), "home link list removed (user request 2026-12-15)");
   assert.match(read("app/components/course-intent-sections.tsx"), /href="\/education-certificates\/"/);
   assert.match(page, /id="completion-proof"/);
   // Uses the real document names from app/certificate/page.tsx.
@@ -126,13 +121,11 @@ test("certificate guide page is indexable, linked and in the sitemap", () => {
   }
 });
 
-test("course page places the new sections without moving the purchase area or the certificate guide", () => {
+test("course page places the proof section without moving the purchase area or the certificate guide", () => {
   const detailPage = read("app/components/course-detail-redesign.tsx");
-  const relapseAt = detailPage.indexOf("<CourseRelapsePreventionSection");
-  const documentsAt = detailPage.indexOf('id="course-documents"');
   const certificateAt = detailPage.indexOf("<CourseCertificateGuide course");
   const proofAt = detailPage.indexOf("<CourseCompletionProofSection");
-  assert.ok(relapseAt > 0 && relapseAt < documentsAt);
+  assert.doesNotMatch(detailPage, /CourseRelapsePreventionSection/, "relapse section removed (user request 2026-12-15)");
   assert.ok(certificateAt > 0 && proofAt > certificateAt);
   assert.match(detailPage, /id="course-products"\s+className="order-first/);
 });

@@ -7,7 +7,6 @@ import MobileDocumentCarousel from "@/app/components/mobile-document-carousel";
 import HomeDocumentShowcase from "@/app/components/home-document-showcase";
 import HomePremiumIntro from "@/app/components/home-premium-intro";
 import MobileCourseGrid from "@/app/components/mobile-course-grid";
-import HomeSearchIntentGuide from "@/app/components/home-search-intent-guide";
 import CourseGuideLink from "@/app/components/course-guide-link";
 import { homeCourseIconLabel, publicCourseGuide } from "@/lib/course/public-course-guide";
 import MobileHomePlanSelector from "@/app/components/mobile-home-plan-selector";
@@ -2036,7 +2035,6 @@ export default function HomePage() {
       >
         <HomeReviews />
       </HomeSharedLower>
-      <HomeSearchIntentGuide />
       </main>
     </>
   );
