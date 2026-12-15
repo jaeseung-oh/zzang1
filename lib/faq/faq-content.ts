@@ -36,6 +36,7 @@ const ALL_COURSES: FaqLink = { href: "/courses/", label: "전체 교육과정과
 const VERIFY: FaqLink = { href: "/verify-document/", label: "발급문서 진위확인" };
 const PRISON: FaqLink = { href: "/prison-education/", label: "수용자 재범방지교육 안내" };
 const FAMILY: FaqLink = { href: "/family-education/", label: "가족교육 안내" };
+const CERTIFICATES: FaqLink = { href: "/education-certificates/", label: "수료증·이수증 발급 안내" };
 
 export const HOME_FAQ_TITLE = "재범방지교육 및 양형자료 자주 묻는 질문";
 export const HOME_FAQ_SUBTITLE = "교육 신청부터 수료증 발급, 양형자료 준비, 심리상담 및 수용자교육까지 궁금한 사항을 확인하세요.";
@@ -158,6 +159,24 @@ export const homeFaqs: readonly FaqItem[] = [
     ],
     links: [column("certificate-issuance-and-submission", "수료증·상세내역서 발급 안내")],
     intent: "교육이수상세내역서 vs 수료증",
+  },
+  {
+    question: "재발방지교육과 재범방지교육은 무엇이 다른가요?",
+    answer: [
+      "재범방지교육은 사건의 원인과 사건유형별 위험요인, 법적 책임과 피해 영향을 다룹니다. 재발방지교육은 같은 행동이 반복되는 상황과 자기합리화하는 생각을 찾아 멈추고 피하는 대처방법을 연습하고 재발방지계획서·실천계획서로 정리하는 데 초점을 둡니다.",
+      "이곳의 사건유형별 과정은 두 내용을 함께 다루며, 심화이수과정에서는 인지행동기반 재발방지교육(ABC 모형)을 더합니다. 과정마다 다루는 재발방지교육 내용은 각 교육과정 페이지에서 확인할 수 있습니다.",
+    ],
+    links: [ALL_COURSES, CERTIFICATES],
+    intent: "재발방지교육 vs 재범방지교육",
+  },
+  {
+    question: "교육 이수증은 어떤 서류이며 어느 과정에서 발급되나요?",
+    answer: [
+      "기본 수료과정은 교육 수료증이 교육 이수 사실을 증명합니다. 심화이수과정과 심리상담 종합과정은 인지행동기반 재발방지교육 이수증과 교육이수 상세내역서를 함께 발급합니다.",
+      "모든 강의를 수강하면 내 강의실에서 바로 인쇄하거나 PDF로 저장할 수 있고, 발급번호로 진위를 확인할 수 있습니다. 별도 시험 없이 수강 기록으로 발급합니다. 법원의 수강명령·이수명령을 대신하지는 않습니다.",
+    ],
+    links: [CERTIFICATES, VERIFY],
+    intent: "교육 이수증 발급 과정",
   },
   {
     question: "구속 중이거나 교도소·구치소에 수용 중에도 재범방지교육을 받을 수 있나요?",

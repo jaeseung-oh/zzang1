@@ -42,10 +42,10 @@ const allSets = () => [
 ];
 const text = (item) => [item.question, ...item.answer].join(" ");
 
-test("home FAQ has the 18 requested questions in priority order", () => {
-  assert.equal(faq.homeFaqs.length, 18);
+test("home FAQ has the 20 requested questions in priority order", () => {
+  assert.equal(faq.homeFaqs.length, 20);
   assert.equal(faq.homeFaqs[0].question, "재범방지교육이란 무엇이며, 누가 받아야 하나요?");
-  assert.equal(faq.homeFaqs[17].question, "리셋재범방지교육센터는 어떤 기관인가요?");
+  assert.equal(faq.homeFaqs[19].question, "리셋재범방지교육센터는 어떤 기관인가요?");
   assert.equal(faq.HOME_FAQ_TITLE, "재범방지교육 및 양형자료 자주 묻는 질문");
   assert.equal(faq.HOME_FAQ_PRIMARY_COUNT, 10);
 });
@@ -95,8 +95,8 @@ test("FAQ prices come from the product settings", () => {
 
 test("FAQ links point only to public pages that exist", async () => {
   const columns = new Set((await catalog.getColumns()).map((column) => `/columns/${column.slug}/`));
-  const pages = new Set(["/courses/", "/verify-document/", "/prison-education/", "/family-education/", "/about/", ...courseSlugs.map((slug) => `/courses/${slug}/`)]);
-  for (const page of ["about", "family-education", "prison-education", "verify-document"]) assert.ok(fs.existsSync(new URL(`../app/${page}/page.tsx`, import.meta.url)), page);
+  const pages = new Set(["/courses/", "/education-certificates/", "/verify-document/", "/prison-education/", "/family-education/", "/about/", ...courseSlugs.map((slug) => `/courses/${slug}/`)]);
+  for (const page of ["about", "education-certificates", "family-education", "prison-education", "verify-document"]) assert.ok(fs.existsSync(new URL(`../app/${page}/page.tsx`, import.meta.url)), page);
   for (const [set, items] of allSets()) {
     for (const item of items) {
       for (const link of item.links || []) {
