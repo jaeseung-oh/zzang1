@@ -1,6 +1,6 @@
 # 공개 URL SEO 전수 점검
 
-- 점검 시각: 2026-12-15T14:32:29.164Z
+- 점검 시각: 2026-12-18T01:47:56.814Z
 - 대상: https://resetedu.kr/sitemap.xml 의 URL 45개, 네이버 검색로봇(Yeti) User-Agent, 읽기 전용 GET/HEAD
 - 생성: `node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md`
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.

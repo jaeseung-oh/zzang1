@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-18 Naver members who left the sign-up form: order block, site-wide guard (API Worker + general dec18naver)
+
+| Field | Record |
+| --- | --- |
+| Time | API Worker promote 2026-12-18 01:13:29 UTC (deployment `088284b0-0665-4a69-8e70-8a072e86d27e`); router promote 01:45:37 UTC (deployment `55da0657-e05c-497b-91e2-b2e8e59e6143`). Claude Code, user approved fix and deployment. |
+| Source | API Worker and general Pages `75f2d5608413a0e3f8ddf99506da5f8be9f41813`, router config `1740b45`, branch `main`. Clean clone. |
+| Scope | A Naver member (uid `naver_…`) is signed in before the sign-up form is saved; one member left the form and paid with no `users` doc (admin shows 미입력, certificate issuance refuses USER_NOT_FOUND). Worker `portone-order` now refuses `naver_` uids without 실명·생년월일 (`NAVER_PROFILE_INCOMPLETE`). New `NaverProfileGuard` in the root layout signs out such a member and sends them to `/login?provider=naver&auth_error=naver_incomplete` (exempt: `/auth/naver`, policy pages, a form open in another tab; fail open). Profile edit no longer clears consent flags or a Naver member's email. Checkout empty-name block is in source but checkout stays on its pinned origin (not live). |
+| Build | `prepare-pages --general-release-id dec18naver`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `370cb40cedb43adcdc7ff4992dab0365f534d3ced0d5291d80666c20dcde2637`. Receipts in `~/.local/state/resetedu/release-evidence/dec18naver*/`. |
+| Pages | `b49faeb7-73f9-4fab-925b-d59bc78c1215` (branch `general-dec18naver`). Production alias `4c92e156` unchanged. |
+| Workers | API `reset-edu-kakao-auth` `1b9e86fc-94e4-47a7-9068-80883aab2a71` 100% (alias `dec18naver`). Router `7da831fc-8bef-40d9-b89d-8bdf03be4038` 100% (alias `dec18naver`), dec18naver added to asset origins. Codex review: 2 P1 found and fixed before deploy. |
+| Tests | Static 512/512. Browser in prepare 103 expected, 0 unexpected, 1 flaky (passed on retry; test name not logged); rerun on the same `out/` 82 passed, 0 failed, 22 skipped (Ads fixture tests need wrapper env). API preview: naver start 302, admin 403, order without auth 401. Live: route audit 24/24, 0 errors, `seo:live` 45 URLs 0 findings, Ads label and AW tag present, home serves `__general-dec18naver`. Not verified: a real incomplete Naver order attempt; the prison API path (separate base URL). |
+| Rollback | Router `--promote-version 0b425a7c-c053-4d9a-a6a0-0947d7ece7c0` (dec15clean). API Worker `--promote-version 2d4acb5c-33c6-421e-b058-61599f190769`. |
+
 ## 2026-12-15 Remove the new 재발방지교육 content from home and course pages (general dec15clean)
 
 | Field | Record |
