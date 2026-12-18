@@ -33,6 +33,12 @@ export function generalPublicPages(env) {
     }
 }
 
+// General checkout and payment pages follow the general release only with this explicit setting.
+// Removing it returns them to the pinned COURSE_GUIDE_PAGES_ORIGIN build.
+function generalPaymentPages(env) {
+    return env.GENERAL_PAYMENT_PAGES === "general" && releaseIdPattern.test(env.GENERAL_RELEASE_ID || "");
+}
+
 export function generalReleaseRoute(request, env, prisonPages) {
     if (!["GET", "HEAD"].includes(request.method)) return null;
     const url = new URL(request.url);
@@ -59,7 +65,7 @@ export function generalReleaseRoute(request, env, prisonPages) {
     const prison = prisonPages.has(page) && page !== "/verify-document/" && !moved;
     const admin = /^\/admin(?:\/|$)/.test(page);
     const generalAdmin = admin && !prison && releaseIdPattern.test(env.GENERAL_RELEASE_ID) && generalAdminPages(env).has(page);
-    const legacy = isPaymentPath(page) || /^\/api(?:\/|$)/.test(page) || (page === "/verify-document/" && !moved) || page === "/naver-tracking/";
+    const legacy = (isPaymentPath(page) && !generalPaymentPages(env)) || /^\/api(?:\/|$)/.test(page) || (page === "/verify-document/" && !moved) || page === "/naver-tracking/";
     const isolated = prison || (admin && !generalAdmin) || legacy;
     const expected = isolated ? null : env.GENERAL_RELEASE_ID;
     // A separately pinned prison admin build must not exchange Flight data with the other admin build.

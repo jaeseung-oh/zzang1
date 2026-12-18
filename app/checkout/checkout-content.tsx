@@ -31,7 +31,7 @@ const CARD_APPROVAL_DELAY_MESSAGE =
 
 type PortOnePaymentResponse = Awaited<ReturnType<typeof PortOne.requestPayment>>;
 type CheckoutPaymentMethod = "card" | "transfer" | "virtualAccount" | "kakaopay";
-import { rememberNaverCheckout } from "@/lib/analytics/naver";
+import { rememberNaverCheckout, trackNaverBeginCheckout } from "@/lib/analytics/naver";
 
 type PortOnePayMethod = "CARD" | "TRANSFER" | "VIRTUAL_ACCOUNT" | "EASY_PAY";
 type CheckoutPaymentTarget = { categoryId: string; product: ApplicationProduct };
@@ -586,6 +586,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
         currency: "KRW",
         items: [{ item_id: paymentTarget.product.id, item_name: paymentTarget.courseTitle, price: paymentTarget.product.price, quantity: 1 }],
       });
+      trackNaverBeginCheckout();
       console.info("PortOne requestPayment started", { paymentId: activePaymentId, amount: paymentTarget.product.price, paymentMethod: selectedPortOnePayMethod, provider: selectedPaymentProvider, confirmUrl: confirmUrl, webhookUrl: confirmUrl.replace(/\/api\/payments\/confirm$/, "/api/payments/portone-webhook") });
       const response: PortOnePaymentResponse = await PortOne.requestPayment({
         storeId: paymentConfig.storeId,

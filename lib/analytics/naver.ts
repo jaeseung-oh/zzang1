@@ -6,6 +6,8 @@ const landingStorageKey = "resetedu:naver:landing";
 export const naverConsentKey = "resetedu:naver:consent:v1";
 // Sign-up measurement was added to the consent text later, so it needs its own record.
 export const naverSignupConsentKey = "resetedu:naver:consent:signup:v1";
+// Checkout start was added later still, for the same reason.
+export const naverCheckoutConsentKey = "resetedu:naver:consent:checkout:v1";
 
 function hasNaverConsent() {
   try {
@@ -15,9 +17,9 @@ function hasNaverConsent() {
   }
 }
 
-function hasNaverSignupConsent() {
+function hasNaverScopeConsent(key: string) {
   try {
-    return hasNaverConsent() && localStorage.getItem(naverSignupConsentKey) === "granted";
+    return hasNaverConsent() && localStorage.getItem(key) === "granted";
   } catch {
     return false;
   }
@@ -26,7 +28,7 @@ function hasNaverSignupConsent() {
 export const naverConsentEvent = "resetedu:naver:consent-changed";
 
 export function readNaverConsent() {
-  return hasNaverSignupConsent();
+  return hasNaverScopeConsent(naverSignupConsentKey) && hasNaverScopeConsent(naverCheckoutConsentKey);
 }
 
 // The ad-visit box and the sign-up forms share one choice.
@@ -34,6 +36,7 @@ export function saveNaverConsent(value: "granted" | "denied") {
   try {
     localStorage.setItem(naverConsentKey, value);
     localStorage.setItem(naverSignupConsentKey, value);
+    localStorage.setItem(naverCheckoutConsentKey, value);
   } finally {
     window.dispatchEvent(new Event(naverConsentEvent));
     trackNaverPage();
@@ -41,13 +44,17 @@ export function saveNaverConsent(value: "granted" | "denied") {
 }
 
 type VerifiedPurchase = { paymentId: string; orderId: string; amount: number };
+type NaverEvent = "sign_up" | "begin_checkout";
 type TrackingWindow = Window & {
   wcs?: {
     inflow?: (domain: string) => void;
-    trans?: (conversion: { type: "purchase"; value: string; id: string } | { type: "sign_up" }) => boolean;
+    setNAC?: () => void;
+    gvar?: { nacm?: HTMLScriptElement };
+    trans?: (conversion: { type: "purchase"; value: string; id: string } | { type: NaverEvent }) => boolean;
   };
   wcs_add?: { wa?: string };
   wcs_do?: () => boolean;
+  namSynchronizer?: { getNac?: unknown };
 };
 type Page = { pathname: string; safePath: string; landingQuery: string };
 
@@ -61,11 +68,15 @@ let currentPage: Page | undefined;
 let landingPage: Page | undefined;
 let lastLanding: string | undefined;
 let pageviewSent = false;
-let frame: HTMLIFrameElement | undefined;
+let sdkScript: HTMLScriptElement | undefined;
 let sdk: TrackingWindow | undefined;
 let sdkRetryCount = 0;
 let sdkRetryTimer: number | undefined;
-let pendingSignup = false;
+const pendingEvents = new Set<NaverEvent>();
+const eventConsentKeys: Record<NaverEvent, string> = {
+  sign_up: naverSignupConsentKey,
+  begin_checkout: naverCheckoutConsentKey,
+};
 const pendingPurchases = new Map<string, VerifiedPurchase>();
 const sentPurchases = new Set<string>();
 const sendingPurchases = new Set<string>();
@@ -90,18 +101,50 @@ function getPage(url: URL): Page | undefined {
   return safePath ? { pathname, safePath, landingQuery } : undefined;
 }
 
-function setFramePage(target: TrackingWindow, page: Page) {
-  const query = page.landingQuery ? `?NaPm=${page.landingQuery}` : "";
-  target.history.replaceState(null, "", page.safePath + query);
+const addressSwaps: number[] = [];
+
+// wcslog.js runs in the page itself and reads the address, referrer and title at the moment of
+// each call. Those can reveal a course (case type) or a payment number, so every SDK call runs
+// synchronously while they show only the safe page, and the real values are restored right after.
+function withSafePage<T>(page: Page, run: () => T): T | undefined {
+  const realUrl = window.location.href;
+  // Safari throws after 100 history calls in a short window. Stay far below it, so that putting
+  // the real address back cannot be the call that fails. Skipped events stay queued.
+  const now = Date.now();
+  while (addressSwaps.length && now - addressSwaps[0] > 30_000) addressSwaps.shift();
+  if (addressSwaps.length >= 20) return undefined;
+  addressSwaps.push(now);
+  // Next.js patches history.replaceState on the instance; the prototype method keeps its router out of this.
+  const replace = (url: string) => History.prototype.replaceState.call(window.history, window.history.state, "", url);
+  const safeUrl = page.safePath + (page.landingQuery ? `?NaPm=${page.landingQuery}` : "");
+  try {
+    Object.defineProperty(document, "referrer", { configurable: true, get: () => "" });
+    Object.defineProperty(document, "title", { configurable: true, get: () => "리셋 교육센터" });
+    replace(safeUrl);
+    // Some browsers ignore throttled history calls without an error.
+    if (window.location.href !== new URL(safeUrl, realUrl).href) return undefined;
+    return run();
+  } finally {
+    try {
+      if (window.location.href !== realUrl) replace(realUrl);
+    } finally {
+      Reflect.deleteProperty(document, "referrer");
+      Reflect.deleteProperty(document, "title");
+    }
+  }
 }
 
-function initializeNaverTracking(target: TrackingWindow, page: Page) {
+function initializeNaverTracking(target: TrackingWindow) {
   if (typeof target.wcs?.inflow !== "function" || typeof target.wcs_do !== "function") return false;
-  setFramePage(target, page);
   target.wcs_add ||= {};
   target.wcs_add.wa = accountId;
   target.wcs.inflow(domain);
   return true;
+}
+
+function sendNaverPageview(target: TrackingWindow, page: Page) {
+  return withSafePage(page, () => initializeNaverTracking(target)
+    && hasSafeAttributionCookies(target) && target.wcs_do?.() === true) === true;
 }
 
 function flushNaverTracking() {
@@ -111,19 +154,17 @@ function flushNaverTracking() {
 
   try {
     if (landingPage && landingPage !== page) {
-      if (!initializeNaverTracking(target, landingPage)) return;
-      if (hasSafeAttributionCookies(target) && target.wcs_do?.() === true) clearLanding();
+      if (sendNaverPageview(target, landingPage)) clearLanding();
       landingPage = undefined;
     }
     if (!pageviewSent) {
-      if (!initializeNaverTracking(target, page)) return;
-      if (hasSafeAttributionCookies(target)) pageviewSent = target.wcs_do?.() === true;
+      pageviewSent = sendNaverPageview(target, page);
       if (landingPage === page && pageviewSent) {
         landingPage = undefined;
         clearLanding();
       }
     }
-    if (pendingSignup) sendNaverSignup(target);
+    for (const type of pendingEvents) sendNaverEvent(target, page, type);
     if (completionPaths.has(page.pathname)) {
       for (const purchase of pendingPurchases.values()) {
         void sendNaverPurchase(target, page, purchase);
@@ -135,66 +176,73 @@ function flushNaverTracking() {
 }
 
 function loadNaverSdk() {
-  if (frame || sdkRetryTimer !== undefined || !currentPage) return;
-  const element = document.createElement("iframe");
-  element.hidden = true;
-  element.title = "네이버 광고 측정";
-  element.referrerPolicy = "no-referrer";
-  element.src = "/naver-tracking/";
-  frame = element;
+  if (sdkScript || sdkRetryTimer !== undefined || !currentPage) return;
+  const target: TrackingWindow = window;
+  const script = document.createElement("script");
+  script.src = "https://wcs.naver.net/wcslog.js";
+  script.async = true;
+  script.referrerPolicy = "no-referrer";
+  sdkScript = script;
+  if (target.namSynchronizer === stoppedSynchronizer) delete target.namSynchronizer;
 
   const onFailure = () => {
-    if (frame !== element) return;
-    element.remove();
-    frame = undefined;
-    sdk = undefined;
+    if (sdkScript !== script) return;
+    unloadNaverSdk();
     if (sdkRetryCount < 3) {
       sdkRetryCount += 1;
       sdkRetryTimer = window.setTimeout(() => {
         sdkRetryTimer = undefined;
-        loadNaverSdk();
+        trackNaverPage();
       }, 1_000 * sdkRetryCount);
     }
   };
-  element.addEventListener("load", () => {
-    try {
-      const target: TrackingWindow | null = element.contentWindow;
-      if (!target || target.location.pathname !== "/naver-tracking/" || target.document.referrer) {
-        onFailure();
-        return;
-      }
-      const script = target.document.createElement("script");
-      script.src = "https://wcs.naver.net/wcslog.js";
-      script.referrerPolicy = "no-referrer";
-      script.onload = () => {
-        if (frame !== element || !hasNaverConsent()) return;
-        if (typeof target.wcs?.inflow !== "function" || typeof target.wcs_do !== "function") {
-          onFailure();
-          return;
-        }
-        sdk = target;
-        sdkRetryCount = 0;
-        flushNaverTracking();
-      };
-      script.onerror = onFailure;
-      target.document.head.appendChild(script);
-    } catch {
-      onFailure();
+  script.onload = () => {
+    // Consent may have been withdrawn while the script was loading.
+    if (sdkScript !== script || !hasNaverConsent()) {
+      if (!sdkScript || sdkScript === script) unloadNaverSdk();
+      return;
     }
-  }, { once: true });
-  document.body.appendChild(element);
+    if (typeof target.wcs?.inflow !== "function" || typeof target.wcs_do !== "function") {
+      onFailure();
+      return;
+    }
+    // The SDK's ad-ID helper loads later; its callback must not outlive a withdrawal.
+    const helper = target.wcs.gvar?.nacm;
+    if (helper) helper.onload = () => {
+      window.setTimeout(() => {
+        if (sdk === target && typeof target.namSynchronizer?.getNac === "function") target.wcs?.setNAC?.();
+      }, 100);
+    };
+    sdk = target;
+    sdkRetryCount = 0;
+    flushNaverTracking();
+  };
+  script.onerror = onFailure;
+  document.head.appendChild(script);
+}
+
+const stoppedSynchronizer = {};
+
+function unloadNaverSdk() {
+  const target: TrackingWindow = window;
+  // The ad-ID helper does nothing when this global exists, so one still downloading stays idle.
+  if (sdkScript) target.namSynchronizer ??= stoppedSynchronizer;
+  sdkScript?.remove();
+  sdkScript = undefined;
+  sdk = undefined;
+  delete target.wcs;
+  delete target.wcs_add;
+  delete target.wcs_do;
 }
 
 export function trackNaverPage() {
   if (!hasNaverConsent()) {
-    frame?.remove();
-    frame = undefined;
-    sdk = undefined;
+    unloadNaverSdk();
     pageviewSent = false;
     landingPage = undefined;
     lastLanding = undefined;
     pendingPurchases.clear();
-    pendingSignup = false;
+    pendingEvents.clear();
     clearLanding();
     return;
   }
@@ -245,19 +293,32 @@ function clearLanding() {
 
 // Call once, when a new member account has been completed. Sends no member details.
 export function trackNaverSignup() {
-  if (!hasNaverSignupConsent()) return;
-  pendingSignup = true;
-  trackNaverPage();
+  queueNaverEvent("sign_up");
 }
 
-function sendNaverSignup(target: TrackingWindow) {
-  if (!hasNaverSignupConsent()) {
-    pendingSignup = false;
+// Call when the payment window is about to open. Sends no product, price or member details.
+export function trackNaverBeginCheckout() {
+  queueNaverEvent("begin_checkout");
+}
+
+function queueNaverEvent(type: NaverEvent) {
+  try {
+    if (!hasNaverScopeConsent(eventConsentKeys[type]) || !getPage(new URL(window.location.href))) return;
+    pendingEvents.add(type);
+    trackNaverPage();
+  } catch {
+    // Measurement must never interrupt sign-up or payment.
+  }
+}
+
+function sendNaverEvent(target: TrackingWindow, page: Page, type: NaverEvent) {
+  if (!hasNaverScopeConsent(eventConsentKeys[type])) {
+    pendingEvents.delete(type);
     return;
   }
   if (!navigator.onLine || target.wcs_add?.wa !== accountId || typeof target.wcs?.trans !== "function"
     || !hasSafeAttributionCookies(target)) return;
-  if (target.wcs.trans({ type: "sign_up" }) === true) pendingSignup = false;
+  if (withSafePage(page, () => target.wcs?.trans?.({ type })) === true) pendingEvents.delete(type);
 }
 
 export function queueNaverPurchase(purchase: VerifiedPurchase) {
@@ -328,7 +389,7 @@ async function sendNaverPurchase(target: TrackingWindow, page: Page, { paymentId
     // This is not a receipt or a reporting/attribution acknowledgment.
     if (!sent) {
       if (!hasSafeAttributionCookies(target)) return;
-      if (target.wcs.trans({ type: "purchase", value: String(amount), id: orderId }) !== true) {
+      if (withSafePage(page, () => target.wcs?.trans?.({ type: "purchase", value: String(amount), id: orderId })) !== true) {
         // The SDK writes its duplicate marker before attempting transport.
         const marker = target.btoa(`purchase|${orderId}`);
         if (target.document.cookie.split(/;\s*/).includes(`NA_TRIDTP=${marker}`)) {

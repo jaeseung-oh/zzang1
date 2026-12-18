@@ -10,9 +10,10 @@ import { hasNaverCertificateIdentity, isNaverMemberUid, isNaverSignupInProgress 
 // A Naver member is signed in before the sign-up form (실명·생년월일·연락처·약관) is saved. If the
 // member leaves the form, this ends the session and sends the member back to Naver login, which
 // shows the form again. Pages the form itself links to stay open, as does a form still open in
-// another tab. A failed profile read never signs anyone out (fail open); email members are never
+// another tab. Payment result pages are exempt so a sign-out never interrupts payment confirmation;
+// checkout is still guarded. A failed profile read never signs anyone out (fail open); email members are never
 // checked.
-const EXEMPT_PATH_PREFIXES = ["/auth/naver", "/terms", "/privacy-policy", "/refund-policy"];
+const EXEMPT_PATH_PREFIXES = ["/auth/naver", "/terms", "/privacy-policy", "/refund-policy", "/payment"];
 
 function isExemptPath(pathname: string) {
   return EXEMPT_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/") || pathname.startsWith(prefix + "-") || pathname.startsWith(prefix + "."));

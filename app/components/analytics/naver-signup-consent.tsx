@@ -37,7 +37,7 @@ export default function NaverSignupConsent() {
         <span>[선택] 네이버 광고 측정 동의</span>
       </label>
       <p className="keep-korean pl-8 text-xs leading-5 text-slate-500">
-        광고 유입 정보와 회원가입 여부, 구매 여부, 실결제액, 변환된 주문 식별자를 네이버에 전달해 광고 성과를 측정합니다. 동의하지 않아도 가입할 수 있습니다.{" "}
+        광고 유입 정보와 회원가입 여부, 결제 시작 여부, 구매 여부, 실결제액, 변환된 주문 식별자를 네이버에 전달해 광고 성과를 측정합니다. 동의하지 않아도 가입할 수 있습니다.{" "}
         <a href="/privacy-policy/#naver-measurement" target="_blank" rel="noopener noreferrer" className="underline">자세히</a>
       </p>
     </div>

@@ -45,6 +45,7 @@ class Assets(HTMLParser):
 def verify(args):
     prefix = f"/__general-{args.id}"
     prison_prefix = "/__prison-release"
+    payment = (args.general, prefix, args.id) if args.payment_general else (args.legacy, "", None)
     routes = [
         ("/", args.general, prefix, args.id),
         ("/courses/", args.general, prefix, args.id),
@@ -53,8 +54,9 @@ def verify(args):
         ("/admin/", args.prison, prison_prefix, None),
         ("/prison-education/", args.prison, prison_prefix, None),
         ("/admin/prison-education/", args.prison, prison_prefix, None),
-        ("/checkout/", args.legacy, "", None),
-        ("/payment/success/", args.legacy, "", None),
+        # With GENERAL_PAYMENT_PAGES = "general" in the router these two follow the general release.
+        ("/checkout/", *payment),
+        ("/payment/success/", *payment),
     ]
     assets = {}
     for path, owner, namespace, deployment_id in routes:
@@ -76,7 +78,7 @@ def verify(args):
     for path in ("/", "/courses/", "/login/"):
         for asset in Assets(read(args.legacy, path)[2]).paths:
             assets[asset] = (args.legacy, asset)
-    for path, namespace in (("/courses/", None), ("/admin/", args.id), ("/payment/success/", args.id)):
+    for path, namespace in (("/courses/", None), ("/admin/", args.id), ("/payment/success/", None if args.payment_general else args.id)):
         status, headers, _ = read(args.router, path + "index.txt", flight=True, release_id=namespace)
         assert status == 307 and headers["Location"] == args.router + path, (path, status)
     for path in ("/_next/static/does-not-exist.js", prefix + "/_next/static/does-not-exist.css"):
@@ -99,6 +101,7 @@ def verify(args):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--payment-general", action="store_true", help="checkout and payment follow the general release")
     for option in ("router", "general", "legacy", "prison", "id"):
         parser.add_argument("--" + option, required=True)
     print(json.dumps(verify(parser.parse_args()), indent=2))

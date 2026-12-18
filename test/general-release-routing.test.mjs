@@ -42,6 +42,24 @@ test("admin HTML and nested Flight are pinned together while payment retains the
     assert.equal(route("/verify-document/").origin, env.COURSE_GUIDE_PAGES_ORIGIN);
 });
 
+test("general checkout and payment pages move only with the explicit setting; prison payment never does", () => {
+    const pages = new Set([...prisonPages, "/prison-education/checkout/", "/prison-education/payment/success/"]);
+    const go = (path, headers, bindings) => generalReleaseRoute(new Request("https://resetedu.kr" + path, { headers }), bindings, pages);
+    const moved = { ...env, GENERAL_PAYMENT_PAGES: "general" };
+    for (const path of ["/checkout/", "/checkout/order/", "/payment/", "/payment/success/", "/payment/fail/"]) {
+        assert.deepEqual(go(path, {}, moved), { origin: env.GENERAL_PAGES_ORIGIN, general: true });
+        for (const value of [undefined, "", "true"]) {
+            assert.deepEqual(go(path, {}, { ...env, GENERAL_PAYMENT_PAGES: value }), { origin: env.COURSE_GUIDE_PAGES_ORIGIN });
+        }
+    }
+    assert.equal(go("/checkout/index.txt", flight("r1"), moved).origin, env.GENERAL_PAGES_ORIGIN);
+    // A tab opened on an older release reloads the document instead of mixing builds.
+    assert.equal(go("/checkout/index.txt", flight("r0"), moved).redirect, "https://resetedu.kr/checkout/");
+    assert.equal(go("/prison-education/checkout/", {}, moved), null);
+    assert.equal(go("/prison-education/payment/success/", {}, moved), null);
+    assert.equal(go("/api/payments/confirm", {}, moved).origin, env.COURSE_GUIDE_PAGES_ORIGIN);
+});
+
 test("assets reject HTML fallback, redirects and incorrect types", () => {
     const response = (type, status = 200) => new Response(null, { status, headers: { "Content-Type": type } });
     assert.equal(validateStaticAsset(response("text/html"), "/_next/static/x.js").status, 404);

@@ -36,47 +36,127 @@ function browser(localStorage = storage(), consent = true) {
   if (consent) localStorage.setItem("resetedu:naver:consent:v1", "granted");
   const exports = {};
   const events = [];
-  const parent = { location: new URL("https://resetedu.kr/") };
-  const child = {
-    location: new URL("https://resetedu.kr/naver-tracking/"),
-    document: { referrer: "", cookie: "", createElement: () => ({}), head: {
-      appendChild(script) { child.loadSdk = script.onload; },
-    } },
-    history: { replaceState(_state, _title, path) { child.location = new URL(path, child.location); } },
-    wcs_add: {},
-    wcs: {
-      inflow(domain) { events.push({ domain, url: child.location.href }); },
-      trans(event) { events.push(structuredClone(event)); return child.accepted; },
+  // What the SDK would put in each request: it reads these at the moment of the call.
+  const seen = [];
+  class History {
+    state = { tree: "next" };
+    replaceState(state, _title, path) { this.state = state; win.location = new URL(path, win.location); }
+  }
+  class Document {
+    cookie = "";
+    get referrer() { return "https://resetedu.kr/courses/private-referrer/"; }
+    get title() { return "private-title"; }
+    createElement() { return { remove() {} }; }
+    head = { appendChild(script) { win.script = script; } };
+  }
+  const document = new Document();
+  const record = () => seen.push({ u: win.location.href, e: document.referrer, tl: document.title });
+  const win = {
+    location: new URL("https://resetedu.kr/"), history: new History(), document, accepted: true, atob, btoa,
+    dispatchEvent: () => true, setTimeout: () => 1,
+    loadSdk() {
+      win.wcs = {
+        inflow(domain) { events.push({ domain, url: win.location.href }); },
+        trans(event) { record(); events.push(structuredClone(event)); return win.accepted; },
+      };
+      win.wcs_do = () => { record(); events.push({ pageview: win.location.href }); return true; };
+      win.script.onload();
     },
-    wcs_do: () => true,
-    atob,
-    btoa,
-    accepted: true,
   };
-  const document = {
-    createElement() {
-      return { contentWindow: child, remove() {}, addEventListener(_name, callback) { this.onload = callback; } };
-    },
-    body: { appendChild(frame) { frame.onload(); } },
-  };
+  // Next.js replaces the instance method; tracking must not go through it.
+  win.history.replaceState = () => { throw new Error("patched router method used"); };
   vm.runInNewContext(compiled, {
-    exports, window: parent, Event, document, navigator: { onLine: true }, URL, localStorage, sessionStorage: storage(),
+    exports, window: win, Event, History, document, navigator: { onLine: true }, URL, localStorage, sessionStorage: storage(),
   });
-  return { ...exports, child, parent, localStorage, events, purchases: () => events.filter((event) => event.type) };
+  return { ...exports, page: win, localStorage, events, seen,
+    inflows: () => events.filter((event) => event.domain),
+    pageviews: () => events.filter((event) => event.pageview).map((event) => event.pageview),
+    purchases: () => events.filter((event) => event.type) };
 }
 
 test("SDK waits for consent and stops collecting when consent is withdrawn", () => {
   const site = browser(storage(), false);
   site.trackNaverPage();
-  assert.equal(site.child.loadSdk, undefined);
+  assert.equal(site.page.script, undefined);
   site.localStorage.setItem(site.naverConsentKey, "granted");
   site.trackNaverPage();
-  site.child.loadSdk();
-  assert.equal(site.events.length, 1);
+  assert.equal(site.page.script.src, "https://wcs.naver.net/wcslog.js");
+  site.page.loadSdk();
+  assert.equal(site.page.wcs_add.wa, "s_282e28d6411b");
+  assert.equal(site.pageviews().length, 1);
   site.localStorage.setItem(site.naverConsentKey, "denied");
-  site.parent.location = new URL("https://resetedu.kr/login/");
+  site.page.location = new URL("https://resetedu.kr/login/");
   site.trackNaverPage();
-  assert.equal(site.events.length, 1);
+  assert.equal(site.pageviews().length, 1);
+  assert.equal(site.page.wcs, undefined);
+  assert.equal(site.page.wcs_do, undefined);
+});
+
+test("a script that finishes loading after consent is withdrawn is discarded", () => {
+  const site = browser();
+  site.trackNaverPage();
+  site.saveNaverConsent("denied");
+  site.page.loadSdk();
+  assert.equal(site.events.length, 0);
+  assert.equal(site.page.wcs, undefined);
+});
+
+test("the SDK in the page never sees the real address, referrer or title, and they are restored", () => {
+  const site = browser();
+  site.saveNaverConsent("granted");
+  const paymentId = "private-payment";
+  for (const url of ["https://resetedu.kr/courses/private-course/?q=private#private",
+    `https://resetedu.kr/payment/success/?paymentId=${paymentId}&productId=private`]) {
+    site.page.location = new URL(url);
+    if (url.includes("success")) {
+      site.rememberNaverCheckout(paymentId);
+      site.queueNaverPurchase({ paymentId, orderId: "c".repeat(64), amount: 5 });
+    } else site.trackNaverPage();
+    if (!site.page.wcs) site.page.loadSdk();
+    assert.equal(site.page.location.href, url);
+    assert.deepEqual(site.page.history.state, { tree: "next" });
+    assert.equal(site.page.document.title, "private-title");
+    assert.match(site.page.document.referrer, /private-referrer/);
+  }
+  assert.deepEqual(site.pageviews(), ["https://resetedu.kr/courses/detail/", "https://resetedu.kr/payment/success/"]);
+  assert.equal(site.purchases().length, 1);
+  assert.doesNotMatch(JSON.stringify(site.seen), /private/);
+});
+
+test("the real values are restored even when the SDK throws", () => {
+  const site = browser();
+  site.page.location = new URL("https://resetedu.kr/courses/private-course/");
+  site.trackNaverPage();
+  site.page.loadSdk();
+  site.page.wcs.inflow = () => { throw new Error("sdk"); };
+  site.page.location = new URL("https://resetedu.kr/courses/other-private/");
+  site.trackNaverPage();
+  assert.equal(site.page.location.pathname, "/courses/other-private/");
+  assert.equal(site.page.document.title, "private-title");
+});
+
+test("begin_checkout is sent once per checkout, only with consent that lists it", () => {
+  const site = browser();
+  site.page.location = new URL("https://resetedu.kr/checkout/?courseId=private");
+  site.localStorage.setItem(site.naverSignupConsentKey, "granted");
+  site.trackNaverPage();
+  site.page.loadSdk();
+  site.trackNaverBeginCheckout();
+  assert.equal(site.readNaverConsent(), false);
+  assert.equal(site.purchases().length, 0);
+  site.saveNaverConsent("granted");
+  site.trackNaverBeginCheckout();
+  site.trackNaverPage();
+  assert.deepEqual(site.purchases(), [{ type: "begin_checkout" }]);
+  assert.doesNotMatch(JSON.stringify(site.seen), /private/);
+  site.saveNaverConsent("denied");
+  site.trackNaverBeginCheckout();
+  assert.equal(site.purchases().length, 1);
+});
+
+test("checkout reports begin_checkout to Google and Naver after the order is accepted", () => {
+  const page = readFileSync(new URL("../app/checkout/checkout-content.tsx", import.meta.url), "utf8");
+  assert.match(page, /rememberNaverCheckout\(activePaymentId\);[\s\S]{0,700}trackBeginCheckout\(\{[\s\S]{0,300}\}\);\n\s*trackNaverBeginCheckout\(\);/);
 });
 
 function storage() {
@@ -91,13 +171,13 @@ function storage() {
 test("preserves encoded SA parameters and strips private URL details", () => {
   const site = browser();
   const query = "ct%3Ddate%7Cci%3Dclick%7Ctr%3Dsa%7Cet%3Dexpiry%7Cba%3D1%2E0%7Caa%3D1%2E0%7Chk%3Dhash";
-  site.parent.location = new URL(`https://resetedu.kr/prison-education/?NaPm=${query}&name=private`);
+  site.page.location = new URL(`https://resetedu.kr/prison-education/?NaPm=${query}&name=private`);
   site.trackNaverPage();
-  site.parent.location = new URL("https://resetedu.kr/login/");
+  site.page.location = new URL("https://resetedu.kr/login/");
   site.trackNaverPage();
-  site.child.loadSdk();
-  assert.equal(site.child.wcs_add.wa, "s_282e28d6411b");
-  assert.deepEqual(site.events, [
+  site.page.loadSdk();
+  assert.equal(site.page.wcs_add.wa, "s_282e28d6411b");
+  assert.deepEqual(site.inflows(), [
     { domain: "resetedu.kr", url: `https://resetedu.kr/?NaPm=${query}` },
     { domain: "resetedu.kr", url: "https://resetedu.kr/login/" },
   ]);
@@ -107,32 +187,32 @@ test("queues verified orders on both routes, retries a rejected dispatch, and de
   const localStorage = storage();
   const first = browser(localStorage);
   const order = { paymentId: "prison-order-a", orderId: "a".repeat(64), amount: 123 };
-  first.parent.location = new URL(`https://resetedu.kr/prison-education/payment/success/?paymentId=${order.paymentId}&productId=private`);
+  first.page.location = new URL(`https://resetedu.kr/prison-education/payment/success/?paymentId=${order.paymentId}&productId=private`);
   first.queueNaverPurchase(order);
   assert.equal(first.purchases().length, 0);
   first.rememberNaverCheckout(order.paymentId);
   first.queueNaverPurchase(order);
   assert.equal(first.purchases().length, 0);
-  first.child.accepted = false;
-  first.child.loadSdk();
+  first.page.accepted = false;
+  first.page.loadSdk();
   assert.equal(localStorage.getItem(`resetedu:naver:purchase:${order.paymentId}`), null);
-  first.child.accepted = true;
+  first.page.accepted = true;
   first.trackNaverPage();
   first.queueNaverPurchase(order);
   assert.deepEqual(first.purchases(), Array(2).fill({ type: "purchase", value: "123", id: order.orderId }));
-  assert.equal(first.child.location.href, "https://resetedu.kr/payment/success/");
+  assert.ok(first.seen.every((hit) => hit.u === "https://resetedu.kr/payment/success/"));
 
   const reloaded = browser(localStorage);
-  reloaded.parent.location = first.parent.location;
+  reloaded.page.location = first.page.location;
   reloaded.queueNaverPurchase(order);
   assert.equal(reloaded.purchases().length, 0);
   reloaded.rememberNaverCheckout(order.paymentId);
   reloaded.queueNaverPurchase(order);
-  reloaded.child.loadSdk();
+  reloaded.page.loadSdk();
   assert.equal(reloaded.purchases().length, 0);
 
   const second = { paymentId: "order-b", orderId: "b".repeat(64), amount: 234 };
-  reloaded.parent.location = new URL(`https://resetedu.kr/payment/success/?paymentId=${second.paymentId}`);
+  reloaded.page.location = new URL(`https://resetedu.kr/payment/success/?paymentId=${second.paymentId}`);
   reloaded.rememberNaverCheckout(second.paymentId);
   reloaded.queueNaverPurchase(second);
   assert.deepEqual(reloaded.purchases(), [{ type: "purchase", value: "234", id: second.orderId }]);
@@ -142,18 +222,18 @@ test("sends one sign_up without member details, on the email and Naver sign-up r
   for (const path of ["/signup/", "/auth/naver/"]) {
     const site = browser();
     site.localStorage.setItem(site.naverSignupConsentKey, "granted");
-    site.parent.location = new URL(`https://resetedu.kr${path}?next=private`);
+    site.page.location = new URL(`https://resetedu.kr${path}?next=private`);
     site.trackNaverPage();
     site.trackNaverSignup();
     assert.equal(site.purchases().length, 0);
-    site.child.accepted = false;
-    site.child.loadSdk();
-    site.child.accepted = true;
-    site.parent.location = new URL("https://resetedu.kr/");
+    site.page.accepted = false;
+    site.page.loadSdk();
+    site.page.accepted = true;
+    site.page.location = new URL("https://resetedu.kr/");
     site.trackNaverPage();
     site.trackNaverPage();
     assert.deepEqual(site.purchases(), Array(2).fill({ type: "sign_up" }));
-    assert.equal(site.child.wcs_add.wa, "s_282e28d6411b");
+    assert.equal(site.page.wcs_add.wa, "s_282e28d6411b");
     assert.doesNotMatch(JSON.stringify(site.events), /private/);
   }
 });
@@ -161,10 +241,10 @@ test("sends one sign_up without member details, on the email and Naver sign-up r
 test("sign_up needs consent that lists sign-up; purchase consent alone is not enough", () => {
   for (const consent of [false, true]) {
     const site = browser(storage(), consent);
-    site.parent.location = new URL("https://resetedu.kr/signup/");
+    site.page.location = new URL("https://resetedu.kr/signup/");
     site.trackNaverPage();
     site.trackNaverSignup();
-    site.child.loadSdk?.();
+    if (site.page.script) site.page.loadSdk();
     site.trackNaverPage();
     assert.equal(site.purchases().length, 0);
   }
@@ -180,12 +260,11 @@ test("both sign-up completions report the Naver sign_up conversion", () => {
 test("a direct visitor who ticks the sign-up consent is measured; unticking stops it", () => {
   for (const allow of [true, false]) {
     const site = browser(storage(), false);
-    site.parent.dispatchEvent = () => true;
-    site.parent.location = new URL("https://resetedu.kr/signup/");
+    site.page.location = new URL("https://resetedu.kr/signup/");
     site.trackNaverPage();
-    assert.equal(site.child.loadSdk, undefined);
+    assert.equal(site.page.script, undefined);
     site.saveNaverConsent("granted");
-    site.child.loadSdk();
+    site.page.loadSdk();
     if (!allow) site.saveNaverConsent("denied");
     assert.equal(site.readNaverConsent(), allow);
     site.trackNaverSignup();
@@ -201,4 +280,45 @@ test("both sign-up forms offer the optional Naver measurement consent", () => {
   assert.match(consent, /useState\(false\)/);
   assert.match(consent, /addEventListener\("storage", sync\)/);
   assert.match(consent, /\[선택\]/);
+});
+
+test("stops swapping the address long before the Safari history limit, and keeps the event queued", () => {
+  const site = browser();
+  site.saveNaverConsent("granted");
+  site.page.loadSdk();
+  let replaced = 0;
+  const history = Object.getPrototypeOf(site.page.history);
+  const original = history.replaceState;
+  history.replaceState = function (...args) { replaced += 1; return original.apply(this, args); };
+  for (let i = 0; i < 80; i += 1) {
+    site.page.location = new URL(`https://resetedu.kr/courses/private-${i}/`);
+    site.trackNaverPage();
+    assert.equal(site.page.location.pathname, `/courses/private-${i}/`);
+  }
+  assert.ok(replaced <= 40, String(replaced));
+});
+
+test("an ignored history call sends nothing instead of the real address", () => {
+  const site = browser();
+  site.page.location = new URL("https://resetedu.kr/courses/private-course/");
+  Object.getPrototypeOf(site.page.history).replaceState = () => {};
+  site.trackNaverPage();
+  site.page.loadSdk();
+  assert.equal(site.seen.length, 0);
+});
+
+test("withdrawal also idles the SDK ad-ID helper, and a new consent enables it again", () => {
+  const site = browser();
+  site.trackNaverPage();
+  site.saveNaverConsent("denied");
+  assert.ok(site.page.namSynchronizer);
+  site.saveNaverConsent("granted");
+  assert.equal(site.page.namSynchronizer, undefined);
+});
+
+test("payment result pages are not interrupted by the Naver profile guard; checkout is guarded", () => {
+  const guard = readFileSync(new URL("../app/components/naver-profile-guard.tsx", import.meta.url), "utf8");
+  const exempt = guard.match(/EXEMPT_PATH_PREFIXES = \[([^\]]+)\]/)[1];
+  assert.match(exempt, /"\/payment"/);
+  assert.doesNotMatch(exempt, /checkout/);
 });
