@@ -11,6 +11,7 @@ import { duiPreventionCourseProduct, formatKrw } from "@/lib/course/product";
 import { applicationCourseCategories, counselingEvaluationNoticeText, counselingNoticeText, duiDocumentsApplicationProduct, formatApplicationKrw, getApplicationCategory, getApplicationProduct, getUpsellProductForCheckout, isCounselingProductId, type ApplicationProduct } from "@/lib/course/application-products";
 import { getCertificateIdentity, getUserProfile } from "@/lib/firebase/user-profile";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
+import { isNaverMemberUid } from "@/lib/auth/naver-login";
 import { paymentConfig } from "@/lib/payment/config";
 import { getPrisonConfirmUrl } from "@/lib/prison/api";
 import { getVerifiedUserEnrollments, isEnrollmentActive, type EnrollmentRecord } from "@/lib/course/enrollment-service";
@@ -484,6 +485,15 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       }
       console.error("Payment preflight failed", guardError);
       setError("결제 전 회원정보를 확인하지 못했습니다. 잠시 후 다시 시도해 주세요.");
+      releasePaymentSubmitLock();
+      return;
+    }
+
+    // The certificate name comes only from the member profile; without it no certificate can be issued.
+    if (!verifiedName.trim()) {
+      setError(isNaverMemberUid(verifiedUid)
+        ? "네이버 회원가입이 아직 끝나지 않아 결제할 수 없습니다. 로그아웃한 뒤 네이버 로그인을 다시 눌러 실명·생년월일·연락처를 입력해 주세요."
+        : "수료증에 들어갈 실명이 회원정보에 없어 결제할 수 없습니다. 상단 메뉴의 정보 수정에서 실명을 입력한 뒤 결제해 주세요.");
       releasePaymentSubmitLock();
       return;
     }

@@ -970,6 +970,11 @@ async function readNaverMemberRequest(request, env) {
     return { user, body, naverProfile };
 }
 
+function hasCertificateIdentity(member) {
+    const locked = member?.certificateIdentity || {};
+    return Boolean(member && String(member.fullName || member.realName || locked.realName || '').trim() && String(member.dateOfBirth || member.birthDate || locked.dateOfBirth || '').trim());
+}
+
 function isCompleteMemberProfile(member) {
     return Boolean(member && String(member.fullName || member.realName || '').trim() && (member.dateOfBirth || member.birthDate) && (member.phoneNumber || member.phone) && member.termsAccepted === true && member.privacyAccepted === true);
 }
@@ -6793,6 +6798,16 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
     }
     if (isFamilyProduct && (!familyInfo?.familyStudentName || !/^\d{4}-\d{2}-\d{2}$/.test(familyInfo.familyStudentBirthDate) || !familyInfo.educationTargetName || !familyInfo.familyRelation)) {
         return json({ message: '가족 수강자와 교육대상자 정보를 모두 정확히 입력해 주세요.', code: 'INVALID_FAMILY_INFO' }, 400, corsHeaders);
+    }
+
+    // A Naver member is signed in before the sign-up form is saved. Without the saved 실명·생년월일
+    // no certificate can be issued, so no order is created. Consent flags are not checked here:
+    // older profile edits cleared them for members who did finish sign-up.
+    if (String(uid).startsWith(NAVER_FIREBASE_UID_PREFIX)) {
+        const naverMember = await firestoreGetDataOrNull(env, 'users', uid);
+        if (!hasCertificateIdentity(naverMember)) {
+            return json({ message: '네이버 회원가입이 아직 끝나지 않아 결제할 수 없습니다. 로그아웃한 뒤 네이버 로그인을 다시 눌러 실명·생년월일·연락처를 입력해 주세요.', code: 'NAVER_PROFILE_INCOMPLETE' }, 400, corsHeaders);
+        }
     }
 
     let prisonApplication = null;

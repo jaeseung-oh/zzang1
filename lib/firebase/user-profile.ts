@@ -240,6 +240,19 @@ export async function upsertUserProfile(input: UpsertUserProfileInput) {
     updatedAt: serverTimestamp(),
   };
 
+  // A profile edit sends no consent fields and, for Naver members, no email: keep what is stored
+  // instead of clearing the member's recorded consent or address.
+  if (existingSnapshot.exists()) {
+    const existing = existingSnapshot.data() as Record<string, unknown>;
+    for (const field of ["termsAccepted", "privacyAccepted", "sensitiveInfoAccepted"] as const) {
+      if (input[field] === undefined) payload[field] = existing[field] === true;
+    }
+    if (!normalizedEmail && typeof existing.email === "string" && existing.email) {
+      payload.email = existing.email;
+      payload.loginId = existing.loginId ?? existing.email;
+    }
+  }
+
   if (input.termsAccepted && input.termsVersion) {
     payload.termsAgreedAt = serverTimestamp();
     payload.termsVersion = input.termsVersion;

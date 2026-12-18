@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { Suspense } from "react";
 import IdleSessionGuard from "./components/idle-session-guard";
+import NaverProfileGuard from "./components/naver-profile-guard";
 import GlobalSiteHeader from "./components/global-site-header";
 import LegalFooter from "./components/legal-footer";
 import GoogleAnalyticsPageTracker from "./components/analytics/google-analytics";
@@ -61,7 +62,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: readabilityBodyClassScript }} />
         <Suspense fallback={null}><NaverAnalyticsPageTracker /></Suspense>
         {gaMeasurementId ? <Suspense fallback={null}><GoogleAnalyticsPageTracker /></Suspense> : null}
-        <AttributionCapture /><ReadabilityRouteClass /><IdleSessionGuard /><GlobalSiteHeader /><div className="site-content min-h-screen bg-white">{children}</div><LegalFooter />
+        <AttributionCapture /><ReadabilityRouteClass /><IdleSessionGuard /><NaverProfileGuard /><GlobalSiteHeader /><div className="site-content min-h-screen bg-white">{children}</div><LegalFooter />
       </body>
     </html>
   );

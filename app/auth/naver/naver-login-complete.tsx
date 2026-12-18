@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { signInWithCustomToken, signOut, type User } from "firebase/auth";
 import { getFirebaseServices } from "@/lib/firebase/client";
-import { consumeNaverLoginNonce, getAuthApiBaseUrl, NAVER_LOGIN_RESULT_KEY, safeNaverNextPath } from "@/lib/auth/naver-login";
+import { clearNaverSignupInProgress, consumeNaverLoginNonce, getAuthApiBaseUrl, markNaverSignupInProgress, NAVER_LOGIN_RESULT_KEY, safeNaverNextPath } from "@/lib/auth/naver-login";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import { trackEvent } from "@/lib/analytics/ga";
 import { trackNaverSignup } from "@/lib/analytics/naver";
@@ -88,10 +88,12 @@ export default function NaverLoginComplete() {
       try {
         const { auth } = getFirebaseServices();
         const credential = await signInWithCustomToken(auth, token);
+        markNaverSignupInProgress(credential.user.uid);
         setUser(credential.user);
         const session = await callNaverApi(credential.user, "/api/auth/naver/session", { profile });
         if (session.emailMemberExists) {
           // Same address as an existing email member: do not create a second account.
+          clearNaverSignupInProgress();
           await signOut(auth).catch(() => undefined);
           setUser(null);
           setError(session.message || "이 네이버 계정의 이메일은 이미 이메일 회원가입으로 가입되어 있습니다. 기존 이메일과 비밀번호로 로그인해 주세요.");
@@ -100,6 +102,7 @@ export default function NaverLoginComplete() {
         }
         const prefill: Prefill = session.prefill || { name: "", birthDate: "", phone: "", email: "" };
         if (session.complete) {
+          clearNaverSignupInProgress();
           await recordMemberEvent(credential.user, "member_login", { name: prefill.name, birthDate: prefill.birthDate, phone: prefill.phone });
           trackEvent("login", { method: "naver" });
           router.replace(next);
@@ -111,6 +114,7 @@ export default function NaverLoginComplete() {
         setEmail(prefill.email);
         setStage("form");
       } catch (loginError) {
+        clearNaverSignupInProgress();
         console.error("[naver-login:complete-failed]", loginError instanceof Error ? loginError.message.slice(0, 80) : "unknown");
         setError("네이버 로그인을 완료하지 못했습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.");
         setStage("error");
@@ -138,6 +142,7 @@ export default function NaverLoginComplete() {
           termsVersion: policyVersions.terms,
           privacyVersion: policyVersions.privacy,
         });
+        clearNaverSignupInProgress();
         await recordMemberEvent(user, "member_joined", { name: name.trim(), birthDate: normalizedBirthDate, phone: normalizedPhone, agreements: { terms: policyVersions.terms, privacy: policyVersions.privacy } });
         trackEvent("sign_up", { method: "naver" });
         trackNaverSignup();
@@ -146,6 +151,7 @@ export default function NaverLoginComplete() {
         const message = saveError instanceof Error ? saveError.message : "회원정보 저장 중 오류가 발생했습니다.";
         if (message.includes("이미 이메일 회원가입으로 가입되어")) {
           // The Worker refused a second account for this address (409): end the Naver session.
+          clearNaverSignupInProgress();
           await signOut(getFirebaseServices().auth).catch(() => undefined);
           setUser(null);
           setError(message);
