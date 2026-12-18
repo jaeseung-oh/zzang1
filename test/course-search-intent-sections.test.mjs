@@ -129,3 +129,20 @@ test("course page places the proof section without moving the purchase area or t
   assert.ok(certificateAt > 0 && proofAt > certificateAt);
   assert.match(detailPage, /id="course-products"\s+className="order-first/);
 });
+
+test("home course grid intro: new lead, description and three service points on PC and mobile", () => {
+  const page = read("app/page.tsx");
+  const mobile = read("app/components/mobile-course-grid.tsx");
+  const intro = read("app/components/home-course-intro.tsx");
+  assert.match(page, /<HomeCourseIntro courseCount=\{listedCourses\.length\} variant="desktop" \/>/);
+  assert.match(mobile, /<HomeCourseIntro courseCount=\{ordered\.length\} variant="mobile" \/>/);
+  assert.doesNotMatch(page, /체계적인 전문 재범방지교육 강의를 갖추고 있습니다/);
+  assert.match(intro, /반성과 재범방지 의지, 구체적인 실천으로 보여주세요\./);
+  assert.match(intro, /경찰조사부터 검찰처분, 재판까지\. \$\{courseCount\}개 사건유형별 전문 재범방지교육과 교육수료증, 재발방지계획서, 심리상담 등 체계적인 양형자료 준비를 함께합니다\./);
+  for (const point of ["24시간 온라인 수강", "교육 수료조건 충족 시 수료증 즉시 발급", "경찰·검찰·법원 제출용 자료 준비"]) assert.ok(intro.includes(`"${point}"`), point);
+  assert.match(intro, /심리상담과 제공자료는 신청한 교육과정에 따라 다릅니다\./);
+  // No promised outcome or legal obligation, no hidden text.
+  const visible = intro.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
+  assert.doesNotMatch(visible, /감형|선처|기소유예|집행유예|의무|보장|sr-only|className="[^"]*\bhidden\b/);
+});
+

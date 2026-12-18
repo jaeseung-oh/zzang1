@@ -4,6 +4,7 @@ import Link from "next/link";
 import { homeCourseRank } from "@/lib/course/home-course-order";
 import { type ReactNode } from "react";
 import CourseGuideLink from "./course-guide-link";
+import HomeCourseIntro from "./home-course-intro";
 import { homeCourseIconLabel, publicCourseGuide } from "@/lib/course/public-course-guide";
 
 type MobileCourse = { id: string; slug: string; shortTitle: string; title: string };
@@ -58,7 +59,7 @@ export default function MobileCourseGrid({ courses }: { courses: MobileCourse[] 
   return <section id="mobile-course-grid" className="scroll-mt-24 bg-[#F5F7FA] px-3 py-8 md:hidden" aria-labelledby="mobile-course-title">
     <div className="mx-auto max-w-md">
       <h2 id="mobile-course-title" className="text-[22px] font-black tracking-[-0.025em] text-[#16243A]">사건유형별 온라인 재범방지교육</h2>
-      <p className="mt-2 break-keep text-sm leading-6 text-[#627188]">내 사건유형을 누르면 교육내용, 재발방지 실천계획, 수료증·이수증 발급 안내와 과정별 가격을 확인할 수 있습니다.</p>
+      <HomeCourseIntro courseCount={ordered.length} variant="mobile" />
       <div className="mt-5 grid grid-cols-4 gap-1">
         {ordered.map((course) => <CourseGuideLink key={course.id} href={`/courses/${course.slug}/`} tooltip={publicCourseGuide[course.id]?.tooltip} className="flex min-h-[118px] min-w-0 flex-col items-center justify-center gap-2 rounded-xl py-2 border border-[#D7E0EA] bg-white px-0.5 text-center text-[#23476C] shadow-[0_2px_8px_rgba(15,23,42,0.04)] transition active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-[#23476C]/15">
           <span className="h-[34px] w-[34px]"><CourseIcon id={course.id}/></span>

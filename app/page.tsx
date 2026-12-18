@@ -7,6 +7,7 @@ import MobileDocumentCarousel from "@/app/components/mobile-document-carousel";
 import HomeDocumentShowcase from "@/app/components/home-document-showcase";
 import HomePremiumIntro from "@/app/components/home-premium-intro";
 import MobileCourseGrid from "@/app/components/mobile-course-grid";
+import HomeCourseIntro from "@/app/components/home-course-intro";
 import CourseGuideLink from "@/app/components/course-guide-link";
 import { homeCourseIconLabel, publicCourseGuide } from "@/lib/course/public-course-guide";
 import MobileHomePlanSelector from "@/app/components/mobile-home-plan-selector";
@@ -1528,14 +1529,13 @@ export default function HomePage() {
         >
           <div className="mx-auto max-w-7xl">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <SectionTitle
-                title="사건유형별 온라인 재범방지교육"
-                body={`${listedCourses.length}개 사건유형별로 체계적인 전문 재범방지교육 강의를 갖추고 있습니다. 과정마다 재발방지 실천계획을 함께 세우고, 모든 강의를 수강하면 교육 수료증이 바로 발급됩니다. 심화이수과정은 이수증과 교육이수 상세내역서를 더합니다.`}
-                className="max-w-2xl"
-              />
+              <div className="min-w-0 max-w-3xl">
+                <SectionTitle title="사건유형별 온라인 재범방지교육" />
+                <HomeCourseIntro courseCount={listedCourses.length} variant="desktop" />
+              </div>
               <Link
                 href="/courses"
-                className="inline-flex min-h-12 w-full items-center justify-center border border-slate-400 bg-white px-5 text-base font-black text-slate-950 transition hover:border-[#173968] hover:bg-[#173968] hover:!text-white sm:w-auto"
+                className="inline-flex min-h-12 w-full items-center justify-center border border-slate-400 bg-white px-5 text-base font-black text-slate-950 transition hover:border-[#173968] hover:bg-[#173968] hover:!text-white shrink-0 whitespace-nowrap sm:w-auto"
               >
                 전체 과정 보기
               </Link>
