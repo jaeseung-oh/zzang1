@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-18 Naver wcslog.js in the page, begin_checkout, checkout on the general release (general dec18wcs)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-18 09:25:06 UTC (deployment `dacfcb38-699e-407b-bf52-d0ba7bb4aab3`). Claude Code, user request including redeployment. |
+| Source | General Pages `f959061568683dc7802feb81342cd59f4f3f7740`, router config `f66163f`, branch `main`. Clean clone. |
+| Scope | Cause: SDK loaded only after consent and only in a hidden iframe, so `window.wcs` was always undefined; `begin_checkout` was never implemented for Naver. Now the SDK runs in the page after consent (user chose to keep prior consent); address, referrer and title are masked during SDK calls; `begin_checkout` added with its own consent record; consent copy and privacy policy list 결제 시작 여부. `/checkout/*` and `/payment/*` moved from pinned `9a7abc3b` to the general release (`GENERAL_PAYMENT_PAGES`), which also makes the empty-name checkout block live. `NaverProfileGuard` exempts `/payment`. |
+| Build | `prepare-pages --general-release-id dec18wcs`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `2f351523900715fe1ad6d2d1f4e2e7ab03624a8d34406dd487d7165cc5b1affe`. Receipts in `~/.local/state/resetedu/release-evidence/dec18wcs*/`. |
+| Pages | `bae1ea42-1d46-414e-bf06-b816e444622d` (branch `general-dec18wcs`). Production alias `4c92e156` unchanged. |
+| Workers | Router `31591e48-04dd-4700-9b29-e979be609c92` 100% (alias `dec18wcs`), dec18wcs added to asset origins. API Worker unchanged (`1b9e86fc`). Codex review: 7 findings; withdrawal during load, Safari history limit, payment-page sign-out, cutover script fixed. |
+| Tests | Browser 104/104 (0 skipped/flaky). Artifact and live, PC/mobile, real `wcslog.js`: `verify-live-naver-conversion.mjs` all passed (no SDK before consent, `window.wcs` after, page view, begin_checkout, purchase, reload, withdrawal, no private data), sign-up 8/8, Google Ads purchase 6/6, route audit exit 0, `seo:live` 45 URLs 0 findings. Sign-in, order API and PortOne were faked and conversion requests intercepted; one real page view got a success response from `wcs.naver.com/b`. Not verified: a real payment on the moved checkout, Naver-side receipt of conversions. |
+| Rollback | Router `--promote-version a005963c-3d5c-4ae4-a3f7-ec386f5de786` (dec18intro; also returns checkout to `9a7abc3b`). |
+
 ## 2026-12-18 Home course grid intro: lead line, description, three service points (general dec18intro)
 
 | Field | Record |

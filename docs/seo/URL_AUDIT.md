@@ -1,6 +1,6 @@
 # 공개 URL SEO 전수 점검
 
-- 점검 시각: 2026-12-18T02:22:15.443Z
+- 점검 시각: 2026-12-18T09:26:18.400Z
 - 대상: https://resetedu.kr/sitemap.xml 의 URL 45개, 네이버 검색로봇(Yeti) User-Agent, 읽기 전용 GET/HEAD
 - 생성: `node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md`
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.
@@ -20,7 +20,7 @@
 | /guides/reflection-letter/ | 200 | 반성문 작성방법과 참고할 내용 / 리셋 재범방지교육센터 | 73 | 반성문 작성방법과 참고할 내용 | self | index 허용 | allowed | - | 1166 | 4 | 0 | 0 | OK |
 | /guides/prevention-plan/ | 200 | 재발방지계획서 작성방법과 실천항목 / 리셋 재범방지교육센터 | 57 | 재발방지계획서 작성방법과 실천항목 | self | index 허용 | allowed | - | 1155 | 4 | 0 | 0 | OK |
 | /terms/ | 200 | 이용약관 / 리셋 재범방지교육센터 | 64 | 리셋 재범방지교육센터 이용약관 | self | index 허용 | allowed | - | 5806 | 4 | 0 | 0 | OK |
-| /privacy-policy/ | 200 | 개인정보처리방침 / 리셋 재범방지교육센터 | 67 | 개인정보처리방침 | self | index 허용 | allowed | - | 4856 | 4 | 0 | 0 | OK |
+| /privacy-policy/ | 200 | 개인정보처리방침 / 리셋 재범방지교육센터 | 67 | 개인정보처리방침 | self | index 허용 | allowed | - | 4866 | 4 | 0 | 0 | OK |
 | /refund-policy/ | 200 | 환불규정 / 리셋 재범방지교육센터 | 63 | 결제 및 환불규정 | self | index 허용 | allowed | - | 3501 | 4 | 0 | 0 | OK |
 | /courses/dui-prevention/ | 200 | 음주운전 재범방지교육·수료증 발급 / 리셋 재범방지교육센터 | 71 | 음주운전 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 10388 | 21 | 0 | 0 | OK |
 | /courses/fraud-prevention/ | 200 | 사기 재범방지교육(사기죄)·수료증 발급 / 리셋 재범방지교육센터 | 68 | 사기 재범방지교육 온라인 과정 | self | index 허용 | allowed | Course, BreadcrumbList | 9996 | 20 | 0 | 0 | OK |
@@ -90,8 +90,8 @@
 | /login/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
 | /signup/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
 | /dashboard/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
-| /checkout/ | 200 | noindex, nofollow, nocache | noindex | 차단 유지 |
-| /payment/success/ | 200 | noindex, nofollow, nocache | noindex | 차단 유지 |
+| /checkout/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
+| /payment/success/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
 | /certificate/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
 | /course-room/ | 200 | noindex, nofollow, nocache | - | 차단 유지 |
 | /admin/ | 200 | noindex, nofollow, nocache | noindex | 차단 유지 |

@@ -55,7 +55,8 @@ python3 scripts/verify-general-cutover.py --router ROUTER_PREVIEW --general NEW_
 | 이전 일반 JS·CSS | `/_next/static/`는 기존 고정 Pages. 다른 신규 릴리스의 prefix는 명시적으로 보존한 원본으로 연결 |
 | 관리자 | 일반 관리자 HTML 및 RSC는 현재 관리자 HTML을 제공하는 수용자교육 고정 원본. 수용자교육 관리자는 기존 전용 분기 |
 | 수용자교육 | 기존 고정 원본과 `/__prison-release/` |
-| 체크아웃·결제 완료·발급문서 진위확인 | 기존 일반 고정 원본. 결제·인증 API Worker는 기존 별도 대상 |
+| 체크아웃·결제 완료 | 라우터 `GENERAL_PAYMENT_PAGES = "general"`이면 신규 일반 원본, 설정이 없으면 기존 일반 고정 원본. 수용자 결제와 API Worker는 별도 대상. `verify-general-cutover.py`에는 `--payment-general`을 붙인다 |
+| 발급문서 진위확인 | `GENERAL_PUBLIC_PAGES` 설정에 따름 |
 
 Next.js 15.5.14의 클라이언트 Flight 요청은 빌드의 `deploymentId`에서 `x-deployment-id` 헤더를 설정한다. 새 라우터 후보는 빌드 경계를 넘는 Flight 요청을 문서 URL로 돌려보낸다. 긴급 롤백은 직전 활성 Worker 버전으로 복귀한다. 이미 열린 신규 탭까지 계속 지원하려면 현재 자산 원본 매핑을 유지하고 문서 포인터만 이전 버전으로 바꾼 롤백 Worker를 프리뷰에서 별도로 확인한다.
 

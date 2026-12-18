@@ -271,3 +271,14 @@ nav[aria-label="계정 메뉴"]:not([data-account-bar-release]):not(.site-accoun
 
 **제약사항**: Codex Hook은 사용자가 Codex의 `/hooks`에서 한 번 신뢰해야 실행된다. 그 전에는 AGENTS.md 지시에 따른 수동 `status` 확인만 된다. Codex 샌드박스 안에서는 다른 PID 네임스페이스라 상대 프로세스 생존을 볼 수 없어 활동 시각으로 판단한다. 명령 차단은 정규식 기반 안전망이며 권한 체계를 대신하지 않는다.
 
+---
+
+## [ADS-NAVER-001] 네이버 스크립트를 본 페이지에서 실행하되 사전 동의 유지 (2026-12-18)
+
+**결정**
+- 사용자가 '사전 동의 유지'를 선택했다. 허용 전에는 `window.wcs`가 `undefined`인 것이 정상이다. NHN DATA 검수 때는 '허용'을 먼저 누르도록 안내한다.
+- 숨은 iframe 대신 본 페이지에서 SDK를 실행한다. 호출 순간에만 주소·리퍼러·제목을 정제한다.
+- `begin_checkout`은 이전 동의 문구에 없던 항목이라 별도 동의 기록(`resetedu:naver:consent:checkout:v1`)을 쓴다. 이전 동의자는 광고 유입 때 다시 묻는다.
+- 일반 결제 화면을 고정 빌드에서 일반 릴리스로 옮긴다(`GENERAL_PAYMENT_PAGES`). 고정 빌드에는 새 추적 코드를 넣을 수 없다.
+
+**이유**: iframe 안에서만 실행해 검수자가 본 페이지에서 스크립트를 확인할 수 없었고, `begin_checkout`은 구현된 적이 없었다.

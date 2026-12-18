@@ -191,8 +191,11 @@ Supabase는 Firestore와 별도로 운영된다. Worker가 결제 완료 시 `pa
 
 **Naver 파워링크**
 - `lib/analytics/naver.ts` → `queueNaverPurchase()`
-- Worker `/naver-tracking/` 에서 wcslog.js 처리
-- Naver 동의 여부 확인 후 발송
+- 방문자가 '네이버 광고 측정'을 허용한 뒤에만 `wcslog.js`를 본 페이지에 로드한다(`window.wcs`). 허용 전에는 스크립트와 요청이 없다.
+- 전환: `sign_up`(`trackNaverSignup`), `begin_checkout`(`trackNaverBeginCheckout`), `purchase`(`queueNaverPurchase`, 주문당 1회)
+- SDK 호출 순간에만 주소·리퍼러·제목을 정제값으로 바꿨다가 복원한다(`withSafePage`). 과정명과 결제번호를 보내지 않기 위한 처리이므로 SDK를 직접 호출하지 않는다.
+- 숨은 iframe `/naver-tracking/`은 이전 고정 빌드(수용자교육)만 사용한다.
+- 점검: `scripts/verify-live-naver-conversion.mjs`
 
 **GA4**
 - 측정 ID: `NEXT_PUBLIC_GA_MEASUREMENT_ID` 환경 변수
