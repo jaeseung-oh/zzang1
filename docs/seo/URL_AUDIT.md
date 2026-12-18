@@ -1,6 +1,6 @@
 # 공개 URL SEO 전수 점검
 
-- 점검 시각: 2026-12-18T01:47:56.814Z
+- 점검 시각: 2026-12-18T02:22:15.443Z
 - 대상: https://resetedu.kr/sitemap.xml 의 URL 45개, 네이버 검색로봇(Yeti) User-Agent, 읽기 전용 GET/HEAD
 - 생성: `node scripts/seo-live-audit.mjs https://resetedu.kr docs/seo/URL_AUDIT.md`
 - 본문 글자수는 초기 HTML(자바스크립트 실행 전)에서 스크립트를 뺀 텍스트 길이다. 깨진 링크·이미지는 페이지 안의 공개 내부 링크와 이미지(결제·로그인·관리자 경로 제외)를 HEAD로 확인한 결과다.
@@ -11,7 +11,7 @@
 | /prison-education/ | 200 | 수용자 재범방지교육·구치소 교도소 서면교육 / 리셋 재범방지교육센터 | 75 | 수용 중에도 시작하는 변화, 재범방지를 위한 전문 서면교육 | self | index 허용 | allowed | Course, BreadcrumbList | 3602 | 4 | 0 | 0 | OK |
 | /verify-document/ | 200 | 발급문서 진위확인 / 리셋재범방지교육센터 | 63 | 발급문서 진위확인 | self | index 허용 | allowed | - | 777 | 4 | 0 | 0 | OK |
 | /education-certificates/ | 200 | 재범방지교육 수료증·이수증 발급 안내 / 리셋 재범방지교육센터 | 65 | 재범방지교육 수료증·이수증 발급 안내 | self | index 허용 | allowed | BreadcrumbList | 3559 | 4 | 1 | 0 | OK |
-| / | 200 | 온라인 재범방지교육·양형자료 준비 / 리셋 재범방지교육센터 | 75 | 온라인 재범방지교육 및 양형자료 준비 | self | index 허용 | allowed | EducationalOrganization, WebSite | 11279 | 21 | 0 | 0 | OK |
+| / | 200 | 온라인 재범방지교육·양형자료 준비 / 리셋 재범방지교육센터 | 75 | 온라인 재범방지교육 및 양형자료 준비 | self | index 허용 | allowed | EducationalOrganization, WebSite | 11488 | 21 | 0 | 0 | OK |
 | /about/ | 200 | 센터소개 / 리셋 재범방지교육센터 | 64 | 재범방지를 위한 교육부터 양형자료까지 | self | index 허용 | allowed | - | 2595 | 4 | 0 | 0 | OK |
 | /courses/ | 200 | 교육과정 / 리셋 재범방지교육센터 | 61 | 나에게 맞는 재범방지교육을 선택하세요 | self | index 허용 | allowed | - | 4465 | 21 | 0 | 0 | OK |
 | /reviews/ | 200 | 이용후기 / 리셋 재범방지교육센터 | 64 | 이용후기 | self | index 허용 | allowed | - | 918 | 4 | 0 | 0 | OK |

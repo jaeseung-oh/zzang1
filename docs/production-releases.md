@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-18 Home course grid intro: lead line, description, three service points (general dec18intro)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-18 02:20:02 UTC (deployment `72be48a5-8e87-4a95-a472-6fbad39a01bf`). Claude Code, user request with instruction to deploy. |
+| Source | General Pages `5caedd55cafe895418caf5c3ad7c3407ab936010`, router config `6809e29`, branch `main`. Clean clone. |
+| Scope | Home '사건유형별 온라인 재범방지교육' (PC `#courses`, mobile `#mobile-course-grid`): old intro replaced by lead '반성과 재범방지 의지, 구체적인 실천으로 보여주세요.', police-to-trial description, badges '24시간 온라인 수강' / '교육 수료조건 충족 시 수료증 즉시 발급' / '경찰·검찰·법원 제출용 자료 준비', note '심리상담과 제공자료는 신청한 교육과정에 따라 다릅니다.' (`app/components/home-course-intro.tsx`). Course links, icons, order, names, all-courses button kept; button no longer wraps on tablet. Includes dec18naver. |
+| Build | `prepare-pages --general-release-id dec18intro`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `6f08608f86720ce8ab98500cb1eab07d5bc5aabd184a74044ec2d5b7bf6f8119`. Receipts in `~/.local/state/resetedu/release-evidence/dec18intro*/`. |
+| Pages | `1372a979-37cd-424a-ade6-75885d30ab67` (branch `general-dec18intro`). Production alias `4c92e156` unchanged. |
+| Workers | Router `a005963c-3d5c-4ae4-a3f7-ec386f5de786` 100% (alias `dec18intro`), dec18intro added to asset origins. API Worker unchanged (`1b9e86fc`). |
+| Tests | Static 513 (488 pass, 25 skipped locally without `out/`; all run in prepare), browser 104/104 (0 skipped/flaky). Screenshots PC 1366 / tablet 820 / mobile 390 from the artifact: copy shown, 21 course links (+ all-courses), 0 console errors. Live: home serves `__general-dec18intro`, new copy in server HTML, canonical, Ads label and AW tag present, Yeti/Googlebot/AdsBot-Google 200, route audit 24/24 0 errors, `seo:live` 45 URLs 0 findings. |
+| Rollback | Router `--promote-version 7da831fc-8bef-40d9-b89d-8bdf03be4038` (dec18naver). |
+
 ## 2026-12-18 Naver members who left the sign-up form: order block, site-wide guard (API Worker + general dec18naver)
 
 | Field | Record |
