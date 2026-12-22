@@ -14,7 +14,11 @@ const legacyConsentKeys = [
   "resetedu:naver:consent:checkout:v1",
 ];
 
+// Kept for this page's lifetime in case storage refuses the write.
+let refusedHere = false;
+
 function hasNaverConsent() {
+  if (refusedHere) return false;
   try {
     return localStorage.getItem(naverConsentKey) !== "denied";
   } catch {
@@ -29,11 +33,25 @@ export function readNaverConsent() {
   return hasNaverConsent();
 }
 
+// Older pages keep their own opt-in keys; mirror the current state into them so they measure too,
+// and stop when this browser refused.
+function syncLegacyConsent(value: "granted" | "denied") {
+  for (const key of legacyConsentKeys) {
+    try {
+      if (localStorage.getItem(key) !== value) localStorage.setItem(key, value);
+    } catch {
+      // Storage is optional for the older pages.
+    }
+  }
+}
+
 export function saveNaverConsent(value: "granted" | "denied") {
+  refusedHere = value === "denied";
   try {
+    syncLegacyConsent(value);
     localStorage.setItem(naverConsentKey, value);
-    // A refusal must also stop the older pages; allowing leaves their own opt-in choice as it was.
-    if (value === "denied") for (const key of legacyConsentKeys) localStorage.setItem(key, "denied");
+  } catch {
+    // The in-memory refusal above still applies on this page.
   } finally {
     window.dispatchEvent(new Event(naverConsentEvent));
     trackNaverPage();
@@ -229,6 +247,7 @@ function unloadNaverSdk() {
 }
 
 export function trackNaverPage() {
+  syncLegacyConsent(hasNaverConsent() ? "granted" : "denied");
   if (!hasNaverConsent()) {
     unloadNaverSdk();
     pageviewSent = false;

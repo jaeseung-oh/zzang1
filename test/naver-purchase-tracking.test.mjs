@@ -108,15 +108,30 @@ test("a script that finishes loading after consent is withdrawn is discarded", (
   assert.equal(site.page.wcs, undefined);
 });
 
-test("a refusal also stops the older prison pages, which read the v1 keys", () => {
+test("older prison pages follow the current state through their v1 keys", () => {
   const local = storage();
-  for (const key of ["v1", "signup:v1", "checkout:v1"]) local.setItem(`resetedu:naver:consent:${key}`, "granted");
   const site = browser(local);
+  const legacy = () => ["v1", "signup:v1", "checkout:v1"].map((key) => local.getItem(`resetedu:naver:consent:${key}`));
+  site.trackNaverPage();
+  assert.deepEqual(legacy(), ["granted", "granted", "granted"]);
   site.saveNaverConsent("denied");
-  for (const key of ["v1", "signup:v1", "checkout:v1"]) assert.equal(local.getItem(`resetedu:naver:consent:${key}`), "denied");
+  assert.deepEqual(legacy(), ["denied", "denied", "denied"]);
+  site.trackNaverPage();
+  assert.deepEqual(legacy(), ["denied", "denied", "denied"]);
   site.saveNaverConsent("granted");
-  assert.equal(local.getItem("resetedu:naver:consent:v1"), "denied");
+  assert.deepEqual(legacy(), ["granted", "granted", "granted"]);
   assert.equal(site.readNaverConsent(), true);
+});
+
+test("a refusal holds on the page even when storage rejects the write", () => {
+  const full = storage();
+  const site = browser(full);
+  site.trackNaverPage();
+  site.page.loadSdk();
+  full.setItem = () => { throw new Error("quota"); };
+  site.saveNaverConsent("denied");
+  assert.equal(site.readNaverConsent(), false);
+  assert.equal(site.page.wcs, undefined);
 });
 
 test("nothing is sent when storage is unavailable, since a refusal could not be kept", () => {

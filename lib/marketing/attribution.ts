@@ -109,7 +109,8 @@ export function readStoredAttribution(): StoredAttribution | null {
   if (typeof window === "undefined") return null;
   try {
     const parsed = readJson<StoredAttribution>(window.localStorage, attributionStorageKey) || readJson<StoredAttribution>(window.sessionStorage, attributionStorageKey);
-    return parsed && typeof parsed === "object" && parsed.trafficSource ? parsed : null;
+    // The measurement choice can change after capture, so report the current one.
+    return parsed && typeof parsed === "object" && parsed.trafficSource ? { ...parsed, consent: readConsent() } : null;
   } catch {
     return null;
   }

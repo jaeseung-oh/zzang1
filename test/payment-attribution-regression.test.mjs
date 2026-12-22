@@ -257,6 +257,12 @@ test("scenario: visitor who declined Naver ad measurement can still pay; the cho
   const { view } = ledgerViewFor(stored);
   assert.equal(view.consent.naverMeasurement, "denied");
   assert.equal(channelOf(view.lastAd), "naver_ad");
+  // A refusal made after the visit is what the payment reports.
+  const later = createBrowser();
+  later.visit("/?NaPm=ct%3Da%7Cci%3Db%7Ctr%3Dsa", "https://search.naver.com/");
+  assert.equal(ledgerViewFor(later.paymentAttribution()).view.consent.naverMeasurement, "granted");
+  later.setConsent("denied");
+  assert.equal(ledgerViewFor(later.paymentAttribution()).view.consent.naverMeasurement, "denied");
   const blocked = createBrowser({ storageBlocked: true });
   assert.equal(blocked.visit("/?gclid=x", "https://www.google.com/"), null, "blocked storage never throws");
   assert.equal(blocked.paymentAttribution(), null);
