@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-22 Prison checkout and payment success on a new prison build: Naver purchase without a consent click (prison-dec22naver)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-22 08:23:42 UTC (deployment `7bbc3b5d-0efe-4913-8c62-f536cd2587b4`). Claude Code, user request "수용자교육도 nhnkcp를 통해 결제 완료되면 전환으로 잡게 해". |
+| Source | Prison Pages `2e8a76216bed7fb5b4c7c0cea75dc7d0a0e2e133`, router code `780d48b`, router config `e5fd945`, branch `main`. Clean clone `/tmp/resetedu-prison-dec22naver/src`. |
+| Scope | API already returned `naverVerifiedPurchase` for prison KCP payments; the old pinned build `4c92e156` only sent it with v1 opt-in. Router gains `PRISON_PAYMENT_PAGES_ORIGIN` (checkout + payment success together). `/prison-education/`, `/prison-education/checkout/`, `/prison-education/payment/success/` now served by the new prison build; admin stays on `81653146`, other prison routes on `4c92e156`. Prison checkout reported to Naver as `/checkout/`; Naver profile guard exempts `/prison-education/payment`. Codex reviewed (2 of 3 findings fixed; pre-deploy orders without a checkout marker are not counted). |
+| Build | `prepare-pages --prison-release-id dec22naver` with `NEXT_PUBLIC_PRISON_API_BASE_URL=https://reset-edu-kakao-auth.cfv47.workers.dev`, Node 22.21.1, browser 104/104 (0 skipped/flaky), seo-audit 0 errors. Artifact SHA-256 `26708794a6ea61afd5c4e5bd0f601c56013d038352203063b475efa3cb5af2ee`. |
+| Pages | `d6948579-f087-4e19-9419-414f8e811c10` (branch `prison-dec22naver`), first in `PRISON_ASSET_ORIGINS`. Production alias `4c92e156` unchanged. |
+| Workers | Router `b6a9e293-f911-41f6-bfbb-8800d9d12aed` 100% (alias `prison-dec22naver`). API Worker unchanged. |
+| Tests | `npm test` 504/0 fail. `scripts/verify-live-prison-naver-conversion.mjs` on artifact and live, PC and mobile, 32/32 (prison checkout page view as `/checkout/`, real pay button → one prison order, begin_checkout once, purchase once on prison success with paid amount, reload no duplicate, Google Ads kept, refusal stops, no private data). General `verify-live-naver-conversion.mjs` 28/28 live. Route audit exit 0. Live webpack: prison 3 pages `a36601db`, admin `c2f1b995` unchanged, home `92eede08` unchanged; success without paymentId 400. Real `wcs.naver.com/b` 204 on prison pages, no HTTP errors. Not verified: a real KCP payment, Naver-side receipt. |
+| Rollback | Router `--promote-version d34ae2bc-a0ea-4406-92c1-c089c2a48dbb` (prison pages back to `4c92e156`/`1409df3e`). |
+
 ## 2026-12-22 Naver measurement on by default, no 허용 click (general dec22naver)
 
 | Field | Record |
