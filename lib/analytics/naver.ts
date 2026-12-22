@@ -7,11 +7,19 @@ const landingStorageKey = "resetedu:naver:landing";
 // policy page stops it. The key is new, so refusals from the earlier opt-in box do not carry over.
 export const naverConsentKey = "resetedu:naver:consent:v2";
 
+// Pages still served from older fixed deployments (prison education payment) read these keys.
+const legacyConsentKeys = [
+  "resetedu:naver:consent:v1",
+  "resetedu:naver:consent:signup:v1",
+  "resetedu:naver:consent:checkout:v1",
+];
+
 function hasNaverConsent() {
   try {
     return localStorage.getItem(naverConsentKey) !== "denied";
   } catch {
-    return true;
+    // Without storage a refusal could not be recorded or shown, so nothing is sent.
+    return false;
   }
 }
 
@@ -24,6 +32,8 @@ export function readNaverConsent() {
 export function saveNaverConsent(value: "granted" | "denied") {
   try {
     localStorage.setItem(naverConsentKey, value);
+    // A refusal must also stop the older pages; allowing leaves their own opt-in choice as it was.
+    if (value === "denied") for (const key of legacyConsentKeys) localStorage.setItem(key, "denied");
   } finally {
     window.dispatchEvent(new Event(naverConsentEvent));
     trackNaverPage();

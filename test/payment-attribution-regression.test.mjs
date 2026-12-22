@@ -72,7 +72,7 @@ function createBrowser({ userAgent = "Mozilla/5.0 Chrome", storageBlocked = fals
     closeBrowser() { sessionStorage = new MemoryStorage(); clock += 24 * 3600 * 1000; },
     /** What the (legacy) checkout sends with the payment: the shared storage object as-is. */
     paymentAttribution() { return api.readStoredAttribution(); },
-    setConsent(value) { localStorage.setItem("resetedu:naver:consent:v1", value); },
+    setConsent(value) { localStorage.setItem("resetedu:naver:consent:v2", value); },
     /** The old checkout/payment build rewrites the shared key in the old format when it sees ad parameters. */
     legacyBuildOverwrite(snapshot) { localStorage.setItem("resetedu:attribution", JSON.stringify(snapshot)); },
   };

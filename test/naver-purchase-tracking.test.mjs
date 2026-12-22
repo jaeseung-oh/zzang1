@@ -108,6 +108,25 @@ test("a script that finishes loading after consent is withdrawn is discarded", (
   assert.equal(site.page.wcs, undefined);
 });
 
+test("a refusal also stops the older prison pages, which read the v1 keys", () => {
+  const local = storage();
+  for (const key of ["v1", "signup:v1", "checkout:v1"]) local.setItem(`resetedu:naver:consent:${key}`, "granted");
+  const site = browser(local);
+  site.saveNaverConsent("denied");
+  for (const key of ["v1", "signup:v1", "checkout:v1"]) assert.equal(local.getItem(`resetedu:naver:consent:${key}`), "denied");
+  site.saveNaverConsent("granted");
+  assert.equal(local.getItem("resetedu:naver:consent:v1"), "denied");
+  assert.equal(site.readNaverConsent(), true);
+});
+
+test("nothing is sent when storage is unavailable, since a refusal could not be kept", () => {
+  const broken = storage();
+  broken.getItem = () => { throw new Error("blocked"); };
+  const site = browser(broken);
+  site.trackNaverPage();
+  assert.equal(site.page.script, undefined);
+});
+
 test("the SDK in the page never sees the real address, referrer or title, and they are restored", () => {
   const site = browser();
   site.saveNaverConsent("granted");

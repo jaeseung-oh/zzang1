@@ -20,7 +20,8 @@ export const attributionStorageKey = "resetedu:attribution";
 // Visit history kept only by this build. Older builds never write it, so it survives their overwrites.
 export const attributionStateKey = "resetedu:attribution:v2";
 export const attributionSessionKey = "resetedu:attribution:session";
-const naverConsentStorageKey = "resetedu:naver:consent:v1";
+// Naver measurement is on unless refused (see lib/analytics/naver.ts).
+const naverConsentStorageKey = "resetedu:naver:consent:v2";
 
 export type AttributionParams = Partial<Record<string, string>>;
 export type TrafficSource = "Google" | "Naver" | "Direct" | "Referral" | "Other";
@@ -98,7 +99,7 @@ function readJson<T>(storage: Storage, key: string): T | null {
 function readConsent(): StoredAttribution["consent"] {
   try {
     const value = window.localStorage.getItem(naverConsentStorageKey);
-    return { naverMeasurement: value === "granted" || value === "denied" ? value : "unset" };
+    return { naverMeasurement: value === "denied" ? "denied" : "granted" };
   } catch {
     return { naverMeasurement: "unset" };
   }
