@@ -345,5 +345,21 @@ test("payment result pages are not interrupted by the Naver profile guard; check
   const guard = readFileSync(new URL("../app/components/naver-profile-guard.tsx", import.meta.url), "utf8");
   const exempt = guard.match(/EXEMPT_PATH_PREFIXES = \[([^\]]+)\]/)[1];
   assert.match(exempt, /"\/payment"/);
+  assert.match(exempt, /"\/prison-education\/payment"/);
   assert.doesNotMatch(exempt, /checkout/);
+});
+
+test("a prison KCP payment reports begin_checkout as /checkout/ and one purchase on the prison success page", () => {
+  const site = browser();
+  site.page.location = new URL("https://resetedu.kr/prison-education/checkout/?productId=prison-education-basic");
+  site.trackNaverPage();
+  site.page.loadSdk();
+  const paymentId = "prison-abc123";
+  site.rememberNaverCheckout(paymentId);
+  site.trackNaverBeginCheckout();
+  site.page.location = new URL(`https://resetedu.kr/prison-education/payment/success/?paymentId=${paymentId}`);
+  site.queueNaverPurchase({ paymentId, orderId: "d".repeat(64), amount: 99000 });
+  site.trackNaverPage();
+  assert.deepEqual(site.purchases(), [{ type: "begin_checkout" }, { type: "purchase", value: "99000", id: "d".repeat(64) }]);
+  assert.ok(site.seen.every((entry) => !entry.u.includes("prison")), JSON.stringify(site.seen));
 });

@@ -107,6 +107,8 @@ function getPage(url: URL): Page | undefined {
   const safePath = completionPaths.has(pathname) ? successPath
     : publicPaths.has(pathname) ? pathname
     : pathname === "/auth/naver/" ? "/login/"
+    // The prison checkout is reported as the general checkout, so the page itself is not revealed.
+    : pathname === "/prison-education/checkout/" ? "/checkout/"
     : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) ? "/courses/detail/"
     : landingQuery ? "/" : "";
   return safePath ? { pathname, safePath, landingQuery } : undefined;

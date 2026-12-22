@@ -13,7 +13,7 @@ import { hasNaverCertificateIdentity, isNaverMemberUid, isNaverSignupInProgress 
 // another tab. Payment result pages are exempt so a sign-out never interrupts payment confirmation;
 // checkout is still guarded. A failed profile read never signs anyone out (fail open); email members are never
 // checked.
-const EXEMPT_PATH_PREFIXES = ["/auth/naver", "/terms", "/privacy-policy", "/refund-policy", "/payment"];
+const EXEMPT_PATH_PREFIXES = ["/auth/naver", "/terms", "/privacy-policy", "/refund-policy", "/payment", "/prison-education/payment"];
 
 function isExemptPath(pathname: string) {
   return EXEMPT_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix + "/") || pathname.startsWith(prefix + "-") || pathname.startsWith(prefix + "."));
