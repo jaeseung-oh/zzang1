@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-22 Naver measurement choice shown on every page (general dec22consent)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-22 05:26:51 UTC (deployment `d2df710b-7519-48be-9767-eec767cfd269`). Claude Code, user request including production verification. |
+| Source | General Pages `502663f9cd80857fe7018299d8b3f97dafe8db4f`, router config `6a210af`, branch `main`. Clean clone `/tmp/resetedu-dec22consent/src`. |
+| Scope | NHN DATA inspection failed: the consent choice appeared only on NaPm ad visits, so a direct visitor could not allow measurement and no wcs request was made. The choice now shows on every page until made, as an inline strip above the sticky header (not floating). Prior consent kept. `app/components/analytics/naver-analytics.tsx`, `scripts/verify-live-naver-conversion.mjs`. |
+| Build | `prepare-pages --general-release-id dec22consent --release-dir /tmp/resetedu-dec22consent/release`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `94ded9ba74ac111d03cf54b198999246e8c8dc77b9ef0890a29beb0f4ed939ad`. Receipts in `/tmp/resetedu-dec22consent/` (home disk full). |
+| Pages | `5daa9987-173a-4913-bb94-72ada67f861f` (branch `general-dec22consent`). Production alias `4c92e156` unchanged. |
+| Workers | Router `dfb63cf3-5c4e-4192-a0b6-42d3984de500` 100% (alias `dec22consent`), dec22consent added to asset origins. API Worker unchanged. |
+| Tests | Browser 104/104 (0 skipped/flaky). Artifact and live PC/mobile with real `wcslog.js`: `verify-live-naver-conversion.mjs` all passed (choice on a direct visit, static, above header; page view, begin_checkout, purchase with paid amount, reload, withdrawal, no private data). Sign-up 8/8 on the artifact. Route audit exit 0. One real page view per profile after 허용 got 204 from `wcs.naver.com/b`. `verify-general-cutover.py` fails at `/admin/index.txt` 307 (outdated for the separate admin origin; unrelated). Not verified: Naver-side receipt of conversions, a real payment. |
+| Rollback | Router `--promote-version 31591e48-04dd-4700-9b29-e979be609c92` (dec18wcs). |
+
 ## 2026-12-18 Naver wcslog.js in the page, begin_checkout, checkout on the general release (general dec18wcs)
 
 | Field | Record |
