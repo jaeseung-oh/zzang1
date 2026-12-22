@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-22 Naver measurement on by default, no 허용 click (general dec22naver)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-22 07:01:19 UTC (deployment `70ed37a7-080e-4361-b5f1-5076073c8dd6`). Claude Code, user request including deployment. |
+| Source | General Pages `e254609a1a441e4e47edcdd00fb764a793f2b905`, router config `4588bbf`, branch `main`. Clean clone `/tmp/resetedu-dec22naver/src`. |
+| Scope | User directive: conversion tracking must not depend on pressing 허용. Naver measurement runs unless refused on the privacy policy page (key `consent:v2`); choice strip and sign-up checkboxes removed; v1 keys mirrored for the older prison deployment; ledger reads v2; privacy policy text. Codex reviewed twice, findings fixed. |
+| Build | `prepare-pages --general-release-id dec22naver --release-dir /tmp/resetedu-dec22naver/release`, Node 22.21.1, label present, seo-audit 45 + 46 pages 0 errors. Artifact SHA-256 `b3a33c9a35b51b683e02591dbdf016229bbe0ef207a7271cdcbd61aace895d56`. |
+| Pages | `82769ff8-7003-445f-9429-a30a51d95ab0` (branch `general-dec22naver`). Production alias `4c92e156` unchanged. |
+| Workers | Router `d34ae2bc-a0ea-4406-92c1-c089c2a48dbb` 100% (alias `dec22naver`), dec22naver added to asset origins. API Worker unchanged. |
+| Tests | `npm test` 502 pass / 0 fail / 25 skip. Browser regressions in prepare passed. `verify-live-naver-conversion.mjs` on artifact and live, PC and mobile, all passed (wcs without a click, page view, begin_checkout, purchase, reload, refusal, no private data). Sign-up 4/4 artifact and live. Route audit exit 0. Real `wcs.naver.com/b` 204 without interaction. Not verified: Naver-side receipt, a real payment, prison-only visitors (old opt-in). |
+| Rollback | Router `--promote-version dfb63cf3-5c4e-4192-a0b6-42d3984de500` (dec22consent). |
+
 ## 2026-12-22 Naver measurement choice shown on every page (general dec22consent)
 
 | Field | Record |
