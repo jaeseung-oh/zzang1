@@ -22,8 +22,9 @@ GENERAL_PUBLIC_PAGES = "[\"/verify-document/\"]"
 GENERAL_PAYMENT_PAGES = "general"
 PRISON_PAGES_ORIGIN = "https://4c92e156.zzang1.pages.dev"
 PRISON_ADMIN_PAGES_ORIGIN = "https://81653146.zzang1.pages.dev"
-PRISON_PUBLIC_PAGES_ORIGIN = "https://1409df3e.zzang1.pages.dev"
-PRISON_ASSET_ORIGINS = "[\"https://1409df3e.zzang1.pages.dev\", \"https://cb45e894.zzang1.pages.dev\", \"https://cbefe00b.zzang1.pages.dev\", \"https://81653146.zzang1.pages.dev\", \"https://fd90084d.zzang1.pages.dev\", \"https://7093f01e.zzang1.pages.dev\", \"https://4dc9be23.zzang1.pages.dev\", \"https://f39ffb96.zzang1.pages.dev\", \"https://f54b9bcd.zzang1.pages.dev\", \"https://294bad65.zzang1.pages.dev\", \"https://27adbbbd.zzang1.pages.dev\", \"https://153f52b5.zzang1.pages.dev\", \"https://f9c7a1ed.zzang1.pages.dev\"]"
+PRISON_PUBLIC_PAGES_ORIGIN = "https://d6948579.zzang1.pages.dev"
+PRISON_PAYMENT_PAGES_ORIGIN = "https://d6948579.zzang1.pages.dev"
+PRISON_ASSET_ORIGINS = "[\"https://d6948579.zzang1.pages.dev\", \"https://1409df3e.zzang1.pages.dev\", \"https://cb45e894.zzang1.pages.dev\", \"https://cbefe00b.zzang1.pages.dev\", \"https://81653146.zzang1.pages.dev\", \"https://fd90084d.zzang1.pages.dev\", \"https://7093f01e.zzang1.pages.dev\", \"https://4dc9be23.zzang1.pages.dev\", \"https://f39ffb96.zzang1.pages.dev\", \"https://f54b9bcd.zzang1.pages.dev\", \"https://294bad65.zzang1.pages.dev\", \"https://27adbbbd.zzang1.pages.dev\", \"https://153f52b5.zzang1.pages.dev\", \"https://f9c7a1ed.zzang1.pages.dev\"]"
 COURSE_GUIDE_PAGES_ORIGIN = "https://9a7abc3b.zzang1.pages.dev"
 
 [[routes]]
