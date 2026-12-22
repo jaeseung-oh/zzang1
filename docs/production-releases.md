@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-22 Naver common script on every page, NaPm with newer fields (general dec22all, prison-dec22all)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-22 09:37:05 UTC (deployment `f4122b48-b46e-4fce-983a-aafa15b85b5a`). Claude Code, user request to audit everything against the Naver guides and pass inspection. |
+| Source | General and prison Pages `244f5bee155e519f37c18bfbea6b98f850e73bdf`, router config `c092e9e`, branch `main`. Clean clones `/tmp/resetedu-dec22all/src`, `/tmp/resetedu-prison-dec22all/src`. |
+| Scope | Live audit against naver.github.io/conversion-tracking and navercts.gitbook.io: 24 of 54 pages ran no Naver script (guide: common script on every page); NaPm check rejected keys outside a fixed list (real ads carry `nacn`) and tr other than sa/sa2, which would stop NA_SA. Now every non-admin page sends one page view (course/prison pages as `/courses/detail/`, columns as `/columns/detail/`, guides as `/guides/detail/`); NaPm accepted for short lowercase keys with id-like values (ci and tr required); old unsafe NA_SA cookies removed instead of blocking; failed ad landing retried; privacy policy text. Codex reviewed (4 findings fixed). |
+| Build | General `prepare-pages --general-release-id dec22all`: browser 103 + 1 flaky passed on retry, artifact `20dc721396bac8b13c3b452aaf703e28b4fe1304d19d0ead485900a467c25bc1`. Prison `--prison-release-id dec22all` with the prison API base: 104/104, artifact `e31b7bfa16ec221f081228b8bd539fef3be4ea402537c500c157dfbadccbe86b`. |
+| Pages | General `f4344c86-e60a-4441-b2be-760677d89aab` (branch `general-dec22all`); prison `6b5b38be-96b0-4321-accc-a0ed587ee4ff` (branch `prison-dec22all`), first in `PRISON_ASSET_ORIGINS`. Production alias `4c92e156` unchanged. |
+| Workers | Router `6fa8398e-4539-4bea-b518-fe355b6ad307` 100% (alias `dec22all`). API Worker unchanged. |
+| Tests | `npm test` 509/0 fail. Live crawl of 54 pages: every page runs wcslog.js with `s_282e28d6411b`; 51 send exactly one page view, 3 send two because they redirect logged-out visitors to /login/. Live general conversion 28/28, prison 32/32, sign-up 4/4, route audit exit 0. Real wcslog.js with NaPm containing `nacn`: NA_SA, NA_SAS, NVADID, NA_CO created on `.resetedu.kr` and kept; no course slug in NA_SA. Real `wcs.naver.com/b` 204 on column, about, prison and privacy pages. NaPm survives www/http/slash/index redirects unchanged. Not verified: a real ad click and real payment, Naver-side receipt. |
+| Rollback | Router `--promote-version b6a9e293-f911-41f6-bfbb-8800d9d12aed` (prison-dec22naver). |
+
 ## 2026-12-22 Prison checkout and payment success on a new prison build: Naver purchase without a consent click (prison-dec22naver)
 
 | Field | Record |
