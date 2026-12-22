@@ -83,6 +83,7 @@ let currentPage: Page | undefined;
 let landingPage: Page | undefined;
 let lastLanding: string | undefined;
 let pageviewSent = false;
+let landingAttempts = 0;
 let sdkScript: HTMLScriptElement | undefined;
 let sdk: TrackingWindow | undefined;
 let sdkRetryCount = 0;
@@ -99,8 +100,11 @@ function getPage(url: URL): Page | undefined {
   // Even public course slugs can reveal the nature of a visitor's interest.
   const napm = url.searchParams.get("NaPm");
   // Preserve the original encoded value for the SDK, after checking its shape. Naver adds fields over
-  // time (nacn, et, ba, ...), so any key=value list is accepted as long as the ad id and type are present.
-  const landingQuery = napm && /^(?=.{1,1024}$)[a-z0-9_]{1,16}=[a-zA-Z0-9_.~-]*(?:\|[a-z0-9_]{1,16}=[a-zA-Z0-9_.~-]*)*$/.test(napm)
+  // time (nacn, et, ba, ...): short lowercase keys with short id-like values pass, as long as the ad id and
+  // type are present. Long or free-form fields (a course name, a phone number) do not.
+  // Long digit runs (phone numbers) are refused; real ids mix letters and digits.
+  const napmField = "[a-z]{1,5}=(?![0-9]{9})[a-zA-Z0-9_.-]{0,96}";
+  const landingQuery = napm && new RegExp(`^(?=.{1,1024}$)${napmField}(?:\\|${napmField})*$`).test(napm)
     && /(?:^|\|)tr=[a-zA-Z0-9_.-]+(?:\||$)/.test(napm)
     && /(?:^|\|)ci=[a-zA-Z0-9_.-]+(?:\||$)/.test(napm)
     ? url.search.match(/(?:^\?|&)NaPm=([a-zA-Z0-9_%=|.~-]+)(?=&|$)/)?.[1] ?? ""
@@ -174,8 +178,15 @@ function flushNaverTracking() {
 
   try {
     if (landingPage && landingPage !== page) {
-      if (sendNaverPageview(target, landingPage)) clearLanding();
-      landingPage = undefined;
+      // The ad landing must reach the SDK first, with its original NaPm, or NA_SA is never created.
+      if (sendNaverPageview(target, landingPage)) {
+        clearLanding();
+        landingPage = undefined;
+      } else if (++landingAttempts >= 3) {
+        landingPage = undefined;
+      } else {
+        return;
+      }
     }
     if (!pageviewSent) {
       pageviewSent = sendNaverPageview(target, page);
@@ -259,7 +270,7 @@ export function trackNaverPage() {
   syncLegacyConsent(hasNaverConsent() ? "granted" : "denied");
   if (!hasNaverConsent()) {
     unloadNaverSdk();
-    pageviewSent = false;
+    // pageviewSent is kept, so allowing again on the same page does not count a second view.
     landingPage = undefined;
     lastLanding = undefined;
     pendingPurchases.clear();
@@ -370,26 +381,38 @@ export function rememberNaverCheckout(paymentId: string) {
 }
 
 function hasSafeAttributionCookies(target: TrackingWindow) {
-  // The SDK can embed landing URLs and referrers from cookies written by older installations.
-  // Read only. A fresh qualifying ad click can populate safe attribution via inflow().
-  return target.document.cookie.split(/;\s*/).every((cookie) => {
-    const match = /^(?:NA_SA|NA_DA)=(.*)$/.exec(cookie);
-    if (!match) return true;
-
-    try {
-      return target.atob(match[1]).split("|").every((field) => {
-        if (field.startsWith("r=")) return field === "r=";
-        if (!field.startsWith("u=")) return true;
-        const url = new URL(decodeURIComponent(field.slice(2)));
-        const page = getPage(url);
-        return Boolean(page && url.protocol === "https:" && !url.username && !url.password
-          && url.pathname === page.safePath && !url.hash
-          && (!url.search || url.search === `?NaPm=${page.landingQuery}`));
-      });
-    } catch {
-      return false;
+  if (unsafeAttributionCookies(target).length === 0) return true;
+  // Cookies written by older installations can hold a real course address or referrer. Remove them
+  // instead of stopping all measurement; a fresh ad click creates a safe one through inflow().
+  for (const name of unsafeAttributionCookies(target)) {
+    for (const scope of [`; Domain=${domain}`, `; Domain=.${domain}`, ""]) {
+      target.document.cookie = `${name}=; Max-Age=0; Path=/${scope}`;
     }
-  });
+  }
+  return unsafeAttributionCookies(target).length === 0;
+}
+
+function unsafeAttributionCookies(target: TrackingWindow) {
+  return target.document.cookie.split(/;\s*/).filter((cookie) => !isSafeAttributionCookie(target, cookie))
+    .map((cookie) => cookie.split("=")[0]);
+}
+
+function isSafeAttributionCookie(target: TrackingWindow, cookie: string) {
+  const match = /^(?:NA_SA|NA_DA)=(.*)$/.exec(cookie);
+  if (!match) return true;
+  try {
+    return target.atob(match[1]).split("|").every((field) => {
+      if (field.startsWith("r=")) return field === "r=";
+      if (!field.startsWith("u=")) return true;
+      const url = new URL(decodeURIComponent(field.slice(2)));
+      const page = getPage(url);
+      return Boolean(page && url.protocol === "https:" && !url.username && !url.password
+        && url.pathname === page.safePath && !url.hash
+        && (!url.search || url.search === `?NaPm=${page.landingQuery}`));
+    });
+  } catch {
+    return false;
+  }
 }
 
 async function sendNaverPurchase(target: TrackingWindow, page: Page, { paymentId, orderId, amount }: VerifiedPurchase) {

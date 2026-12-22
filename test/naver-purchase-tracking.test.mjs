@@ -43,7 +43,14 @@ function browser(localStorage = storage(), refused = false) {
     replaceState(state, _title, path) { this.state = state; win.location = new URL(path, win.location); }
   }
   class Document {
-    cookie = "";
+    jar = new Map();
+    get cookie() { return [...this.jar].map(([name, value]) => `${name}=${value}`).join("; "); }
+    set cookie(text) {
+      const [pair, ...attributes] = text.split(/;\s*/);
+      const name = pair.slice(0, pair.indexOf("="));
+      if (attributes.some((attribute) => /^Max-Age=0$/i.test(attribute))) this.jar.delete(name);
+      else this.jar.set(name, pair.slice(pair.indexOf("=") + 1));
+    }
     get referrer() { return "https://resetedu.kr/courses/private-referrer/"; }
     get title() { return "private-title"; }
     createElement() { return { remove() {} }; }
@@ -371,7 +378,8 @@ test("NaPm with fields added by Naver later (nacn) still creates the ad landing,
   site.trackNaverPage();
   site.page.loadSdk();
   assert.deepEqual(site.inflows(), [{ domain: "resetedu.kr", url: `https://resetedu.kr/courses/detail/?NaPm=${query}` }]);
-  for (const bad of ["ct%3Dx%7Ctr%3Dsa", "ci%3Dx%7Ctr%3Dsa%7Cu%3Dhttps%3A%2F%2Fevil"]) {
+  for (const bad of ["ct%3Dx%7Ctr%3Dsa", "ci%3Dx%7Ctr%3Dsa%7Cu%3Dhttps%3A%2F%2Fevil",
+    "ci%3Dfixture%7Ctr%3Dsa%7Ccourse%3Ddui-prevention", "ci%3Dfixture%7Ctr%3Dsa%7Cphone%3D01000000000"]) {
     const other = browser();
     other.page.location = new URL(`https://resetedu.kr/?NaPm=${bad}`);
     other.trackNaverPage();
@@ -398,4 +406,44 @@ test("the common script runs on every page; topic pages share one address, admin
   admin.page.location = new URL("https://resetedu.kr/admin/payments/");
   admin.trackNaverPage();
   assert.equal(admin.page.script, undefined);
+});
+
+test("an old NA_SA cookie holding a real course address is removed instead of blocking all measurement", () => {
+  const site = browser();
+  site.page.document.cookie = `NA_SA=${btoa("t=1|u=" + encodeURIComponent("https://resetedu.kr/courses/dui-prevention/") + "|r=")}`;
+  site.page.document.cookie = "OTHER=1";
+  site.trackNaverPage();
+  site.page.loadSdk();
+  assert.equal(site.pageviews().length, 1);
+  assert.equal(site.page.document.cookie, "OTHER=1");
+});
+
+test("a failed ad landing is retried before other page views, so NA_SA is created from the original NaPm", () => {
+  const site = browser();
+  const query = "ct%3Da%7Cci%3Db%7Ctr%3Dsa";
+  site.page.location = new URL(`https://resetedu.kr/?NaPm=${query}`);
+  site.trackNaverPage();
+  site.page.location = new URL("https://resetedu.kr/courses/");
+  site.trackNaverPage();
+  let fail = true;
+  site.page.loadSdk();
+  const inflow = site.page.wcs.inflow;
+  site.page.wcs.inflow = (domain) => { if (fail) throw new Error("not ready"); inflow(domain); };
+  site.trackNaverPage();
+  fail = false;
+  site.trackNaverPage();
+  const urls = site.inflows().map((event) => event.url);
+  assert.equal(urls[urls.length - 2], `https://resetedu.kr/?NaPm=${query}`, JSON.stringify(urls));
+  assert.equal(urls[urls.length - 1], "https://resetedu.kr/courses/");
+});
+
+test("refusing and allowing again on the privacy page does not count a second page view", () => {
+  const site = browser();
+  site.page.location = new URL("https://resetedu.kr/privacy-policy/");
+  site.trackNaverPage();
+  site.page.loadSdk();
+  site.saveNaverConsent("denied");
+  site.saveNaverConsent("granted");
+  if (site.page.script) site.page.loadSdk();
+  assert.equal(site.pageviews().length, 1);
 });
