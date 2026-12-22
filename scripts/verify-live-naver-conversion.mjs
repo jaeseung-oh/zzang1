@@ -1,5 +1,5 @@
 // Naver conversion check on the real site (or a local export via OUT) with the real wcslog.js.
-// Covers: nothing before consent, window.wcs in the page after consent, page view, begin_checkout by pressing
+// Covers: nothing before consent, the choice shown on a direct visit, window.wcs in the page right after 허용, page view, begin_checkout by pressing
 // the real pay button, purchase on the completion page, reload, withdrawal, Google begin_checkout kept, no private data sent.
 // Sign-in, Firestore, the order/confirm API and PortOne are faked; Naver and Google collection requests are
 // captured and answered locally. No order, payment or conversion is made.
@@ -91,11 +91,19 @@ async function check(browser, profile) {
     await settle();
     expect("no Naver script or request before consent", hits.length === 0 && notes.length === 0 && (await sdk()).wcs === "undefined");
 
-    await page.goto(origin + "/privacy-policy/", { waitUntil: "load" });
-    await page.getByRole("button", { name: "허용", exact: true }).click();
+    // A visitor who typed the address (no NaPm) sees the choice on the page itself, in the page flow.
+    const notice = page.getByRole("complementary", { name: "네이버 광고 측정 선택" });
+    const shown = await until(() => notice.isVisible(), 10000);
+    const layout = shown ? await notice.evaluate((el) => {
+      const header = document.querySelector("header.global-site-header");
+      return { position: getComputedStyle(el).position, height: Math.round(el.getBoundingClientRect().height),
+        aboveHeader: Boolean(header && el.getBoundingClientRect().bottom <= header.getBoundingClientRect().top + 1) };
+    }) : {};
+    expect("choice shown on a direct visit, not floating", shown && layout.position === "static" && layout.aboveHeader && layout.height <= (profile === "mobile" ? 110 : 60), JSON.stringify(layout));
     let from = hits.length;
-    await page.goto(origin + "/", { waitUntil: "load" });
+    await notice.getByRole("button", { name: "허용", exact: true }).click();
     const viewed = await until(() => hits.length > from);
+    expect("choice closes after allowing", !(await notice.isVisible()));
     const loaded = await sdk();
     expect("window.wcs runs in the page after consent", loaded.wcs === "object" && loaded.trans === "function" && loaded.add === account && loaded.do === "function", JSON.stringify(loaded));
     expect("page view sent with the account key", viewed && hits[from].method === "POST" && hits[from].path === "/b" && hits[from].wa === account && hits[from].u === origin + "/" && !hits[from].trans);
