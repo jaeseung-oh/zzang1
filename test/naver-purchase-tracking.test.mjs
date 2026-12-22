@@ -214,7 +214,7 @@ test("preserves encoded SA parameters and strips private URL details", () => {
   site.page.loadSdk();
   assert.equal(site.page.wcs_add.wa, "s_282e28d6411b");
   assert.deepEqual(site.inflows(), [
-    { domain: "resetedu.kr", url: `https://resetedu.kr/?NaPm=${query}` },
+    { domain: "resetedu.kr", url: `https://resetedu.kr/courses/detail/?NaPm=${query}` },
     { domain: "resetedu.kr", url: "https://resetedu.kr/login/" },
   ]);
 });
@@ -362,4 +362,40 @@ test("a prison KCP payment reports begin_checkout as /checkout/ and one purchase
   site.trackNaverPage();
   assert.deepEqual(site.purchases(), [{ type: "begin_checkout" }, { type: "purchase", value: "99000", id: "d".repeat(64) }]);
   assert.ok(site.seen.every((entry) => !entry.u.includes("prison")), JSON.stringify(site.seen));
+});
+
+test("NaPm with fields added by Naver later (nacn) still creates the ad landing, in its original encoding", () => {
+  const site = browser();
+  const query = "ct%3Dm5abc%7Cci%3D0zW0000%7Ctr%3Dsa%7Chk%3Dabc123%7Cnacn%3DXyZ12";
+  site.page.location = new URL(`https://resetedu.kr/courses/dui-prevention/?NaPm=${query}`);
+  site.trackNaverPage();
+  site.page.loadSdk();
+  assert.deepEqual(site.inflows(), [{ domain: "resetedu.kr", url: `https://resetedu.kr/courses/detail/?NaPm=${query}` }]);
+  for (const bad of ["ct%3Dx%7Ctr%3Dsa", "ci%3Dx%7Ctr%3Dsa%7Cu%3Dhttps%3A%2F%2Fevil"]) {
+    const other = browser();
+    other.page.location = new URL(`https://resetedu.kr/?NaPm=${bad}`);
+    other.trackNaverPage();
+    other.page.loadSdk();
+    assert.deepEqual(other.inflows(), [{ domain: "resetedu.kr", url: "https://resetedu.kr/" }], bad);
+  }
+});
+
+test("the common script runs on every page; topic pages share one address, admin pages are skipped", () => {
+  const cases = [
+    ["/about/", "/about/"], ["/reviews/", "/reviews/"], ["/columns/", "/columns/"],
+    ["/columns/drug-relapse-prevention-plan/", "/columns/detail/"], ["/guides/prevention-plan/", "/guides/detail/"],
+    ["/family-education/", "/family-education/"], ["/privacy-policy/", "/privacy-policy/"], ["/prison-education/", "/courses/detail/"],
+    ["/classroom/dui-prevention/lesson/3/", "/"],
+  ];
+  for (const [path, reported] of cases) {
+    const site = browser();
+    site.page.location = new URL(`https://resetedu.kr${path}?name=private`);
+    site.trackNaverPage();
+    site.page.loadSdk();
+    assert.deepEqual(site.pageviews(), [`https://resetedu.kr${reported}`], path);
+  }
+  const admin = browser();
+  admin.page.location = new URL("https://resetedu.kr/admin/payments/");
+  admin.trackNaverPage();
+  assert.equal(admin.page.script, undefined);
 });

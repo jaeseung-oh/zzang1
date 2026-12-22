@@ -98,19 +98,26 @@ function getPage(url: URL): Page | undefined {
   const pathname = url.pathname.replace(/\/?$/, "/");
   // Even public course slugs can reveal the nature of a visitor's interest.
   const napm = url.searchParams.get("NaPm");
-  // Preserve the original encoded value for the SDK, after checking its format.
-  const landingQuery = napm && /^(?=.{1,512}$)(?:(?:ct|ci|tr|hk|trx|et|ba|aa)=[a-zA-Z0-9_.-]+\|)*(?:ct|ci|tr|hk|trx|et|ba|aa)=[a-zA-Z0-9_.-]+$/.test(napm)
-    && /(?:^|\|)tr=(?:sa|sa2)(?:\||$)/.test(napm)
-    && /(?:^|\|)ci=[a-zA-Z0-9_-]+(?:\||$)/.test(napm)
-    ? url.search.match(/(?:^\?|&)NaPm=([a-zA-Z0-9_%=|.-]+)(?=&|$)/)?.[1] ?? ""
+  // Preserve the original encoded value for the SDK, after checking its shape. Naver adds fields over
+  // time (nacn, et, ba, ...), so any key=value list is accepted as long as the ad id and type are present.
+  const landingQuery = napm && /^(?=.{1,1024}$)[a-z0-9_]{1,16}=[a-zA-Z0-9_.~-]*(?:\|[a-z0-9_]{1,16}=[a-zA-Z0-9_.~-]*)*$/.test(napm)
+    && /(?:^|\|)tr=[a-zA-Z0-9_.-]+(?:\||$)/.test(napm)
+    && /(?:^|\|)ci=[a-zA-Z0-9_.-]+(?:\||$)/.test(napm)
+    ? url.search.match(/(?:^\?|&)NaPm=([a-zA-Z0-9_%=|.~-]+)(?=&|$)/)?.[1] ?? ""
     : "";
+  // Naver's common script must run on every page. Pages whose address names a course, an article topic or
+  // a guide are reported under one shared address each; deeper member pages are reported as the home page.
+  if (pathname.startsWith("/admin/")) return undefined;
   const safePath = completionPaths.has(pathname) ? successPath
     : publicPaths.has(pathname) ? pathname
     : pathname === "/auth/naver/" ? "/login/"
     // The prison checkout is reported as the general checkout, so the page itself is not revealed.
     : pathname === "/prison-education/checkout/" ? "/checkout/"
-    : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) ? "/courses/detail/"
-    : landingQuery ? "/" : "";
+    : /^\/courses\/[a-z0-9-]+\/$/.test(pathname) || pathname.startsWith("/prison-education/") ? "/courses/detail/"
+    : /^\/columns\/[^/]+\/$/.test(pathname) ? "/columns/detail/"
+    : /^\/guides\/[^/]+\/$/.test(pathname) ? "/guides/detail/"
+    : /^\/[a-z0-9-]+\/$/.test(pathname) ? pathname
+    : "/";
   return safePath ? { pathname, safePath, landingQuery } : undefined;
 }
 
