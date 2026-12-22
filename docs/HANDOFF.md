@@ -4,6 +4,31 @@
 
 ---
 
+## 수용자교육 KCP 결제 완료 → 네이버 구매 전환 (2026-12-22, Claude Code) — 진행 중, 미배포
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 변경 없음. 일반 dec22naver(라우터 `d34ae2bc` 100%), 수용자교육 결제·완료는 아직 옛 빌드 `4c92e156`(v1 opt-in 코드) |
+| 커밋 | `780d48b` 라우터 코드(`PRISON_PAYMENT_PAGES_ORIGIN`, 미배포), `2e8a762` 수용자 결제 시작 `/checkout/` 매핑 + 네이버 프로필 가드가 `/prison-education/payment` 제외, 이 문서 커밋(점검 스크립트 포함) |
+| 테스트 | `npm test` 504 통과·0 실패(Node 22.21.1), `tsc` 통과. Codex 검토 1회(지적 3건 중 2건 반영) |
+
+### 사용자 요청
+"수용자교육도 nhnkcp를 통해 결제 완료되면 전환으로 잡게 해" (허용 클릭 없이).
+
+### 확인한 사실
+- API Worker `finishPrisonPayment`는 이미 `naverVerifiedPurchase`를 돌려준다. API 변경 불필요.
+- 운영 수용자 결제·완료 페이지는 `4c92e156` 옛 빌드(같은 API 호스트, `consent:v1` 필요). 일반 페이지를 거친 브라우저만 v1 미러링으로 측정됨.
+- 현재 소스의 수용자 결제는 `rememberNaverCheckout` → `trackNaverBeginCheckout` → `/prison-education/payment/success/`에서 `queueNaverPurchase`로 완결된다(단위 테스트 추가).
+
+### 남은 순서 (집에서 이어서)
+1. 수용자 빌드: 깨끗한 클론 `/tmp/resetedu-prison-dec22naver/src`(커밋 `2e8a762`)에서 `prepare-pages --prison-release-id dec22naver --release-dir /tmp/resetedu-prison-dec22naver/release`를 `NEXT_PUBLIC_PRISON_API_BASE_URL=https://reset-edu-kakao-auth.cfv47.workers.dev`, Node 22.21.1, `FONTCONFIG_FILE=/tmp/resetedu-dec22naver/fonts.conf`, gtag 픽스처 `/tmp/resetedu-dec22naver/private/`로 실행 중이었다(세션 종료 시점에 seo-audit 통과, 브라우저 검사 진행 중). `/tmp`가 지워졌으면 HEAD에서 새 클론으로 다시 준비(이 문서 커밋은 문서·스크립트뿐이라 HEAD로 빌드해도 된다).
+2. 산출물 검사: `OUT=<release>/out RESETEDU_CHROMIUM=$(command -v chromium) node scripts/verify-live-prison-naver-conversion.mjs` (아직 한 번도 실행 안 함. 신청서 항목 채우기 로케이터가 맞는지 먼저 확인).
+3. `npm run cf:deploy:pages -- --preview --release-dir <release> --rollback-id 4c92e156-da16-4898-8be7-beb7530794f5` → 영수증 `preview_deployment`가 새 수용자 원본.
+4. `releases/home-cards/wrangler.toml` 운영 [vars]에 `PRISON_PAYMENT_PAGES_ORIGIN`=새 원본, `PRISON_PUBLIC_PAGES_ORIGIN`=새 원본(NaPm 광고 유입 첫 페이지), `PRISON_ASSET_ORIGINS` 맨 앞에 새 원본 추가. 관리자(`81653146`)와 나머지(`4c92e156`)는 그대로. 커밋 → `--preview-alias prison-dec22naver --rollback-id d34ae2bc-a0ea-4406-92c1-c089c2a48dbb` → `--promote-version`.
+5. 운영 확인: 위 점검 스크립트(OUT 없이), `audit-live-routes.mjs`, 수용자 결제·완료 webpack이 새 빌드인지, 관리자 webpack 그대로인지. 실결제 1건 권장.
+- 되돌리기: 라우터 `--promote-version d34ae2bc-a0ea-4406-92c1-c089c2a48dbb`.
+- 알려진 한계(Codex 지적, 미반영): 배포 전에 옛 결제 화면에서 시작해 동의 없이 만든 주문(가상계좌 입금 대기 포함)은 체크아웃 표시가 없어 구매 전환이 빠진다. 과도기 한정.
+
 ## 네이버 광고 측정 기본 동작(허용 클릭 불필요) dec22naver (2026-12-22, Claude Code)
 
 | 항목 | 현재 상태 |
