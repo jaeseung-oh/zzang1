@@ -129,3 +129,25 @@ test("only the public prison page moves to its own pinned prison build; checkout
     assert.equal(route("/prison-education/index.txt?_rsc=1", { RSC: "1" }, publicSplit).redirect, "https://resetedu.kr/prison-education/", "prison Flight forces a full document load");
     assert.equal(route("/prison-education/checkout/index.txt?_rsc=1", { RSC: "1" }, publicSplit).redirect, "https://resetedu.kr/prison-education/checkout/", "the apply button never mixes builds");
 });
+
+test("prison checkout and payment success move together to the pinned payment build", async () => {
+    const paySplit = { ...split, PRISON_PAYMENT_PAGES_ORIGIN: "https://cafe9012.zzang1.pages.dev" };
+    const { serve, calls } = await load({
+        [paySplit.PRISON_PAYMENT_PAGES_ORIGIN]: ["/prison-education/checkout/", "/prison-education/payment/success/"],
+        [split.PRISON_PAGES_ORIGIN]: ["/prison-education/"],
+        [split.PRISON_ADMIN_PAGES_ORIGIN]: ["/admin/prison-education/"],
+    });
+    const checkout = await serve("/prison-education/checkout/", paySplit);
+    assert.equal(checkout.status, 200);
+    assert.equal(checkout.headers.get("X-ResetEdu-Prison-Release"), "scoped");
+    assert.equal((await serve("/prison-education/payment/success/?paymentId=prison-abc", paySplit)).status, 200);
+    assert.equal((await serve("/prison-education/payment/success/", paySplit)).status, 400, "a visit without a prison payment number is still refused");
+    assert.equal((await serve("/prison-education/", paySplit)).status, 200);
+    assert.equal((await serve("/admin/prison-education/", paySplit)).status, 200);
+    assert.deepEqual(calls, [
+        paySplit.PRISON_PAYMENT_PAGES_ORIGIN + "/prison-education/checkout/",
+        paySplit.PRISON_PAYMENT_PAGES_ORIGIN + "/prison-education/payment/success/",
+        split.PRISON_PAGES_ORIGIN + "/prison-education/",
+        split.PRISON_ADMIN_PAGES_ORIGIN + "/admin/prison-education/",
+    ]);
+});

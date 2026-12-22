@@ -149,11 +149,14 @@ function servePrisonRelease(request, env, url) {
             location.pathname = pagePath;
             return Response.redirect(location, 308);
         }
-        // Single pages may move to their own pinned prison build; checkout and payment stay on the original.
+        // Single pages may move to their own pinned prison build. Checkout and payment success move together
+        // (PRISON_PAYMENT_PAGES_ORIGIN), so one build both records the checkout and reports the purchase.
         const pageOrigin = pagePath === "/admin/prison-education/" && env.PRISON_ADMIN_PAGES_ORIGIN
             ? env.PRISON_ADMIN_PAGES_ORIGIN
             : pagePath === "/prison-education/" && env.PRISON_PUBLIC_PAGES_ORIGIN
-                ? env.PRISON_PUBLIC_PAGES_ORIGIN : env.PRISON_PAGES_ORIGIN;
+                ? env.PRISON_PUBLIC_PAGES_ORIGIN
+                : (pagePath === "/prison-education/checkout/" || pagePath === "/prison-education/payment/success/") && env.PRISON_PAYMENT_PAGES_ORIGIN
+                    ? env.PRISON_PAYMENT_PAGES_ORIGIN : env.PRISON_PAGES_ORIGIN;
         return forward(request, pageOrigin, path).then((response) => {
             const headers = new Headers(response.headers);
             headers.set("Cache-Control", "no-store");
