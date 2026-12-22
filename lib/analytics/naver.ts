@@ -3,40 +3,27 @@ const accountId = "s_282e28d6411b";
 const successPath = "/payment/success/";
 const completionPaths = new Set([successPath, "/prison-education/payment/success/"]);
 const landingStorageKey = "resetedu:naver:landing";
-export const naverConsentKey = "resetedu:naver:consent:v1";
-// Sign-up measurement was added to the consent text later, so it needs its own record.
-export const naverSignupConsentKey = "resetedu:naver:consent:signup:v1";
-// Checkout start was added later still, for the same reason.
-export const naverCheckoutConsentKey = "resetedu:naver:consent:checkout:v1";
+// Measurement is on by default (user directive 2026-12-22). Only an explicit refusal on the privacy
+// policy page stops it. The key is new, so refusals from the earlier opt-in box do not carry over.
+export const naverConsentKey = "resetedu:naver:consent:v2";
 
 function hasNaverConsent() {
   try {
-    return localStorage.getItem(naverConsentKey) === "granted";
+    return localStorage.getItem(naverConsentKey) !== "denied";
   } catch {
-    return false;
-  }
-}
-
-function hasNaverScopeConsent(key: string) {
-  try {
-    return hasNaverConsent() && localStorage.getItem(key) === "granted";
-  } catch {
-    return false;
+    return true;
   }
 }
 
 export const naverConsentEvent = "resetedu:naver:consent-changed";
 
 export function readNaverConsent() {
-  return hasNaverScopeConsent(naverSignupConsentKey) && hasNaverScopeConsent(naverCheckoutConsentKey);
+  return hasNaverConsent();
 }
 
-// The ad-visit box and the sign-up forms share one choice.
 export function saveNaverConsent(value: "granted" | "denied") {
   try {
     localStorage.setItem(naverConsentKey, value);
-    localStorage.setItem(naverSignupConsentKey, value);
-    localStorage.setItem(naverCheckoutConsentKey, value);
   } finally {
     window.dispatchEvent(new Event(naverConsentEvent));
     trackNaverPage();
@@ -73,10 +60,6 @@ let sdk: TrackingWindow | undefined;
 let sdkRetryCount = 0;
 let sdkRetryTimer: number | undefined;
 const pendingEvents = new Set<NaverEvent>();
-const eventConsentKeys: Record<NaverEvent, string> = {
-  sign_up: naverSignupConsentKey,
-  begin_checkout: naverCheckoutConsentKey,
-};
 const pendingPurchases = new Map<string, VerifiedPurchase>();
 const sentPurchases = new Set<string>();
 const sendingPurchases = new Set<string>();
@@ -303,7 +286,7 @@ export function trackNaverBeginCheckout() {
 
 function queueNaverEvent(type: NaverEvent) {
   try {
-    if (!hasNaverScopeConsent(eventConsentKeys[type]) || !getPage(new URL(window.location.href))) return;
+    if (!hasNaverConsent() || !getPage(new URL(window.location.href))) return;
     pendingEvents.add(type);
     trackNaverPage();
   } catch {
@@ -312,7 +295,7 @@ function queueNaverEvent(type: NaverEvent) {
 }
 
 function sendNaverEvent(target: TrackingWindow, page: Page, type: NaverEvent) {
-  if (!hasNaverScopeConsent(eventConsentKeys[type])) {
+  if (!hasNaverConsent()) {
     pendingEvents.delete(type);
     return;
   }

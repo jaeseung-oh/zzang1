@@ -32,8 +32,8 @@ test("builds an opaque order ID from a verified PortOne live payment only", asyn
   ]) assert.equal(await verify(paymentId, payment), null);
 });
 
-function browser(localStorage = storage(), consent = true) {
-  if (consent) localStorage.setItem("resetedu:naver:consent:v1", "granted");
+function browser(localStorage = storage(), refused = false) {
+  if (refused) localStorage.setItem("resetedu:naver:consent:v2", "denied");
   const exports = {};
   const events = [];
   // What the SDK would put in each request: it reads these at the moment of the call.
@@ -74,11 +74,8 @@ function browser(localStorage = storage(), consent = true) {
     purchases: () => events.filter((event) => event.type) };
 }
 
-test("SDK waits for consent and stops collecting when consent is withdrawn", () => {
-  const site = browser(storage(), false);
-  site.trackNaverPage();
-  assert.equal(site.page.script, undefined);
-  site.localStorage.setItem(site.naverConsentKey, "granted");
+test("measurement starts on a direct visit without any click, and a refusal stops it", () => {
+  const site = browser();
   site.trackNaverPage();
   assert.equal(site.page.script.src, "https://wcs.naver.net/wcslog.js");
   site.page.loadSdk();
@@ -90,6 +87,16 @@ test("SDK waits for consent and stops collecting when consent is withdrawn", () 
   assert.equal(site.pageviews().length, 1);
   assert.equal(site.page.wcs, undefined);
   assert.equal(site.page.wcs_do, undefined);
+});
+
+test("a refusal from the earlier opt-in box does not carry over", () => {
+  const local = storage();
+  local.setItem("resetedu:naver:consent:v1", "denied");
+  const site = browser(local);
+  assert.equal(site.readNaverConsent(), true);
+  site.trackNaverPage();
+  assert.equal(site.page.script.src, "https://wcs.naver.net/wcslog.js");
+  assert.equal(browser(storage(), true).readNaverConsent(), false);
 });
 
 test("a script that finishes loading after consent is withdrawn is discarded", () => {
@@ -135,16 +142,11 @@ test("the real values are restored even when the SDK throws", () => {
   assert.equal(site.page.document.title, "private-title");
 });
 
-test("begin_checkout is sent once per checkout, only with consent that lists it", () => {
+test("begin_checkout is sent once per checkout by default, and not after a refusal", () => {
   const site = browser();
   site.page.location = new URL("https://resetedu.kr/checkout/?courseId=private");
-  site.localStorage.setItem(site.naverSignupConsentKey, "granted");
   site.trackNaverPage();
   site.page.loadSdk();
-  site.trackNaverBeginCheckout();
-  assert.equal(site.readNaverConsent(), false);
-  assert.equal(site.purchases().length, 0);
-  site.saveNaverConsent("granted");
   site.trackNaverBeginCheckout();
   site.trackNaverPage();
   assert.deepEqual(site.purchases(), [{ type: "begin_checkout" }]);
@@ -221,7 +223,6 @@ test("queues verified orders on both routes, retries a rejected dispatch, and de
 test("sends one sign_up without member details, on the email and Naver sign-up routes", () => {
   for (const path of ["/signup/", "/auth/naver/"]) {
     const site = browser();
-    site.localStorage.setItem(site.naverSignupConsentKey, "granted");
     site.page.location = new URL(`https://resetedu.kr${path}?next=private`);
     site.trackNaverPage();
     site.trackNaverSignup();
@@ -238,16 +239,13 @@ test("sends one sign_up without member details, on the email and Naver sign-up r
   }
 });
 
-test("sign_up needs consent that lists sign-up; purchase consent alone is not enough", () => {
-  for (const consent of [false, true]) {
-    const site = browser(storage(), consent);
-    site.page.location = new URL("https://resetedu.kr/signup/");
-    site.trackNaverPage();
-    site.trackNaverSignup();
-    if (site.page.script) site.page.loadSdk();
-    site.trackNaverPage();
-    assert.equal(site.purchases().length, 0);
-  }
+test("no sign_up is sent after a refusal", () => {
+  const site = browser(storage(), true);
+  site.page.location = new URL("https://resetedu.kr/signup/");
+  site.trackNaverPage();
+  site.trackNaverSignup();
+  assert.equal(site.page.script, undefined);
+  assert.equal(site.purchases().length, 0);
 });
 
 test("both sign-up completions report the Naver sign_up conversion", () => {
@@ -257,29 +255,22 @@ test("both sign-up completions report the Naver sign_up conversion", () => {
   }
 });
 
-test("a direct visitor who ticks the sign-up consent is measured; unticking stops it", () => {
-  for (const allow of [true, false]) {
-    const site = browser(storage(), false);
-    site.page.location = new URL("https://resetedu.kr/signup/");
-    site.trackNaverPage();
-    assert.equal(site.page.script, undefined);
-    site.saveNaverConsent("granted");
-    site.page.loadSdk();
-    if (!allow) site.saveNaverConsent("denied");
-    assert.equal(site.readNaverConsent(), allow);
-    site.trackNaverSignup();
-    assert.deepEqual(site.purchases(), allow ? [{ type: "sign_up" }] : []);
-  }
+test("a direct visitor is measured at sign-up without ticking anything", () => {
+  const site = browser();
+  site.page.location = new URL("https://resetedu.kr/signup/");
+  site.trackNaverPage();
+  site.page.loadSdk();
+  site.trackNaverSignup();
+  assert.deepEqual(site.purchases(), [{ type: "sign_up" }]);
 });
 
-test("both sign-up forms offer the optional Naver measurement consent", () => {
+test("sign-up forms carry no Naver checkbox; the choice strip shows only on the privacy policy page", () => {
   for (const path of ["../app/components/auth-page.tsx", "../app/auth/naver/naver-login-complete.tsx"]) {
-    assert.match(readFileSync(new URL(path, import.meta.url), "utf8"), /<NaverSignupConsent \/>/);
+    assert.doesNotMatch(readFileSync(new URL(path, import.meta.url), "utf8"), /NaverSignupConsent/);
   }
-  const consent = readFileSync(new URL("../app/components/analytics/naver-signup-consent.tsx", import.meta.url), "utf8");
-  assert.match(consent, /useState\(false\)/);
-  assert.match(consent, /addEventListener\("storage", sync\)/);
-  assert.match(consent, /\[선택\]/);
+  const tracker = readFileSync(new URL("../app/components/analytics/naver-analytics.tsx", import.meta.url), "utf8");
+  assert.match(tracker, /if \(!ready \|\| !privacyPage\) return null;/);
+  assert.match(tracker, /측정 거부/);
 });
 
 test("stops swapping the address long before the Safari history limit, and keeps the event queued", () => {

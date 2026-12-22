@@ -1,6 +1,6 @@
 // Naver conversion check on the real site (or a local export via OUT) with the real wcslog.js.
-// Covers: nothing before consent, the choice shown on a direct visit, window.wcs in the page right after 허용, page view, begin_checkout by pressing
-// the real pay button, purchase on the completion page, reload, withdrawal, Google begin_checkout kept, no private data sent.
+// Covers: measurement on by default with no strip, window.wcs on a direct visit without a click, page view, begin_checkout by pressing
+// the real pay button, purchase on the completion page, reload, refusal on the privacy page, Google begin_checkout kept, no private data sent.
 // Sign-in, Firestore, the order/confirm API and PortOne are faked; Naver and Google collection requests are
 // captured and answered locally. No order, payment or conversion is made.
 // Usage: RESETEDU_CHROMIUM=<chromium> [OUT=<export dir>] node scripts/verify-live-naver-conversion.mjs
@@ -89,24 +89,14 @@ async function check(browser, profile) {
     await page.goto(origin + "/", { waitUntil: "load" });
     await until(() => page.evaluate(() => typeof window.gtag === "function"));
     await settle();
-    expect("no Naver script or request before consent", hits.length === 0 && notes.length === 0 && (await sdk()).wcs === "undefined");
-
-    // A visitor who typed the address (no NaPm) sees the choice on the page itself, in the page flow.
-    const notice = page.getByRole("complementary", { name: "네이버 광고 측정 선택" });
-    const shown = await until(() => notice.isVisible(), 10000);
-    const layout = shown ? await notice.evaluate((el) => {
-      const header = document.querySelector("header.global-site-header");
-      return { position: getComputedStyle(el).position, height: Math.round(el.getBoundingClientRect().height),
-        aboveHeader: Boolean(header && el.getBoundingClientRect().bottom <= header.getBoundingClientRect().top + 1) };
-    }) : {};
-    expect("choice shown on a direct visit, not floating", shown && layout.position === "static" && layout.aboveHeader && layout.height <= (profile === "mobile" ? 110 : 60), JSON.stringify(layout));
-    let from = hits.length;
-    await notice.getByRole("button", { name: "허용", exact: true }).click();
-    const viewed = await until(() => hits.length > from);
-    expect("choice closes after allowing", !(await notice.isVisible()));
+    // Measurement is on by default: no choice strip, wcs runs on a direct visit (no NaPm) without any click.
+    const viewed = await until(() => hits.some((h) => h.path === "/b"));
+    expect("no consent strip on ordinary pages", !(await page.getByRole("complementary", { name: "네이버 광고 측정 선택" }).isVisible()));
     const loaded = await sdk();
-    expect("window.wcs runs in the page after consent", loaded.wcs === "object" && loaded.trans === "function" && loaded.add === account && loaded.do === "function", JSON.stringify(loaded));
-    expect("page view sent with the account key", viewed && hits[from].method === "POST" && hits[from].path === "/b" && hits[from].wa === account && hits[from].u === origin + "/" && !hits[from].trans);
+    expect("window.wcs runs in the page without any click", loaded.wcs === "object" && loaded.trans === "function" && loaded.add === account && loaded.do === "function", JSON.stringify(loaded));
+    const first = hits.find((h) => h.path === "/b");
+    expect("page view sent with the account key", viewed && first.method === "POST" && first.wa === account && first.u === origin + "/" && !first.trans);
+    let from = hits.length;
 
     await page.evaluate(({ apiKey, uid, email, token }) => localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
       uid, email, emailVerified: true, isAnonymous: false, providerData: [{ providerId: "password", uid: email, email }],
@@ -150,11 +140,11 @@ async function check(browser, profile) {
 
     await page.goto(origin + "/privacy-policy/", { waitUntil: "load" });
     await until(async () => (await sdk()).wcs === "object", 10000);
-    await page.getByRole("button", { name: "허용 안 함" }).click();
+    await page.getByRole("button", { name: "측정 거부" }).click();
     from = hits.length;
     await page.goto(origin + "/", { waitUntil: "load" });
     await settle();
-    expect("withdrawal stops all Naver requests", hits.length === from && (await sdk()).wcs === "undefined");
+    expect("refusal on the privacy page stops all Naver requests", hits.length === from && (await sdk()).wcs === "undefined");
     const sent = decodeURIComponent(JSON.stringify(hits)) + notes.join(" ");
     expect("no course, payment or member details sent", !/dui|navercheck|privateU|비공개시험|01012345678|1990-01-01/.test(sent) && !(paymentId !== "missing" && sent.includes(paymentId)), `${hits.length} requests`);
     expect("no page errors", errors.length === 0, errors.join(" | ").slice(0, 400));

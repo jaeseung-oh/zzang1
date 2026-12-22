@@ -67,24 +67,24 @@ async function run(profile, kind, tick) {
     await p.getByPlaceholder("홍길동").fill("시험회원"); await p.getByPlaceholder("19900101").fill("19900101"); await p.getByPlaceholder("010-0000-0000").fill("01012345678");
     await p.getByPlaceholder("name@example.com").fill(mail); await p.getByPlaceholder("8자 이상").fill("test-pass-123"); await p.getByPlaceholder("한 번 더 입력").fill("test-pass-123");
   }
-  const box=p.getByLabel("[선택] 네이버 광고 측정 동의"); await box.waitFor({timeout:20000});
-  const initial=await box.isChecked(); await p.getByLabel("필수 약관 전체 동의").check(); const afterAll=await box.isChecked();
-  const before=beacons.length; if (tick) await box.check();
+  // Measurement is on by default; the sign-up forms no longer carry a Naver checkbox.
+  const all=p.getByLabel("필수 약관 전체 동의"); await all.waitFor({timeout:20000});
+  const noBox=await p.getByText("네이버 광고 측정").count()===0; await all.check();
   await p.waitForTimeout(2500);
-  if (SHOT&&tick) { await box.scrollIntoViewIfNeeded(); await p.screenshot({path:`${SHOT}/${profile}-${kind}.png`}); }
+  if (SHOT) await p.screenshot({path:`${SHOT}/${profile}-${kind}.png`});
   const overflow=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
   await p.getByRole("button",{name:kind==="naver"?"동의하고 바로 시작하기":"회원가입하고 바로 시작하기"}).click();
   await p.waitForURL(x=>x.pathname==="/",{timeout:30000}).catch(()=>errors.push("no redirect: "+p.url()));
   await p.waitForTimeout(5000);
   const su=beacons.filter(x=>x.includes("sign_up")); 
-  const r={profile,kind,tick,initial,afterAll,beforeConsent:before,created,finalPath:new URL(p.url()).pathname,beacons:beacons.length,signUp:su.length,account:su.every(x=>x.includes("s_282e28d6411b")),leak:beacons.some(x=>/signupcheck|시험|01012345678|19900101|1990-01-01/.test(x)),overflow,errors:errors.slice(0,4)};
+  const r={profile,kind,noBox,created,finalPath:new URL(p.url()).pathname,beacons:beacons.length,signUp:su.length,account:su.every(x=>x.includes("s_282e28d6411b")),leak:beacons.some(x=>/signupcheck|시험|01012345678|19900101|1990-01-01/.test(x)),overflow,errors:errors.slice(0,4)};
   if (process.env.V&&su[0]) console.log(su[0].slice(0,700));
   await browser.close(); return r;
 }
 let bad=0;
-for (const prof of ["desktop","mobile"]) for (const kind of ["email","naver"]) for (const tick of [true,false]) {
-  let r; try { r=await run(prof,kind,tick); } catch(e) { r={prof,kind,tick,error:String(e).slice(0,400)}; }
-  const ok=!r.error&&!r.initial&&!r.afterAll&&r.beforeConsent===0&&r.finalPath==="/"&&r.signUp===(tick?1:0)&&(tick||r.beacons===0)&&r.account&&!r.leak&&!r.overflow; if(!ok) bad++;
+for (const prof of ["desktop","mobile"]) for (const kind of ["email","naver"]) {
+  let r; try { r=await run(prof,kind); } catch(e) { r={prof,kind,error:String(e).slice(0,400)}; }
+  const ok=!r.error&&r.noBox&&r.finalPath==="/"&&r.signUp===1&&r.account&&!r.leak&&!r.overflow; if(!ok) bad++;
   console.log(ok?"PASS":"FAIL",JSON.stringify(r));
 }
 process.exit(bad?1:0);
