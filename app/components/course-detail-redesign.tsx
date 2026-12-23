@@ -175,7 +175,8 @@ function documents(course: CourseCategory) {
   const writingDocuments = provided.filter(
     (document) => !document.advancedOnly,
   );
-  const review = provided.find((document) => document.advancedOnly);
+  // Some courses also have an advanced-only reflection-guide, listed first. Match by kind.
+  const review = provided.find((document) => document.kind === "education-review");
   const basic: CourseDocumentItem[] = [
     {
       title: course.certificateTitle,
