@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-23 Education review title on six course pages (general dec23docs)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-23 07:20:25 UTC (deployment `89a6c4c2-3f73-4114-9635-7dad5d37d593`). Claude Code, user request to unify the document names. |
+| Source | General Pages `f3a01860390b0f93e1ac5911ee9aa0c47ba4fe4b`, router config `b99230ddc8c08be4ea32cba555f5b9fa47aacbe4`, branch `main`, clean clone. |
+| Scope | `app/components/course-detail-redesign.tsx`: the 소감문 row used the first advanced-only document, which is the reflection guide on property crime, school violence, domestic violence, obstruction, gambling venue and corporate crime. Now matched by `kind === "education-review"`. New `test/course-review-document-title.test.mjs`. Document counts, products, payment and issuance unchanged. |
+| Build | `prepare-pages --general-release-id dec23docs`, Node 22.21.1, browser 104/104 (0 skipped/flaky), seo-audit 0 errors. Artifact SHA-256 `b18e5db49676562b8c463b35fafb2420b3dbefca7e86ad9c514b3530ff61a622`. |
+| Pages | `5eb550d9-42ba-4654-9e02-cf7dfd8265e2` (branch `general-dec23docs`). Production alias `4c92e156` unchanged. |
+| Workers | Router `b5d8d21a-297d-42dc-8556-a3ed0e742098` 100% (alias `dec23docs`). API Worker unchanged. |
+| Tests | `npm test` 537: 512 pass, 0 fail, 25 skip. Live: 21/21 course pages show one 반성문 and one 소감문 name in the detail list, certificate guide and price cards, with the same counts as before. Naver conversion 28/28, sign-up exit 0. Route audit: first run right after promotion had one 404 on a home chunk; all 137 JS/CSS files then returned 200 and the rerun exited 0. |
+| Rollback | Router `--promote-version 6fa8398e-4539-4bea-b518-fe355b6ad307` (dec22all). |
+
 ## 2026-12-22 Naver common script on every page, NaPm with newer fields (general dec22all, prison-dec22all)
 
 | Field | Record |
