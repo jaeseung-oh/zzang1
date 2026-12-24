@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-24 Member birth date on certificates opened by an admin (general dec24birth)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-24 11:19:52 UTC (deployment `5091d450-23ca-4f4a-8304-ca43c17e3be0`). Claude Code, user request. |
+| Source | General Pages `e397860deb4b95a9690817a86a20bccc811c398a`, router config `537aee09468f8e9b1d7f8a0110faa421575a8aa5`, branch `main`, clean clone. |
+| Scope | `/certificate/` printed the signed-in user's profile birth date before the certificate's, so an admin opening a member's document got the admin's own (1990-01-01). `app/certificate/page.tsx` now reads the certificate owner's profile; `lib/user-identity.ts` `getCertificateBirthDate`. Family education certificates use the family student's birth date on the record (as the API already does). Stored records, numbering and issuance unchanged. |
+| Build | `prepare-pages --general-release-id dec24birth`, Node 22.21.1, browser 104/104 (0 skipped/flaky), seo-audit 0 errors. Artifact SHA-256 `47311fb395fb99ebcc77cf83776dc1b5fc20b74d43aa818164b66b0c26ccd442`. |
+| Pages | `ffcdddb1-a914-4cb6-977f-722651faff7f` (branch `general-dec24birth`). Production alias `4c92e156` unchanged. |
+| Workers | Router `4bc0ad1f-41a5-4e16-860c-1d215cc92a41` 100% (alias `dec24birth`). API Worker unchanged. |
+| Tests | `npm test` 541/0 fail, tsc clean. Fake admin and member sign-in with fake Firestore: before the release live showed 1990-01-01 on completion, detail and family documents; after it, PC and mobile show the member's date on all of them, the member's own view is right and the PDF saves. Naver conversion 28/28, route audit exit 0. First check right after promotion had 34 of 137 assets 404 and one failed page load; the rerun returned 137/137 200 and passed. Not verified: a real admin session with a real member. |
+| Rollback | Router `--promote-version b5d8d21a-297d-42dc-8556-a3ed0e742098` (dec23docs). |
+
 ## 2026-12-23 Education review title on six course pages (general dec23docs)
 
 | Field | Record |
