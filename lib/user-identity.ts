@@ -73,6 +73,23 @@ export function getUserBirthDate(user?: UserIdentityLike | null): string {
   return value ? normalizeIdentityBirthDate(value) : "";
 }
 
+/**
+ * Birth date printed on a certificate. The profile counts only when it belongs
+ * to the certificate owner: an admin opening a member's certificate must never
+ * print the admin's own birth date. Family certificates name the family student
+ * entered for that course, so the certificate record is used for them.
+ */
+export function getCertificateBirthDate(
+  certificate?: (UserIdentityLike & { uid?: string; userId?: string; familyEducation?: boolean }) | null,
+  profile?: UserIdentityLike | null,
+  profileUid?: string,
+): string {
+  const recorded = getUserBirthDate(certificate);
+  const ownerUid = certificate?.uid || certificate?.userId || "";
+  if (certificate?.familyEducation || !ownerUid || ownerUid !== profileUid) return recorded;
+  return getUserBirthDate(profile) || recorded;
+}
+
 export function getUserDisplayName(user?: UserIdentityLike | null) {
   return firstNonEmptyIdentityText(
     user?.certificateIdentity?.realName,

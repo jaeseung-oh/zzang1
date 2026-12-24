@@ -73,7 +73,7 @@ test('admin reprints preserve the stored certificate number and audit the acting
 
 
 test('corrected member profile identity takes precedence over locked or previously issued document identity', () => {
-  assert.ok(certificateSource.includes('const displayedBirthDate = getUserBirthDate(profile) || getUserBirthDate(certificate);'));
+  assert.ok(certificateSource.includes('const displayedBirthDate = getCertificateBirthDate(certificate, profile, profileUid);'));
   assert.ok(certificateSource.includes('const profileName = profile?.realName || profile?.fullName || profile?.certificateIdentity?.realName || "";'));
   assert.ok(workerSource.includes('let existingBirthDate = getWorkerRecordBirthDate(existingUser) || getWorkerRecordBirthDate(existing);'));
   assert.ok(workerSource.includes('let rawBirthDate = String(user?.dateOfBirth || user?.birthDate || locked.dateOfBirth'));

@@ -18,7 +18,7 @@ import { detailPaperStyles } from "./detail-styles";
 import { printDetailPageImages, renderDetailPageImages } from "./detail-output";
 import { completionDetailContent } from "@/lib/course/completion-detail-content";
 import { getBasicCompletionCertificateBody } from "@/lib/course/certificate-body";
-import { getUserBirthDate } from "@/lib/user-identity";
+import { getCertificateBirthDate } from "@/lib/user-identity";
 import { normalizeCourseDisplayText } from "@/lib/course/display-names";
 
 const issuerFallback = "리셋에듀센터";
@@ -585,6 +585,7 @@ function CertificatePageContent() {
   const searchParams = useSearchParams();
   const [uid, setUid] = useState("");
   const [profile, setProfile] = useState<UserProfileRecord | null>(null);
+  const [profileUid, setProfileUid] = useState("");
   const [certificate, setCertificate] = useState<CertificateRecord | null>(null);
   const [lockedOutputDate, setLockedOutputDate] = useState<TimestampLike>(null);
   const [certificateDocuments, setCertificateDocuments] = useState<CertificateDocumentLink[]>([]);
@@ -614,7 +615,7 @@ function CertificatePageContent() {
   const requestedTotalLessons = getCourseModules(requestedCourseId).length;
   const expectedCertificateId = uid ? getCertificateRecordId(uid, requestedCourseId, requestedDocumentType) : "";
   const profileName = profile?.realName || profile?.fullName || profile?.certificateIdentity?.realName || "";
-  const displayedBirthDate = getUserBirthDate(profile) || getUserBirthDate(certificate);
+  const displayedBirthDate = getCertificateBirthDate(certificate, profile, profileUid);
 
   const buildAdminPreviewCertificate = (userId: string, email: string, documentType: string = "completion", courseId = requestedCourseId): CertificateRecord => {
     const completedLessons = documentType === "attendance" ? 1 : getCourseModules(courseId).length;
@@ -697,14 +698,16 @@ function CertificatePageContent() {
       }
 
       const { db } = getFirebaseServices();
-      const userProfile = await getDoc(doc(db, "users", user.uid))
+      const readProfile = (profileOwnerUid: string) => getDoc(doc(db, "users", profileOwnerUid))
         .then((userSnapshot) => userSnapshot.exists() ? (userSnapshot.data() as UserProfileRecord) : null)
         .catch((error) => {
-          logFirestoreFailure("getDoc", "users/" + user.uid, error);
+          logFirestoreFailure("getDoc", "users/" + profileOwnerUid, error);
           if (isFirestoreQuotaLikeError(error)) return null;
           throw error;
         });
+      const userProfile = await readProfile(user.uid);
       setProfile(userProfile);
+      setProfileUid(user.uid);
       if (!allowAdmin) {
         if (!hasExplicitDocumentRequest) {
           const activeEnrollments = await getVerifiedActiveUserEnrollments(user);
@@ -729,6 +732,13 @@ function CertificatePageContent() {
       if (requestedCertificateId && (allowAdmin || requestedCertificateId !== getCertificateRecordId(user.uid, requestedCourseId, requestedDocumentType))) {
         const existing = await loadCertificate(user.uid, allowAdmin);
         if (existing) {
+          const ownerUid = existing.uid || existing.userId || "";
+          if (ownerUid !== user.uid) {
+            // An admin is viewing a member's document: print the member's details, not the admin's.
+            // If the profile cannot be read, the birth date recorded on the certificate is used.
+            setProfile(ownerUid ? await readProfile(ownerUid).catch(() => null) : null);
+            setProfileUid(ownerUid);
+          }
           setCertificate(existing);
           setNotice("요청한 교육 이수 서류가 발급되었습니다.");
         } else {
