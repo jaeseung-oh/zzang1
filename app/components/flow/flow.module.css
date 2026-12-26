@@ -141,3 +141,40 @@
   .flow.flow.flow.flow .fixedBar { position: static; padding: 0; border: 0; margin-top: 16px; }
   .actions { grid-template-columns: 1fr 1fr; }
 }
+
+/* My classroom, lesson and document screens */
+.topLine { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; }
+.flow.flow.flow.flow .bar { height: 14px; margin-top: 10px; overflow: hidden; border: 1px solid #7C8AA5; border-radius: 8px; background: #fff; }
+.bar > span { display: block; height: 100%; background: var(--blue); }
+.barMark { position: relative; }
+.barMark::after { content: ""; position: absolute; top: 4px; bottom: -4px; left: 80%; width: 3px; background: var(--navy); }
+.flow.flow.flow.flow .markLabel { display: block; margin: 6px 0 0 80%; color: var(--sub); font-size: .9375rem; line-height: 1.4; white-space: nowrap; transform: translateX(-50%); }
+.roomGrid { display: grid; gap: 24px; margin-top: 20px; }
+.roomGrid > * { min-width: 0; }
+.rows { margin: 8px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.flow.flow.flow.flow .rows > li { border-bottom: 1px solid var(--line); }
+.flow.flow.flow.flow :is(a, button, div).row { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 56px; padding: 8px 4px; color: var(--navy); text-align: left; }
+.flow.flow.flow.flow :is(a, button).row:hover:not(:disabled) { background: var(--pale); }
+.flow.flow.flow.flow .row[aria-current="true"] { padding-left: 10px; border-left: 5px solid var(--blue); background: #EAF0FF; font-weight: 700; }
+.row > span:first-child { min-width: 0; }
+.flow.flow.flow.flow .state { flex: none; max-width: 48%; color: var(--sub); font-size: 1rem; font-weight: 700; text-align: right; }
+.flow.flow.flow.flow .state[data-done="true"] { color: #166534; }
+.flow.flow.flow.flow .rowButton { display: inline-flex; flex: none; align-items: center; justify-content: center; min-width: 96px; min-height: 48px; padding: 4px 12px; border: 1px solid var(--blue); border-radius: 10px; background: #fff; color: var(--blue); font-size: 1rem; font-weight: 700; }
+.outputActions { display: grid; gap: 10px; margin-top: 16px; }
+.flow.flow.flow.flow .bigFacts { margin-top: 12px; }
+.bigFacts dt { color: var(--sub); }
+.flow.flow.flow.flow .bigFacts dd { margin: 0 0 8px; font-size: 1.375rem; font-weight: 800; line-height: 1.35; overflow-wrap: anywhere; }
+.player { aspect-ratio: 16 / 9; width: 100%; overflow: hidden; border-radius: 12px; background: #000; }
+.player > :is(iframe, video) { display: block; width: 100%; height: 100%; border: 0; }
+.flow.flow.flow.flow .playerMessage { display: flex; align-items: center; justify-content: center; height: 100%; padding: 16px; color: #fff; text-align: center; }
+.gate { position: fixed; z-index: 60; inset: 0; display: grid; place-items: center; padding: 16px; overflow: auto; background: rgba(11, 23, 49, .82); }
+.gate > section { width: 100%; max-width: 600px; margin: auto; padding: 22px 18px; border-radius: 16px; background: #fff; }
+/* Screen controls above a paper: the paper itself stays outside, so these styles never touch what is printed. */
+.controls { min-height: 0; padding-bottom: 16px; }
+
+@media (min-width: 51.25em) {
+  .roomGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+  .lessonGrid { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .outputActions { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .outputActions > p { grid-column: 1 / -1; }
+}

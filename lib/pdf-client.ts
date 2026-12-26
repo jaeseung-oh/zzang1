@@ -97,8 +97,8 @@ function buildPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight
   return pdf;
 }
 
-export function createPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight: number) {
-  const pdf = buildPdfFromJpeg(jpegBytes, imageWidth, imageHeight);
+export function createPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: number, imageHeight: number, options: PdfPageOptions = {}) {
+  const pdf = buildPdfFromJpeg(jpegBytes, imageWidth, imageHeight, options);
   return new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
 }
 
@@ -112,10 +112,7 @@ export async function downloadPdfFromJpeg(jpegBytes: Uint8Array, imageWidth: num
   pdf.save(filename);
 }
 
-export async function downloadPdfFromJpegPages(
-  pages: { bytes: Uint8Array; width: number; height: number }[],
-  filename: string,
-) {
+export function createPdfFromJpegPages(pages: { bytes: Uint8Array; width: number; height: number }[]) {
   const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
   for (const [index, page] of pages.entries()) {
     if (index > 0) pdf.addPage("a4", "portrait");
@@ -123,7 +120,14 @@ export async function downloadPdfFromJpegPages(
     const height = Math.min(297, 210 * page.height / page.width);
     pdf.addImage(image, "JPEG", 0, (297 - height) / 2, 210, height, undefined, "FAST");
   }
-  const blob = new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
+  return new Blob([pdf.output("arraybuffer")], { type: "application/pdf" });
+}
+
+export async function downloadPdfFromJpegPages(
+  pages: { bytes: Uint8Array; width: number; height: number }[],
+  filename: string,
+) {
+  const blob = createPdfFromJpegPages(pages);
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;

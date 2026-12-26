@@ -38,8 +38,8 @@ const courseLinks = [...platformCourseCategories]
   .sort((a, b) => homeCourseRank(a.id) - homeCourseRank(b.id))
   .map((course) => ({ href: `/courses/${course.slug}/`, label: course.title }));
 
-// Login and payment screens keep only the logo and the phone number, so nothing pulls the visitor away.
-const FOCUS_PATH = /^\/(?:login|signup|checkout|payment|auth)(?:\/|$)/;
+// Login, payment and lesson screens keep only the logo and the phone number, so nothing pulls the visitor away.
+const FOCUS_PATH = /^\/(?:login|signup|checkout|payment|auth|course-room)(?:\/|$)/;
 
 function isCurrent(pathname: string, href: string) {
   return !href.includes("#") && pathname.replace(/\/?$/, "/").startsWith(href);

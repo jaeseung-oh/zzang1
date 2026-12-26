@@ -146,8 +146,8 @@ export default function IdleSessionGuard() {
     }
   }, [pathname, router]);
 
-  // Login and payment screens: the timer keeps running, only the badge is hidden (it covered the progress steps on phones).
-  if (!displayUser || pathname.startsWith("/print/") || /^\/(?:login|signup|checkout|payment|auth)(?:\/|$)/.test(pathname)) {
+  // Login, payment and lesson screens: the timer keeps running, only the badge is hidden (it covered the progress steps on phones).
+  if (!displayUser || pathname.startsWith("/print/") || /^\/(?:login|signup|checkout|payment|auth|course-room)(?:\/|$)/.test(pathname)) {
     return null;
   }
 

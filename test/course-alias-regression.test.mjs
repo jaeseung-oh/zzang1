@@ -116,8 +116,8 @@ test("frontend enrollment aliases include all legal-compliance add-on course fam
 });
 
 test("dashboard advanced certificate links follow the purchased course id", () => {
-  assert.ok(dashboardSource.includes("const advancedCertificateCourseId = advancedEnrollmentRecord ? getEnrollmentCertificateCourseId(advancedEnrollmentRecord) : DUI_CBT_ADVANCED_COURSE_ID;"));
-  assert.ok(dashboardSource.includes("const advancedCbtDocumentCourseId = advancedCertificateCourseId === defaultCourse.id ? DUI_CBT_ADVANCED_COURSE_ID : advancedCertificateCourseId;"));
+  assert.ok(dashboardSource.includes("const certificateCourseId = getEnrollmentCertificateCourseId(enrollment);"));
+  assert.match(dashboardSource, /certificateCourseId === defaultCourse\.id\s*\? DUI_CBT_ADVANCED_COURSE_ID\s*: certificateCourseId/);
   assert.ok(dashboardSource.includes("courseId: \"legal-compliance-awareness-basic\""));
   assert.equal(dashboardSource.includes("const advancedCertificateCourseId = DUI_CBT_ADVANCED_COURSE_ID;"), false);
 });

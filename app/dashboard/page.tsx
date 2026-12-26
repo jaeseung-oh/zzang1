@@ -11,18 +11,21 @@ import {
   DocumentData,
   DocumentSnapshot,
 } from "firebase/firestore";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import {
   DUI_CBT_ADVANCED_COURSE_ID,
   allCourseCatalog,
   defaultCourse,
   getCourseApplyHref,
   getCourseDefinition,
-  getCourseModules,
+  getMemberCourseModules,
 } from "@/lib/course/catalog";
 import { getFirebaseServices } from "@/lib/firebase/client";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
-import { buttonClass } from "@/app/components/ui/button-styles";
+import styles from "@/app/components/flow/flow.module.css";
+import { getUserProfile } from "@/lib/firebase/user-profile";
+import { getUserDisplayName } from "@/lib/user-identity";
+import { getCertificateLock } from "@/lib/course/document-rules";
 import {
   getVerifiedActiveUserEnrollments,
   isEnrollmentActive,
@@ -31,7 +34,6 @@ import {
 } from "@/lib/course/enrollment-service";
 import { isSuperAdmin } from "@/lib/auth/auth-role-service";
 import {
-  getPreventionDocumentsForCourse,
   getPreventionDocumentsForEnrollment,
   isPreventionDocumentsEnrollment,
 } from "@/lib/course/prevention-documents";
@@ -59,6 +61,7 @@ type ProgressRecord = {
   remainingSeconds?: number;
   lastPlaybackPositionSeconds?: number;
   completedModuleCount?: number;
+  lastLessonId?: string;
   totalModuleCount?: number;
   moduleProgress?: Record<string, ModuleProgressState>;
   isCompleted: boolean;
@@ -68,6 +71,7 @@ type ProgressRecord = {
 type CertificateRecord = {
   id: string;
   documentType?: string;
+  courseId?: string;
   issueNumber?: string;
   certificateNo?: string;
   courseTitle?: string;
@@ -144,13 +148,6 @@ function formatDateOnly(value: unknown) {
   return date.toLocaleDateString("ko-KR");
 }
 
-function formatKrw(value: unknown) {
-  const amount = typeof value === "number" ? value : Number(value);
-  return Number.isFinite(amount) && amount > 0
-    ? amount.toLocaleString("ko-KR") + "원"
-    : "-";
-}
-
 function getCourseRoomCourseId(enrollment: EnrollmentListItem) {
   const productId = String(enrollment.productId || "");
   if (productId) {
@@ -204,7 +201,8 @@ type DashboardDocumentAction = {
   href: string;
   printHref: string;
   pdfHref: string;
-  tone: "certificate" | "material" | "advanced";
+  /** Set for certificates only: they open after the lessons. */
+  certificate?: { courseId: string; documentType: string };
 };
 
 function getDashboardCertificateHref(
@@ -231,7 +229,6 @@ function getDashboardMaterialHref(
 
 function getEnrollmentDocumentActions(
   enrollment: EnrollmentListItem,
-  allowCompletionCertificate = true,
 ): DashboardDocumentAction[] {
   const actions = new Map<string, DashboardDocumentAction>();
   const certificateCourseId = getEnrollmentCertificateCourseId(enrollment);
@@ -281,13 +278,12 @@ function getEnrollmentDocumentActions(
       href: getDashboardCertificateHref(courseId, documentType),
       printHref: getDashboardCertificateHref(courseId, documentType, "print"),
       pdfHref: getDashboardCertificateHref(courseId, documentType, "pdf"),
-      tone: documentType === "completion" ? "certificate" : "advanced",
+      certificate: { courseId, documentType },
     });
   };
 
   certificateDocuments.forEach((document) => {
-    if (document.type !== "course-certificate" || allowCompletionCertificate)
-      addCertificateDocument(document);
+    addCertificateDocument(document);
   });
 
   if (isAdvancedEquivalent) {
@@ -320,7 +316,6 @@ function getEnrollmentDocumentActions(
       href: reflectionGuideHref,
       printHref: reflectionGuideHref,
       pdfHref: reflectionGuideHref,
-      tone: "advanced",
     });
   }
 
@@ -352,7 +347,6 @@ function getEnrollmentDocumentActions(
           certificateCourseId,
           "pdf",
         ),
-        tone: document.advancedOnly ? "advanced" : "material",
       });
     });
   }
@@ -363,7 +357,7 @@ function getEnrollmentDocumentActions(
     (familyPlanId === "family-practice" ||
       familyPlanId === "family-counseling" ||
       familyPlanId === "included-family-course");
-  if (isFamilyCourse && allowCompletionCertificate) {
+  if (isFamilyCourse) {
     addCertificateDocument({
       type: "course-certificate",
       title: "가족교육 수료증",
@@ -381,25 +375,10 @@ function getEnrollmentDocumentActions(
       href: familyDocumentsHref,
       printHref: familyDocumentsHref,
       pdfHref: familyDocumentsHref,
-      tone: "advanced",
     });
   }
 
   return Array.from(actions.values());
-}
-
-function documentActionClass(tone: DashboardDocumentAction["tone"]) {
-  if (tone === "advanced")
-    return "border-[#d3b271] bg-[#fffaf0] text-[#5f4514]";
-  if (tone === "material")
-    return "border-emerald-200 bg-emerald-50 text-emerald-950";
-  return "border-slate-200 bg-white text-slate-950";
-}
-
-function getCourseRoomButtonLabel(progressRate: number, completed: boolean) {
-  if (completed) return "다시보기";
-  if (progressRate > 0) return "이어보기";
-  return "수강 시작";
 }
 
 function getEnrollmentDisplayTitle(enrollment?: EnrollmentListItem | null) {
@@ -447,20 +426,6 @@ function getDashboardEnrollmentPriority(enrollment: EnrollmentListItem) {
   )
     return 2;
   return 1;
-}
-
-function getPrimaryDashboardEnrollment(enrollments: EnrollmentListItem[]) {
-  return (
-    enrollments.filter(isEnrollmentActive).sort((a, b) => {
-      const priority =
-        getDashboardEnrollmentPriority(a) - getDashboardEnrollmentPriority(b);
-      if (priority !== 0) return priority;
-      return (
-        (toDate(b.purchasedAt || b.createdAt)?.getTime() || 0) -
-        (toDate(a.purchasedAt || a.createdAt)?.getTime() || 0)
-      );
-    })[0] || null
-  );
 }
 
 function getEnrollmentStatusLabel(enrollment: EnrollmentRecord) {
@@ -530,62 +495,49 @@ function buildAdminPreviewEnrollments(): EnrollmentListItem[] {
 }
 
 const documentLabels: Record<string, string> = {
-  completion: "음주운전 재범방지교육 수료증",
   "cbt-completion": "인지행동기반 재발방지교육 이수증",
   "cbt-detail": "재범방지 교육 이수 상세 내역서",
 };
 
-function formatTimestamp(timestamp?: { seconds: number }) {
-  if (!timestamp?.seconds) {
-    return "기록 대기 중";
-  }
+const COUNSELING_STATUS: Record<string, string> = { submitted: "상담 신청 완료", reviewing: "상담사 검토 중", followup_requested: "추가 상담 필요", followup_answered: "추가 답변 완료", phone_scheduling: "유선상담 일정 조율 중", phone_confirmation: "유선 확인 필요", completed: "상담 진행 완료", documents_preparing: "상담문서 작성 중", documents_emailed: "상담문서 제공 완료" };
 
-  return new Date(timestamp.seconds * 1000).toLocaleString("ko-KR");
+/** One paid course: its lessons as the lesson screen counts them for this member, and how far the member got. */
+function buildRoom(enrollment: EnrollmentListItem, progressRows: ProgressRecord[], accountCreatedAt?: string) {
+  const courseId = resolveCourseId(getCourseRoomCourseId(enrollment));
+  const modules = getMemberCourseModules(courseId, accountCreatedAt);
+  const row = progressRows.find((item) => item.courseId === courseId)
+    || progressRows.find((item) => [getCourseRoomCourseId(enrollment), enrollment.courseId, enrollment.canonicalCourseId].includes(item.courseId));
+  const progressRate = Math.max(enrollment.progress ?? 0, row?.completionRate ?? 0);
+  const completed = progressRate >= 100 || Boolean(row?.isCompleted);
+  const countOnly = row?.moduleProgress ? 0 : Math.min(row?.completedModuleCount ?? enrollment.completedLessons ?? 0, modules.length);
+  const states = modules.map((module, index) => {
+    const item = row?.moduleProgress?.[module.id] ?? (module.id === "dui-renewal-cbt-lesson-1" ? row?.moduleProgress?.["dui-lesson-5"] : undefined);
+    return { done: completed || Boolean(item?.isCompleted) || index < countOnly, rate: Math.floor(item?.completionRate ?? 0) };
+  });
+  const lessons = modules.map((module, index) => ({
+    id: module.id,
+    number: index + 1,
+    title: module.title.replace(/^\d+강\.\s*/, ""),
+    ...states[index],
+    open: index === 0 || states[index - 1].done,
+  }));
+  const isFamilyEducation = Boolean(getEnrollmentCourseDefinition(enrollment)?.categoryId?.startsWith("family-") || String(enrollment.courseId || "").startsWith("family-"));
+  return { enrollment, active: isEnrollmentActive(enrollment), courseId, modules, lessons, doneCount: states.filter((state) => state.done).length, progressRate, completed, isFamilyEducation };
 }
 
-function formatDuration(seconds: number) {
-  const safeSeconds = Math.max(0, Math.floor(seconds));
-  const hours = Math.floor(safeSeconds / 3600);
-  const minutes = Math.floor((safeSeconds % 3600) / 60);
-  const remainingSeconds = safeSeconds % 60;
-
-  if (hours > 0) {
-    return `${hours}시간 ${minutes}분 ${remainingSeconds}초`;
-  }
-
-  if (minutes > 0) {
-    return `${minutes}분 ${remainingSeconds}초`;
-  }
-
-  return `${remainingSeconds}초`;
-}
-
-function formatDurationOrPending(seconds?: number | null) {
-  if (!seconds || seconds <= 0) {
-    return "영상 로딩 후 표시";
-  }
-
-  return formatDuration(seconds);
-}
-
-function formatProgressTime(currentSeconds: number, durationSeconds: number) {
-  return (
-    formatDuration(currentSeconds) +
-    " / " +
-    formatDurationOrPending(durationSeconds)
-  );
-}
 
 export default function DashboardPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [progress, setProgress] = useState<ProgressRecord | null>(null);
+  const [recordState, setRecordState] = useState<"loading" | "ready" | "failed">("loading");
+  const [uid, setUid] = useState("");
+  const [accountCreatedAt, setAccountCreatedAt] = useState<string>();
+  const [documentPolicy, setDocumentPolicy] = useState("");
   const [progressRows, setProgressRows] = useState<ProgressRecord[]>([]);
   const [certificates, setCertificates] = useState<CertificateRecord[]>([]);
   const [enrollments, setEnrollments] = useState<EnrollmentListItem[]>([]);
   const [memberName, setMemberName] = useState("");
-  const [hasActiveEnrollment, setHasActiveEnrollment] = useState(false);
   const [adminPreview, setAdminPreview] = useState(false);
   const [counselingStatus, setCounselingStatus] = useState<string | null>(null);
   const [dailyReflectionEligible, setDailyReflectionEligible] = useState(false);
@@ -609,7 +561,6 @@ export default function DashboardPage() {
           await new Promise((resolve) => window.setTimeout(resolve, 500));
           enrollments = await getVerifiedActiveUserEnrollments(user);
         }
-        const activeEnrollment = enrollments.some(isEnrollmentActive);
 
         if (cancelled) {
           return;
@@ -617,54 +568,66 @@ export default function DashboardPage() {
 
         setAdminPreview(isAdmin);
         setMemberName(String(user.displayName || "").trim());
-        setHasActiveEnrollment(activeEnrollment);
+        setUid(user.uid);
+        setAccountCreatedAt(user.metadata.creationTime);
         setEnrollments(enrollments as EnrollmentListItem[]);
         setLoading(false);
 
-        const hasCounseling = enrollments.some(
-          (enrollment) =>
-            isEnrollmentActive(enrollment) &&
-            [
-              enrollment.productId,
-              enrollment.includedByProductId,
-              enrollment.includedWithProductId,
-            ].some((id) => isCounselingProductId(String(id || ""))),
-        );
-        if (hasCounseling && paymentConfig.confirmUrl) {
-          const counselingBase = paymentConfig.confirmUrl.replace(
-            /\/api\/payments\/confirm$/,
-            "",
+        void getUserProfile(user.uid)
+          .then((profile) => {
+            if (cancelled || !profile) return;
+            setMemberName((current) => getUserDisplayName(profile) || current);
+            setDocumentPolicy(String((profile as { documentEligibilityPolicy?: string }).documentEligibilityPolicy || ""));
+          })
+          .catch((profileError) => logFirestoreFailure("getDoc", "users/<uid>", profileError));
+
+        const loadCounseling = async () => {
+          const hasCounseling = enrollments.some(
+            (enrollment) =>
+              isEnrollmentActive(enrollment) &&
+              [
+                enrollment.productId,
+                enrollment.includedByProductId,
+                enrollment.includedWithProductId,
+              ].some((id) => isCounselingProductId(String(id || ""))),
           );
-          const counselingResponse = await fetch(
-            counselingBase + "/api/counseling/me",
-            {
-              headers: { Authorization: `Bearer ${await user.getIdToken()}` },
-              cache: "no-store",
-            },
-          ).catch(() => null);
-          if (counselingResponse?.ok) {
-            const counselingData = await counselingResponse.json();
-            if (!cancelled)
-              setCounselingStatus(
-                counselingData.request?.status || "method_required",
-              );
+          if (hasCounseling && paymentConfig.confirmUrl) {
+            const counselingBase = paymentConfig.confirmUrl.replace(
+              /\/api\/payments\/confirm$/,
+              "",
+            );
+            const counselingResponse = await fetch(
+              counselingBase + "/api/counseling/me",
+              {
+                headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+                cache: "no-store",
+              },
+            ).catch(() => null);
+            if (counselingResponse?.ok) {
+              const counselingData = await counselingResponse.json();
+              if (!cancelled)
+                setCounselingStatus(
+                  counselingData.request?.status || "method_required",
+                );
+            }
+            const reflectionResponse = await fetch(
+              counselingBase + "/api/daily-reflections",
+              {
+                headers: { Authorization: `Bearer ${await user.getIdToken()}` },
+                cache: "no-store",
+              },
+            ).catch(() => null);
+            if (reflectionResponse?.ok) {
+              const reflectionData = await reflectionResponse.json();
+              if (!cancelled)
+                setDailyReflectionEligible(Boolean(reflectionData.eligible));
+            }
           }
-          const reflectionResponse = await fetch(
-            counselingBase + "/api/daily-reflections",
-            {
-              headers: { Authorization: `Bearer ${await user.getIdToken()}` },
-              cache: "no-store",
-            },
-          ).catch(() => null);
-          if (reflectionResponse?.ok) {
-            const reflectionData = await reflectionResponse.json();
-            if (!cancelled)
-              setDailyReflectionEligible(Boolean(reflectionData.eligible));
-          }
-        }
+        };
+        void loadCounseling().catch((counselingError) => console.error("[dashboard:counseling]", counselingError));
 
         const targetCourseIds = new Set(
-          enrollments.map(getEnrollmentCertificateCourseId),
+          enrollments.flatMap((enrollment) => [getEnrollmentCertificateCourseId(enrollment), resolveCourseId(getCourseRoomCourseId(enrollment))]),
         );
         const [
           progressSnapshotResult,
@@ -724,7 +687,8 @@ export default function DashboardPage() {
                 (row as CertificateRecord & { courseId?: string }).courseId ||
                   "",
               );
-              if (!courseId || targetCourseIds.has(courseId)) {
+              // Documents that come with an advanced course carry another course ID.
+              if (!courseId || targetCourseIds.has(courseId) || courseId === defaultCourse.id || courseId === "legal-compliance-awareness-basic") {
                 certificateIds.add(doc.id);
                 newCertificates.push(row);
               }
@@ -732,16 +696,17 @@ export default function DashboardPage() {
           },
         );
 
-        setProgressRows((current) => [...current, ...newProgressRows]);
-        setCertificates((current) => [...current, ...newCertificates]);
-        setProgress(newProgressRows[0] || null);
+        if (cancelled) return;
+        setProgressRows(newProgressRows);
+        setCertificates(newCertificates);
+        setRecordState(progressSnapshotResult.status === "fulfilled" && progressSnapshotResult.value ? "ready" : "failed");
       } catch (loadError) {
         console.error(loadError);
         if (!cancelled) {
           const message = loadError instanceof Error ? loadError.message : "";
           if (message === "AUTH_LOGIN_REQUIRED") {
             router.replace("/login?next=/dashboard");
-            setError("로그인한 회원만 내 수강현황을 확인할 수 있습니다.");
+            setError("로그인한 회원만 내 강의실을 볼 수 있습니다.");
             return;
           }
 
@@ -786,7 +751,6 @@ export default function DashboardPage() {
         getDashboardEnrollmentPriority(a) - getDashboardEnrollmentPriority(b)
       );
     });
-  const primaryEnrollment = getPrimaryDashboardEnrollment(displayEnrollments);
   const counselingEnrollment = enrollments.find(
     (enrollment) =>
       isEnrollmentActive(enrollment) &&
@@ -796,1000 +760,164 @@ export default function DashboardPage() {
         enrollment.includedWithProductId,
       ].some((id) => isCounselingProductId(String(id || ""))),
   );
-  const primaryCourseId = primaryEnrollment
-    ? getCourseRoomCourseId(primaryEnrollment)
-    : defaultCourse.id;
-  const primaryCertificateCourseId = primaryEnrollment
-    ? getEnrollmentCertificateCourseId(primaryEnrollment)
-    : defaultCourse.id;
-  const primaryCourseTitle = getEnrollmentDisplayTitle(primaryEnrollment);
-  const primaryCourseModules = getCourseModules(primaryCourseId);
-  const primaryCourseRoomHref = loading
-    ? "#"
-    : "/course-room/?v=202607181430&courseId=" +
-      encodeURIComponent(primaryCourseId);
-  const selectedProgress =
-    progressRows.find((row) =>
-      [
-        primaryCourseId,
-        primaryEnrollment?.courseId,
-        primaryCertificateCourseId,
-      ].includes(row.courseId),
-    ) ||
-    (progress &&
-    [
-      primaryCourseId,
-      primaryEnrollment?.courseId,
-      primaryCertificateCourseId,
-    ].includes(progress.courseId)
-      ? progress
-      : null);
-
-  const progressSummary = useMemo(() => {
-    const durationSeconds = Math.max(selectedProgress?.durationSeconds ?? 0, 0);
-    const watchedSeconds = Math.min(
-      selectedProgress?.watchedSeconds ?? 0,
-      durationSeconds,
-    );
-    const remainingSeconds =
-      durationSeconds > 0
-        ? Math.max(
-            selectedProgress?.remainingSeconds ??
-              durationSeconds - watchedSeconds,
-            0,
-          )
-        : 0;
-    const fallbackCompletionRate = primaryEnrollment?.progress ?? 0;
-    const completionRate =
-      selectedProgress?.completionRate ??
-      (durationSeconds > 0
-        ? Math.floor((watchedSeconds / durationSeconds) * 100)
-        : fallbackCompletionRate);
-    const completedModuleCount =
-      selectedProgress?.completedModuleCount ??
-      primaryEnrollment?.completedLessons ??
-      Object.values(selectedProgress?.moduleProgress ?? {}).filter(
-        (item) => item.isCompleted,
-      ).length;
-    const totalModuleCount =
-      selectedProgress?.totalModuleCount ??
-      primaryEnrollment?.totalLessons ??
-      primaryCourseModules.length;
-    const moduleEntries = primaryCourseModules.map((module, index) => ({
-      module,
-      index,
-      item: selectedProgress?.moduleProgress?.[module.id],
-    }));
-    const lastWatched = moduleEntries
-      .filter(
-        (entry) =>
-          (entry.item?.lastPlaybackPositionSeconds ??
-            entry.item?.watchedSeconds ??
-            0) > 0,
-      )
-      .sort(
-        (a, b) =>
-          (b.item?.lastPlaybackPositionSeconds ?? b.item?.watchedSeconds ?? 0) -
-          (a.item?.lastPlaybackPositionSeconds ?? a.item?.watchedSeconds ?? 0),
-      )[0];
-    const isCompleted = Boolean(
-      selectedProgress?.isCompleted || completionRate >= 100,
-    );
-    const statusLabel = isCompleted
-      ? "전체 수료 완료"
-      : completionRate >= 80
-        ? "곧 전체 수료"
-        : "수강 진행 중";
-
-    return {
-      durationSeconds,
-      watchedSeconds,
-      remainingSeconds,
-      completionRate,
-      completedModuleCount,
-      totalModuleCount,
-      statusLabel,
-      isCompleted,
-      moduleProgress: selectedProgress?.moduleProgress ?? {},
-      lastLessonLabel: lastWatched
-        ? String(lastWatched.index + 1) +
-          "강 " +
-          lastWatched.module.title.replace(/^\d+강\.\s*/, "")
-        : "시청 기록 없음",
-      lastLessonTime:
-        lastWatched?.item?.lastPlaybackPositionSeconds ??
-        lastWatched?.item?.watchedSeconds ??
-        0,
-      certificateAvailable: isCompleted,
-    };
-  }, [selectedProgress, primaryEnrollment, primaryCourseModules]);
-
-  const advancedEnrollmentRecord = displayEnrollments.find(
-    (enrollment) =>
-      isEnrollmentActive(enrollment) &&
-      isAdvancedEquivalentEnrollment(enrollment),
-  );
-  const documentsUnlocked =
-    adminPreview ||
-    displayEnrollments.some((enrollment) => isEnrollmentActive(enrollment));
-  const hasAdvancedCertificateAccess = Boolean(
-    advancedEnrollmentRecord || adminPreview,
-  );
-  const advancedCertificateCourseId = advancedEnrollmentRecord ? getEnrollmentCertificateCourseId(advancedEnrollmentRecord) : DUI_CBT_ADVANCED_COURSE_ID;
-  const advancedCbtDocumentCourseId = advancedCertificateCourseId === defaultCourse.id ? DUI_CBT_ADVANCED_COURSE_ID : advancedCertificateCourseId;
-  const advancedBaseCertificateCourseId =
-    advancedCbtDocumentCourseId === DUI_CBT_ADVANCED_COURSE_ID
-      ? defaultCourse.id
-      : advancedCertificateCourseId;
-  const showLegalComplianceCertificateLink =
-    !advancedCertificateCourseId.includes("legal-compliance-awareness");
-  const documentFormEnrollments = displayEnrollments.filter((enrollment) => {
-    const courseId = String(
-      enrollment.courseId || enrollment.canonicalCourseId || "",
-    );
-    return (
-      isEnrollmentActive(enrollment) &&
-      !courseId.startsWith("family-") &&
-      isPreventionDocumentsEnrollment(enrollment)
-    );
-  });
-  const hasDocumentFormsAccess =
-    adminPreview || documentFormEnrollments.length > 0;
-  const primaryDocumentCourseId =
-    documentFormEnrollments[0]?.courseId || defaultCourse.id;
-  const primaryDocuments = documentFormEnrollments[0]
-    ? getPreventionDocumentsForEnrollment(documentFormEnrollments[0])
-    : getPreventionDocumentsForCourse(primaryDocumentCourseId);
-  const primaryDocumentHref = primaryDocuments[0]
-    ? "/prevention-documents?type=" +
-      encodeURIComponent(primaryDocuments[0].id) +
-      "&courseId=" +
-      encodeURIComponent(primaryDocumentCourseId)
-    : "/prevention-documents";
-  const dashboardDocumentEntries = (
-    documentFormEnrollments.length
-      ? documentFormEnrollments
-      : [
-          {
-            courseId: defaultCourse.id,
-            courseTitle: defaultCourse.title,
-          } as EnrollmentRecord,
-        ]
-  ).flatMap((enrollment) =>
-    getPreventionDocumentsForEnrollment(enrollment).map((document) => ({
-      document,
-      enrollment,
-    })),
-  );
+  const counselingNotRequested = counselingStatus === null || counselingStatus === "method_required" || counselingStatus === "written_draft";
+  const rooms = displayEnrollments.map((enrollment) => buildRoom(enrollment, progressRows, accountCreatedAt));
+  // One yellow button on the screen: the first course that still has lessons.
+  const mainRoom = rooms.find((room) => room.active && !room.completed) || null;
+  const shownCertificateIds = new Set<string>();
 
   return (
-    <main className="min-h-screen bg-[radial-gradient(circle_at_top,rgba(211,173,98,0.14),transparent_22%),linear-gradient(180deg,#09111d_0%,#0d1728_32%,#eef3f8_32%,#f4f7fb_100%)] px-4 py-10 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-7xl rounded-[1.5rem] border border-[#d7deea] bg-white p-4 shadow-[0_30px_80px_rgba(15,23,42,0.14)] sm:rounded-[2rem] sm:p-6 lg:p-8">
-        <div className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#9b7a38]">
-              My Course
-            </p>
-            <h1 className="mt-4 break-keep text-3xl font-semibold tracking-[-0.03em] text-[#0f172a] sm:text-5xl sm:tracking-[-0.04em]">
-              내 수강현황과 발급 문서 확인
-            </h1>
-            <p className="mt-4 max-w-3xl text-sm leading-8 text-slate-600">
-              강의별 진도, 누적 수강 시간, 남은 시간, 발급 문서를 한 곳에서
-              확인합니다.
-            </p>
-            <p className="mt-4 max-w-4xl rounded-2xl border-4 border-amber-400 bg-amber-100 px-5 py-4 text-base font-black leading-8 text-amber-950 shadow-[0_16px_36px_rgba(245,158,11,0.22)] sm:text-lg sm:leading-9">
-              수강목록이 모두 표시될 때까지 잠시만 기다려주시기 바랍니다.
-            </p>
-            <p className="mt-3 max-w-4xl break-words rounded-xl border-2 border-rose-200 bg-rose-50 px-4 py-3 text-[13px] font-bold leading-6 text-rose-900 sm:rounded-2xl sm:px-5 sm:py-4 sm:text-sm sm:leading-7">
-              출력서류에 생년월일이 미표시되는 경우 마이페이지-회원정보 변경에서
-              생년월일을 입력하여 주시기 바랍니다.
-            </p>
-          </div>
-          <div className="w-full lg:w-auto">
-            <Link
-              href="/login"
-              style={{
-                backgroundColor: "#10213f",
-                color: "#ffffff",
-                border: "2px solid #10213f",
-                fontWeight: 900,
-                boxShadow: "0 14px 28px rgba(16, 33, 63, 0.24)",
-              }}
-              className={buttonClass(
-                "primary",
-                "md",
-                "w-full rounded-2xl px-6 font-black !text-white hover:!text-white",
-              )}
-            >
-              회원정보 변경
-            </Link>
-          </div>
+    <main className={styles.flow}>
+      <div className={styles.wide}>
+        <div className={styles.topLine}>
+          <h1>내 강의실</h1>
+          <Link href="/login/" className={styles.link}>내 정보 보기</Link>
         </div>
-        <section
-          aria-label="대시보드 빠른 실행"
-          className="sticky top-[72px] z-30 mt-6 rounded-2xl border-4 border-[#111827] bg-white p-4 text-slate-950 shadow-[0_28px_70px_rgba(15,23,42,0.34)] sm:p-5"
-        >
-          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <p className="text-xs font-black uppercase tracking-[0.18em] text-[#10213f]">
-                Dashboard Quick Actions
-              </p>
-              <h2 className="mt-1 text-2xl font-black leading-tight text-slate-950 sm:text-3xl">
-                강의 목록과 서류 인쇄를 여기서 바로 실행하세요
-              </h2>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:min-w-[560px]">
-              <Link
-                href={primaryCourseRoomHref}
-                className="group flex min-h-20 items-center gap-4 rounded-2xl border-4 border-[#10213f] bg-[#10213f] px-5 py-4 text-left !text-white shadow-[0_18px_36px_rgba(16,33,63,0.28)] transition hover:-translate-y-0.5 hover:bg-[#173968] hover:!text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200"
-              >
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-base font-black text-[#10213f]">
-                  01
-                </span>
-                <span className="min-w-0">
-                  <span className="block text-xl font-black leading-tight !text-white">
-                    강의 목록 보기
-                  </span>
-                  <span className="mt-1 block text-sm font-bold !text-white/80">
-                    {loading ? "수강권 확인 후 이동" : "수강실로 이동"}
-                  </span>
-                </span>
-              </Link>
-              {documentsUnlocked && hasDocumentFormsAccess ? (
-                <Link
-                  href={primaryDocumentHref}
-                  className="group flex min-h-20 items-center gap-4 rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-5 py-4 text-left text-[#111827] shadow-[0_18px_36px_rgba(255,221,0,0.36)] transition hover:-translate-y-0.5 hover:bg-[#ffd000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#111827] text-base font-black text-[#ffdd00]">
-                    02
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xl font-black leading-tight">
-                      서류 인쇄하기
-                    </span>
-                    <span className="mt-1 block text-sm font-bold text-slate-800">
-                      재발방지 작성자료 열기
-                    </span>
-                  </span>
-                </Link>
-              ) : (
-                <div className="flex min-h-20 items-center gap-4 rounded-2xl border-2 border-slate-300 bg-slate-100 px-5 py-4 text-left text-slate-500">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-slate-300 text-base font-black text-slate-600">
-                    02
-                  </span>
-                  <span className="min-w-0">
-                    <span className="block text-xl font-black leading-tight">
-                      서류 인쇄
-                    </span>
-                    <span className="mt-1 block text-sm font-bold">
-                      해당 과정 수강권 결제 후 이용할 수 있습니다.
-                    </span>
-                  </span>
-                </div>
-              )}
-            </div>
+        {memberName ? <p className={styles.lead}>{memberName}님, 듣던 곳부터 이어서 들으면 됩니다.</p> : null}
+        {adminPreview ? <p className={styles.noticeBox}>관리자 계정은 모든 강의를 볼 수 있습니다.</p> : null}
+        {loading ? <p className={styles.noticeBox} role="status">수강 중인 교육을 불러오고 있습니다. 잠시만 기다려 주세요.</p> : null}
+        {error ? (
+          <div className={styles.errorBox} role="alert">
+            <p>{error}</p>
+            <button type="button" className={styles.smallButton} onClick={() => window.location.reload()}>다시 불러오기</button>
           </div>
-        </section>
+        ) : null}
+        {!loading && !error && recordState === "failed" ? <p className={styles.errorBox} role="alert">수강 기록을 불러오지 못했습니다. 기록은 그대로 남아 있습니다. 인터넷을 확인하고 새로고침해 주세요.</p> : null}
 
-        {loading ? (
-          <section className="mt-8 rounded-[1.5rem] border-4 border-amber-400 bg-amber-100 p-6 text-center shadow-[0_18px_44px_rgba(245,158,11,0.24)]">
-            <p className="text-2xl font-black leading-8 text-amber-950 sm:text-3xl">
-              수강현황을 불러오는 중입니다.
-            </p>
-            <p className="mt-3 text-base font-bold leading-7 text-amber-900">
-              심화이수과정 수강권 확인이 끝날 때까지 강의 목록 버튼을 누르지
-              말고 잠시만 기다려 주세요.
-            </p>
+        {!loading && !error && !displayEnrollments.some(isEnrollmentActive) ? (
+          <section className={styles.card}>
+            <h2>지금 들을 수 있는 교육이 없습니다</h2>
+            <p className={styles.lead}>입금 확인을 기다리는 중이라면 확인이 끝난 뒤 이곳에 나옵니다.</p>
+            <div className={styles.actions}>
+              <Link href="/courses/" className={styles.yellowButton}>교육 고르기</Link>
+            </div>
           </section>
         ) : null}
-        {error ? <p className="mt-8 text-sm text-[#f2a39b]">{error}</p> : null}
 
-        {!loading && !error && adminPreview ? (
-          <p className="mt-6 rounded-[1.25rem] border border-indigo-200 bg-indigo-50 px-5 py-4 text-sm font-semibold text-indigo-900">
-            관리자 계정으로 접속 중입니다. 전체 과정을 확인할 수 있습니다.
-          </p>
-        ) : null}
-
-        {!loading && !error ? (
-          <section id="counseling-status" className="mt-8 scroll-mt-24 rounded-[1.5rem] border-2 border-[#173968] bg-blue-50 p-5 sm:p-6">
-            <p className="text-sm font-black text-[#173968]">
-              심리상담 종합과정
-            </p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">
-              심리상담 요청
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700">
-              심리상담 종합과정에 포함된 상담을 요청할 수 있습니다.
-            </p>
-            {counselingEnrollment ? (
-              counselingStatus === "method_required" ||
-              counselingStatus === "written_draft" ||
-              counselingStatus === null ? (
-                <p className="mt-3 rounded-xl border border-amber-300 bg-amber-100 p-4 text-sm font-black leading-6 text-amber-950">
-                  심리상담 신청이 아직 완료되지 않았습니다. 서면 또는 유선상담 중
-                  원하는 방식을 선택해 신청을 완료해 주세요.
-                </p>
+        {!loading && !error ? rooms.map((room) => {
+          const { enrollment, active, completed, modules, lessons, doneCount, progressRate, isFamilyEducation } = room;
+          const remaining = Math.max(modules.length - doneCount, 0);
+          const familyPlanId = String(enrollment.planId || "");
+          const familyProductId = String(enrollment.productId || "");
+          const isDirectFamilyCertificatePlan = isFamilyEducation && (familyPlanId === "family-basic" || familyPlanId === "family-practice" || familyProductId.endsWith("-basic") || familyProductId.endsWith("-practice"));
+          const certificateOpen = !isFamilyEducation || completed || isDirectFamilyCertificatePlan;
+          const lock = certificateOpen
+            ? getCertificateLock({ purchasedAt: toDate(enrollment.purchasedAt), completed: completed || adminPreview, remainingLessons: remaining, progressRate, policy: documentPolicy })
+            : `${remaining}강 남음`;
+          const documents = active ? getEnrollmentDocumentActions(enrollment) : [];
+          const expiresAt = toDate(enrollment.expiresAt);
+          const daysLeft = expiresAt ? Math.ceil((expiresAt.getTime() - Date.now()) / 86_400_000) : null;
+          const next = lessons.find((lesson) => !lesson.done);
+          const roomHref = "/course-room/?v=202607181430&courseId=" + encodeURIComponent(room.courseId);
+          const ready = recordState !== "loading";
+          return (
+            <article key={(enrollment.id || enrollment.courseId) + (enrollment.paymentId || enrollment.orderId || "")} className={styles.card}>
+              <h2>{getEnrollmentDisplayTitle(enrollment)}</h2>
+              {enrollment.includedByProductId ? <p className={styles.small}>종합과정 포함 강의</p> : null}
+              {!active ? (
+                <>
+                  <p className={styles.lead}>{getEnrollmentStatusLabel(enrollment)} 상태라 강의를 들을 수 없습니다.</p>
+                  <div className={styles.buttonPair}><Link href={getCourseApplyHref(enrollment.courseId)} className={styles.smallButton}>다시 신청하기</Link></div>
+                </>
               ) : (
-                <p className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm font-black leading-6 text-blue-950">
-                  현재 상담 진행상태: {({ submitted: "상담 신청 완료", reviewing: "상담사 검토 중", followup_requested: "추가 상담 필요", followup_answered: "추가 답변 완료", phone_scheduling: "유선상담 일정 조율 중", phone_confirmation: "유선 확인 필요", completed: "상담 진행 완료", documents_preparing: "상담문서 작성 중", documents_emailed: "상담문서 제공 완료" } as Record<string, string>)[counselingStatus] || counselingStatus}
-                </p>
-              )
-            ) : null}
-            {counselingEnrollment ? (
-              <Link
-                href="/counseling"
-                className="mt-4 inline-flex min-h-12 items-center rounded-xl bg-[#173968] px-5 font-black text-white"
-              >
-                {counselingStatus === "method_required" || counselingStatus === "written_draft" || counselingStatus === null ? "심리상담 신청하기 →" : "심리상담 요청 및 현황"}
-              </Link>
-            ) : (
-              <p className="mt-4 rounded-xl bg-white p-4 text-sm font-bold text-slate-600">
-                대상 과정의 유효한 수강권이 있을 때 이용할 수 있습니다.
-              </p>
-            )}
+                <>
+                  {ready ? (
+                    <>
+                      <p className={styles.lead}>
+                        {completed ? `${modules.length}강을 모두 들었어요. 이제 수료증을 뽑을 수 있습니다.`
+                          : doneCount ? `${modules.length}강 중 ${doneCount}강을 들었어요. ${remaining}강 남았습니다.`
+                            : `모두 ${modules.length}강입니다. 1강부터 들으면 됩니다.`}
+                      </p>
+                      <div className={styles.bar} role="progressbar" aria-label="들은 강의" aria-valuemin={0} aria-valuemax={modules.length} aria-valuenow={doneCount} aria-valuetext={`${modules.length}강 중 ${doneCount}강`}><span style={{ width: `${modules.length ? (doneCount / modules.length) * 100 : 0}%` }} /></div>
+                    </>
+                  ) : <p className={styles.lead} role="status">수강 기록을 불러오고 있습니다.</p>}
+                  {expiresAt && daysLeft !== null ? <p className={styles.hint}>{formatDateOnly(expiresAt)}까지 들을 수 있습니다{daysLeft <= 90 ? ` (${daysLeft}일 남음)` : ""}.</p> : null}
+                  {isFamilyEducation ? <FamilyInfoEditor enrollment={enrollment} memberName={memberName} /> : null}
+                  <div className={styles.roomGrid}>
+                    <section aria-label="강의">
+                      <Link href={roomHref + (next ? "&lesson=" + encodeURIComponent(next.id) : "")} className={room === mainRoom ? styles.yellowButton : styles.outlineButton}>
+                        {completed || !next ? "강의 다시 보기" : `${next.number}강 ${next.rate > 0 || doneCount > 0 ? "이어서 듣기" : "듣기"}`}
+                      </Link>
+                      <h3 className={styles.section}>강의 목록</h3>
+                      <ul className={styles.rows}>
+                        {lessons.map((lesson) => {
+                          const text = <><span>{lesson.number}강. {lesson.title}</span><span className={styles.state} data-done={lesson.done}>{!ready ? "" : lesson.done ? "✓ 다 들었어요" : lesson.rate > 0 ? `${lesson.rate}% 들었어요` : lesson.open ? "아직 안 들었어요" : "앞 강의 먼저"}</span></>;
+                          return <li key={lesson.id}>{lesson.open ? <Link className={styles.row} href={roomHref + "&lesson=" + encodeURIComponent(lesson.id)}>{text}</Link> : <div className={styles.row}>{text}</div>}</li>;
+                        })}
+                      </ul>
+                    </section>
+                    <section aria-label="내 서류" id={"documents-" + room.courseId}>
+                      <h3>내 서류</h3>
+                      <p className={styles.small}>계획서와 서약서 등 직접 쓰는 서류는 결제 후 바로 쓰고 뽑을 수 있습니다. 수료증은 강의를 모두 들으면 나옵니다.</p>
+                      <ul className={styles.rows}>
+                        {documents.map((document) => {
+                          const certificateId = document.certificate ? uid + "_" + document.certificate.courseId + (document.certificate.documentType === "completion" ? "" : "_" + document.certificate.documentType) : "";
+                          const issued = Boolean(certificateId && certificates.some((certificate) => certificate.id === certificateId));
+                          if (issued) shownCertificateIds.add(certificateId);
+                          const locked = document.certificate && !issued ? lock : null;
+                          return (
+                            <li key={document.key}>
+                              <div className={styles.row}>
+                                <span>{document.title}</span>
+                                {document.certificate && !ready ? <span className={styles.state}>확인 중</span>
+                                  : locked ? <span className={styles.state}>{locked}</span>
+                                    : <Link href={document.href} className={styles.rowButton} aria-label={document.title + (document.certificate ? " 인쇄하기" : " 쓰기")}>{document.certificate ? "인쇄하기" : "쓰기"}</Link>}
+                              </div>
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </section>
+                  </div>
+                </>
+              )}
+            </article>
+          );
+        }) : null}
+
+        {!loading && !error && counselingEnrollment ? (
+          <section id="counseling-status" className={styles.card}>
+            <h2>심리상담</h2>
+            <p className={styles.lead}>
+              {counselingNotRequested
+                ? "심리상담 신청이 아직 완료되지 않았습니다. 글로 하는 상담과 전화 상담 중에서 고르면 됩니다."
+                : "지금 상태: " + (COUNSELING_STATUS[counselingStatus || ""] || counselingStatus)}
+            </p>
+            <p className={styles.small}>상담의견서와 기관탄원서는 상담과 검토가 끝난 뒤에 나옵니다.</p>
+            <div className={styles.buttonPair}>
+              <Link href="/counseling" className={styles.blueButton}>{counselingNotRequested ? "심리상담 신청하기 →" : "상담 진행 상태 보기"}</Link>
+            </div>
           </section>
         ) : null}
 
         {!loading && !error && counselingEnrollment && dailyReflectionEligible ? (
-          <section className="mt-8 rounded-[1.5rem] border-2 border-[#D4B174] bg-[#FFF9EC] p-5 sm:p-6">
-            <p className="text-sm font-black text-[#7A5A24]">심리상담 종합과정 전용</p>
-            <h2 className="mt-1 text-2xl font-black text-slate-950">재범방지 실천·성찰 일일기록</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-7 text-slate-700">실제 경험과 위험요인, 예방행동, 성찰 및 다음 실천계획을 직접 기록합니다. 기록은 언제든 추가할 수 있고, 각 기록은 최초 저장일부터 3년간 보관됩니다.</p>
-            <p className="mt-2 text-sm font-bold text-rose-700">보관기간이 끝나기 전에 필요한 기록을 PDF로 저장해 주세요.</p>
-            <Link href="/dashboard/daily-reflection" className="mt-5 inline-flex min-h-12 items-center rounded-xl bg-[#173968] px-5 font-black text-white">재범방지 실천·성찰 일일기록 작성 →</Link>
+          <section className={styles.card}>
+            <h2>재범방지 실천·성찰 일일기록</h2>
+            <p className={styles.lead}>겪은 일과 위험했던 순간, 다음에 할 일을 날마다 적습니다. 보관 기간이 끝나기 전에 필요한 기록을 PDF로 저장해 주세요.</p>
+            <div className={styles.buttonPair}><Link href="/dashboard/daily-reflection" className={styles.blueButton}>일일기록 쓰기</Link></div>
           </section>
         ) : null}
 
-        {!loading && !error ? (
-          <section className="mt-8 rounded-[1.5rem] border border-slate-200 bg-slate-50 p-5">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-sm font-semibold text-[#274690]">
-                  내 수강권
-                </p>
-                <h2 className="mt-1 text-2xl font-bold text-slate-950">
-                  수강권 목록
-                </h2>
-              </div>
-              <Link
-                href="/courses/apply/"
-                style={{
-                  backgroundColor: "#10213f",
-                  color: "#ffffff",
-                  border: "2px solid #10213f",
-                  boxShadow: "0 10px 24px rgba(16,33,63,0.24)",
-                }}
-                className={buttonClass(
-                  "primary",
-                  "sm",
-                  "rounded-full px-5 font-black",
-                )}
-              >
-                강의 구매하러 가기
-              </Link>
-            </div>
-            {adminPreview ? (
-              <p className="mt-4 rounded-xl border border-indigo-200 bg-indigo-50 p-4 text-sm font-semibold text-indigo-900">
-                관리자 계정은 모든 강의 접근이 가능합니다.
-              </p>
-            ) : null}
-            {!adminPreview && enrollments.length === 0 ? (
-              <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-white p-5 text-sm text-slate-700">
-                <p className="font-semibold text-slate-950">
-                  현재 이용 가능한 수강권이 없습니다.
-                </p>
-                <Link
-                  href="/courses/apply/"
-                  style={{
-                    backgroundColor: "#10213f",
-                    color: "#ffffff",
-                    border: "2px solid #10213f",
-                    boxShadow: "0 10px 24px rgba(16,33,63,0.24)",
-                  }}
-                  className={buttonClass(
-                    "primary",
-                    "sm",
-                    "mt-4 rounded-full px-5 font-black",
-                  )}
-                >
-                  강의 구매하러 가기
-                </Link>
-              </div>
-            ) : null}
-            {displayEnrollments.length ? (
-              <div className="mt-4 grid gap-3 md:grid-cols-2">
-                {displayEnrollments.map((enrollment) => {
-                  const active = isEnrollmentActive(enrollment);
-                  const course = getEnrollmentCourseDefinition(enrollment);
-                  const isFamilyEducation = Boolean(
-                    course?.categoryId?.startsWith("family-") ||
-                      String(enrollment.courseId || "").startsWith("family-"),
-                  );
-                  const enrollmentCourseId = getCourseRoomCourseId(enrollment);
-                  const enrollmentProgress = progressRows.find(
-                    (row) =>
-                      row.courseId === enrollmentCourseId ||
-                      row.courseId === enrollment.courseId ||
-                      row.courseId === enrollment.canonicalCourseId,
-                  );
-                  const progressRate = Math.max(
-                    enrollment.progress ?? 0,
-                    enrollmentProgress?.completionRate ?? 0,
-                    enrollment.courseId === defaultCourse.id
-                      ? progressSummary.completionRate
-                      : 0,
-                  );
-                  const completed =
-                    progressRate >= 100 ||
-                    Boolean(enrollmentProgress?.isCompleted) ||
-                    (enrollment.courseId === defaultCourse.id &&
-                      progressSummary.isCompleted);
-                  const familyPlanId = String(enrollment.planId || "");
-                  const familyProductId = String(enrollment.productId || "");
-                  const isDirectFamilyCertificatePlan = isFamilyEducation && (familyPlanId === "family-basic" || familyPlanId === "family-practice" || familyProductId.endsWith("-basic") || familyProductId.endsWith("-practice"));
-                  const includedByProductId = String(
-                    enrollment.includedByProductId || "",
-                  );
-                  return (
-                    <article
-                      key={
-                        (enrollment.id || enrollment.courseId) +
-                        (enrollment.paymentId || enrollment.orderId || "")
-                      }
-                      className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-700"
-                    >
-                      <div className="flex items-start justify-between gap-3">
-                        <div>
-                          <p
-                            className={`mb-1 text-xs font-black ${isFamilyEducation ? "text-[#2457C5]" : "text-slate-500"}`}
-                          >
-                            {isFamilyEducation ? "가족교육" : "나의 교육"}
-                          </p>
-                          <p className="font-bold text-slate-950">
-                            {String(
-                              getEnrollmentDisplayTitle(enrollment),
-                            )}
-                          </p>
-                          <p className="mt-1 text-xs text-slate-500">
-                            {includedByProductId
-                              ? "종합과정 포함 강의"
-                              : enrollment.productId === "basic"
-                                ? "기본형 수강권"
-                                : enrollment.productTitle ||
-                                  enrollment.productId ||
-                                  "수강권"}
-                          </p>
-                        </div>
-                        <span
-                          className={
-                            active
-                              ? "rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-700"
-                              : "rounded-full bg-slate-200 px-3 py-1 text-xs font-bold text-slate-600"
-                          }
-                        >
-                          {getEnrollmentStatusLabel(enrollment)}
-                        </span>
-                      </div>
-                      {isFamilyEducation ? (
-                        <FamilyInfoEditor
-                          enrollment={enrollment}
-                          memberName={memberName}
-                        />
-                      ) : null}
-                      {(() => {
-                        const modules = getCourseModules(
-                          getCourseRoomCourseId(enrollment),
-                        );
-                        const documentActions = active
-                          ? getEnrollmentDocumentActions(
-                              enrollment,
-                              !isFamilyEducation || completed || isDirectFamilyCertificatePlan,
-                            )
-                          : [];
-                        return (
-                          <div className="mt-4 space-y-4">
-                            <div className="rounded-xl border border-slate-100 bg-slate-50 p-3">
-                              <p className="text-xs font-bold text-slate-600">
-                                수강 가능한 강의
-                              </p>
-                              <ol className="mt-2 space-y-1 text-xs font-semibold text-slate-800">
-                                {modules.map((module, index) => (
-                                  <li key={module.id}>
-                                    {index + 1}.{" "}
-                                    {module.title.replace(/^\d+강\.\s*/, "")}
-                                  </li>
-                                ))}
-                              </ol>
-                            </div>
-                            {documentActions.length ? (
-                              <div className="rounded-xl border border-[#d7deea] bg-[#f8fafc] p-3">
-                                <div className="flex items-center justify-between gap-3">
-                                  <p className="text-sm font-black text-slate-950">
-                                    서류 출력 및 저장
-                                  </p>
-                                  <span className="rounded-full bg-white px-3 py-1 text-xs font-black text-slate-500">
-                                    {documentActions.length}종
-                                  </span>
-                                </div>
-                                <div className="mt-3 grid gap-2">
-                                  {documentActions.map((document) => (
-                                    <div
-                                      key={document.key}
-                                      className={
-                                        "rounded-xl border p-3 " +
-                                        documentActionClass(document.tone)
-                                      }
-                                    >
-                                      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                                        <div className="min-w-0">
-                                          <p className="break-keep text-sm font-black">
-                                            {document.title}
-                                          </p>
-                                          <p className="mt-1 text-xs font-semibold opacity-75">
-                                            {document.description}
-                                          </p>
-                                        </div>
-                                        <div className="grid grid-cols-3 gap-1.5 sm:w-[210px]">
-                                          <Link
-                                            href={document.href}
-                                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-300 bg-white px-2 text-xs font-black text-slate-900 shadow-sm"
-                                          >
-                                            열기
-                                          </Link>
-                                          <Link
-                                            href={document.pdfHref}
-                                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-[#10213f] bg-[#10213f] px-2 text-xs font-black !text-white shadow-sm"
-                                          >
-                                            PDF
-                                          </Link>
-                                          <Link
-                                            href={document.printHref}
-                                            className="inline-flex min-h-10 items-center justify-center rounded-lg border border-slate-400 bg-white px-2 text-xs font-black text-slate-900 shadow-sm"
-                                          >
-                                            인쇄
-                                          </Link>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  ))}
-                                </div>
-                              </div>
-                            ) : null}
-                          </div>
-                        );
-                      })()}
-                      <dl className="mt-4 grid gap-2 text-xs sm:grid-cols-2">
-                        <div>
-                          <dt className="font-semibold text-slate-500">
-                            결제금액
-                          </dt>
-                          <dd className="mt-1 text-slate-900">
-                            {formatKrw(enrollment.amount)}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="font-semibold text-slate-500">
-                            진행률
-                          </dt>
-                          <dd className="mt-1 text-slate-900">
-                            {Math.floor(progressRate)}%
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="font-semibold text-slate-500">
-                            수강 시작
-                          </dt>
-                          <dd className="mt-1 text-slate-900">
-                            {formatDateOnly(
-                              enrollment.purchasedAt || enrollment.createdAt,
-                            )}
-                          </dd>
-                        </div>
-                        <div>
-                          <dt className="font-semibold text-slate-500">
-                            수강 만료
-                          </dt>
-                          <dd className="mt-1 text-slate-900">
-                            {formatDateOnly(enrollment.expiresAt)}
-                          </dd>
-                        </div>
-                      </dl>
-                      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        {active ? (
-                          <Link
-                            href={
-                              "/course-room/?v=202607181430&courseId=" +
-                              encodeURIComponent(
-                                getCourseRoomCourseId(enrollment),
-                              )
-                            }
-                            className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border-4 border-[#10213f] bg-[#10213f] px-6 py-4 text-base font-black !text-white shadow-[0_18px_38px_rgba(16,33,63,0.28)] transition hover:-translate-y-0.5 hover:bg-[#173968] hover:!text-white focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-200 sm:w-auto"
-                          >
-                            {getCourseRoomButtonLabel(progressRate, completed)}
-                          </Link>
-                        ) : (
-                          <Link
-                            href={getCourseApplyHref(enrollment.courseId)}
-                            className="inline-flex min-h-14 w-full items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black text-[#111827] shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8] sm:w-auto"
-                          >
-                            다시 구매하기
-                          </Link>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-            ) : null}
+        {!loading && !error && certificates.some((certificate) => !shownCertificateIds.has(certificate.id)) ? (
+          <section className={styles.card}>
+            <h2>이미 나온 다른 서류</h2>
+            <ul className={styles.rows}>
+              {certificates.filter((certificate) => !shownCertificateIds.has(certificate.id)).map((certificate) => (
+                <li key={certificate.id}>
+                  <div className={styles.row}>
+                    <span>
+                      {(certificate.documentType !== "completion" && documentLabels[certificate.documentType || ""]) || String(normalizeCourseDisplayText(certificate.courseTitle || "교육")) + " 수료증"}
+                      <span className={styles.choiceNote}>발급번호 {formatCertificateNoForDisplay(certificate.certificateNo || certificate.issueNumber || "확인 중")}</span>
+                    </span>
+                    <Link href={`/certificate?certificateId=${encodeURIComponent(certificate.id)}&courseId=${encodeURIComponent(certificate.courseId || defaultCourse.id)}&documentType=${encodeURIComponent(certificate.documentType || "completion")}`} className={styles.rowButton}>인쇄하기</Link>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </section>
         ) : null}
 
-        {!loading && !error && !hasActiveEnrollment ? (
-          <section className="mt-8 rounded-[1.5rem] border border-dashed border-slate-300 bg-slate-50 p-6 text-sm leading-7 text-slate-700">
-            <p className="font-semibold text-slate-950">
-              아직 수강 중인 교육이 없습니다.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-3">
-              <Link
-                href="/courses/apply/"
-                style={{
-                  backgroundColor: "#10213f",
-                  color: "#ffffff",
-                  border: "2px solid #10213f",
-                  boxShadow: "0 10px 24px rgba(16,33,63,0.24)",
-                }}
-                className={buttonClass(
-                  "primary",
-                  "sm",
-                  "rounded-full px-5 font-black",
-                )}
-              >
-                교육 신청하기
-              </Link>
-              <Link
-                href="/courses/dui-prevention"
-                className={buttonClass(
-                  "primary",
-                  "sm",
-                  "rounded-full !text-white hover:!text-white",
-                )}
-              >
-                강의 구성 보기
-              </Link>
-            </div>
-          </section>
-        ) : null}
-
-        {!loading && !error ? (
-          <div className="mt-8 grid gap-6 lg:grid-cols-[0.92fr_1.08fr]">
-            <section className="space-y-6">
-              <div className="rounded-[1.75rem] border border-white/10 bg-[#0d1828] p-6">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-semibold text-[#f0cb85]">
-                      현재 코스
-                    </p>
-                    <h2 className="mt-3 text-2xl font-semibold !text-white">
-                      {primaryCourseTitle}
-                    </h2>
-                  </div>
-                  <span className="rounded-full border border-[#d3ad62]/30 bg-[#d3ad62]/10 px-4 py-2 text-sm font-semibold text-[#f7dfab]">
-                    {progressSummary.statusLabel}
-                  </span>
-                </div>
-
-                <div className="mt-5 overflow-hidden rounded-full bg-white/10">
-                  <div
-                    className="h-3 rounded-full bg-gradient-to-r from-[#d3ad62] via-[#f0cb85] to-[#fff1ca]"
-                    style={{ width: `${progressSummary.completionRate}%` }}
-                  />
-                </div>
-
-                <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-4">
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-white/60">누적 수강률</p>
-                    <p className="mt-2 text-white">
-                      {progressSummary.completionRate}%
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-white/60">누적 시청 시간</p>
-                    <p className="mt-2 text-white">
-                      {formatDuration(progressSummary.watchedSeconds)}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-white/60">남은 시간</p>
-                    <p className="mt-2 text-white">
-                      {progressSummary.durationSeconds > 0
-                        ? formatDuration(progressSummary.remainingSeconds)
-                        : "영상 로딩 후 표시"}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-white/60">완료 강의</p>
-                    <p className="mt-2 text-white">
-                      {progressSummary.completedModuleCount}/
-                      {progressSummary.totalModuleCount}강
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 grid gap-3 text-sm sm:grid-cols-2">
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-white/60">전체 길이</p>
-                    <p className="mt-2 text-white">
-                      {formatDurationOrPending(progressSummary.durationSeconds)}
-                    </p>
-                  </div>
-                  <div className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                    <p className="text-white/60">완료 여부</p>
-                    <p className="mt-2 text-white">
-                      {progressSummary.isCompleted ? "완료" : "진행 중"}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="mt-5 rounded-2xl border border-white/10 bg-black/20 p-4 text-sm leading-7 text-white/75">
-                  <p>
-                    <span className="font-semibold text-white">
-                      마지막 시청:
-                    </span>{" "}
-                    {progressSummary.lastLessonLabel}{" "}
-                    {progressSummary.lastLessonTime > 0
-                      ? formatDuration(progressSummary.lastLessonTime)
-                      : ""}
-                  </p>
-                  <p className="mt-1">
-                    마지막 저장 시각:{" "}
-                    {formatTimestamp(selectedProgress?.updatedAt)}
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    <Link
-                      href={primaryCourseRoomHref}
-                      className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black"
-                    >
-                      이어보기
-                    </Link>
-                    <Link
-                      href={primaryCourseRoomHref}
-                      className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black"
-                    >
-                      강의 목록 보기
-                    </Link>
-                  </div>
-                </div>
-              </div>
-
-              <div className="rounded-[1.75rem] border border-white/10 bg-[#111f33] p-6">
-                <p className="text-sm font-semibold text-[#f0cb85]">
-                  강의별 수강 현황
-                </p>
-                <div className="mt-4 space-y-3">
-                  {primaryCourseModules.map((module, index) => {
-                    const item = progressSummary.moduleProgress[module.id];
-                    return (
-                      <article
-                        key={module.id}
-                        className="rounded-2xl border border-white/10 bg-black/20 p-4"
-                      >
-                        <div className="flex items-center justify-between gap-3">
-                          <p className="font-semibold text-white">
-                            {index + 1}강. {module.title}
-                          </p>
-                          <span className="text-xs text-white/55">
-                            {item?.isCompleted
-                              ? "완료"
-                              : `${item?.completionRate ?? 0}%`}
-                          </span>
-                        </div>
-                        <p className="mt-2 text-sm text-white/65">
-                          {formatProgressTime(
-                            item?.watchedSeconds ?? 0,
-                            item?.durationSeconds ?? 0,
-                          )}
-                        </p>
-                        <div className="mt-3 overflow-hidden rounded-full bg-white/10">
-                          <div
-                            className="h-2 rounded-full bg-[#d3ad62]"
-                            style={{ width: `${item?.completionRate ?? 0}%` }}
-                          />
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-[1.75rem] border border-white/10 bg-[#0d1828] p-6">
-              <div className="mb-6 rounded-2xl border-4 border-[#facc15] bg-white p-5 shadow-[0_22px_54px_rgba(250,204,21,0.26)]">
-                <p className="text-xl font-black text-slate-950">
-                  서류 인쇄하기
-                </p>
-                <p className="mt-1 text-sm leading-6 text-sky-900">
-                  {documentsUnlocked && hasDocumentFormsAccess
-                    ? "강의 수강 여부와 관계없이 과정별 작성자료를 출력할 수 있습니다. 본인 사건과 상황에 맞게 수정·작성하세요."
-                    : "해당 과정 수강권 결제 후 제공서류를 출력할 수 있습니다."}
-                </p>
-                <div className="mt-4 grid gap-3">
-                  {documentsUnlocked && hasDocumentFormsAccess ? (
-                    dashboardDocumentEntries.map(({ document, enrollment }) => (
-                      <Link
-                        key={
-                          (enrollment.courseId || defaultCourse.id) +
-                          document.id
-                        }
-                        href={
-                          "/prevention-documents?type=" +
-                          encodeURIComponent(document.id) +
-                          "&courseId=" +
-                          encodeURIComponent(
-                            getEnrollmentCertificateCourseId(enrollment),
-                          )
-                        }
-                        className="flex min-h-16 items-center justify-between gap-3 rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-5 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black"
-                      >
-                        <span>
-                          <span className="block text-xs font-bold text-slate-700">
-                            {String(
-                              normalizeCourseDisplayText(
-                                enrollment.courseTitle || defaultCourse.title,
-                              ),
-                            )}
-                          </span>
-                          {document.title}
-                        </span>
-                        <span className="shrink-0 rounded-full bg-amber-300 px-3 py-1.5 text-xs font-black text-slate-950">
-                          작성자료 · 인쇄
-                        </span>
-                      </Link>
-                    ))
-                  ) : (
-                    <div className="rounded-xl border border-slate-300 bg-slate-100 p-4 text-sm font-bold text-slate-600">
-                      해당 과정의 작성자료와 수료서류를 즉시 출력하거나 PDF로 저장할 수
-                      있습니다.
-                    </div>
-                  )}
-                </div>
-              </div>
-              <p className="text-sm font-semibold !text-white">수료증</p>
-              <h2 className="mt-3 text-3xl font-semibold !text-white">
-                수강증/수료증 확인 및 온라인 인쇄
-              </h2>
-              <div className="mt-6 space-y-4">
-                {hasAdvancedCertificateAccess ? (
-                  <div className="rounded-[1.5rem] border border-amber-300 bg-amber-50 p-5 text-sm leading-7 text-amber-950 shadow-[0_18px_44px_rgba(245,158,11,0.16)]">
-                    <p className="font-black">심화이수과정 이수 서류</p>
-                    <p className="mt-2">
-                      심화이수과정과 심리상담 종합과정 수강권은 기본 수료증,
-                      인지행동기반 재발방지교육 이수증, 교육이수 상세내역서,
-                      준법의식 교육 수료증을 함께 출력할 수 있으며 교육 소감문
-                      작성자료와 반성문 자기점검 및 작성 참고자료를 이용할 수
-                      있습니다.
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <Link
-                        href={`/certificate?courseId=${encodeURIComponent(advancedBaseCertificateCourseId)}&documentType=completion`}
-                        className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-white px-6 py-4 text-base font-black text-[#111827] shadow-[0_18px_38px_rgba(15,23,42,0.12)] transition hover:-translate-y-0.5 hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-amber-200"
-                      >
-                        기본 수료증 출력
-                      </Link>
-                      <Link
-                        href={`/certificate?courseId=${encodeURIComponent(advancedCbtDocumentCourseId)}&documentType=cbt-completion`}
-                        className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                      >
-                        심화이수 이수증 출력
-                      </Link>
-                      <Link
-                        href={`/certificate?courseId=${encodeURIComponent(advancedCbtDocumentCourseId)}&documentType=cbt-detail`}
-                        className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                      >
-                        교육이수 상세내역서 출력
-                      </Link>
-                      {showLegalComplianceCertificateLink ? (
-                        <Link
-                          href="/certificate?courseId=legal-compliance-awareness-basic&documentType=completion"
-                          className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                        >
-                          준법의식 교육 수료증 출력
-                        </Link>
-                      ) : null}
-                    </div>
-                  </div>
-                ) : null}
-                {certificates.length ? (
-                  certificates.map((certificate) => (
-                    <div
-                      key={certificate.id}
-                      className="rounded-[1.5rem] border border-white/10 bg-black/20 p-5 transition hover:bg-black/30"
-                    >
-                      <div>
-                        <p className="text-lg font-semibold text-white">
-                          {documentLabels[
-                            certificate.documentType ?? "completion"
-                          ] ??
-                            String(
-                              normalizeCourseDisplayText(
-                                certificate.courseTitle ??
-                                  "음주운전 재범방지교육 수료증",
-                              ),
-                            )}
-                        </p>
-                        <p className="mt-2 text-sm text-white/65">
-                          발급번호{" "}
-                          {formatCertificateNoForDisplay(
-                            certificate.certificateNo ||
-                              certificate.issueNumber ||
-                              "확인 중",
-                          )}
-                        </p>
-                        <p className="mt-1 text-sm text-white/50">
-                          발급 시각{" "}
-                          {formatTimestamp(
-                            certificate.issuedAt ||
-                              certificate.certificateIssuedAt,
-                          )}
-                        </p>
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-3">
-                        <Link
-                          href={`/certificate?certificateId=${encodeURIComponent(certificate.id)}`}
-                          className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                        >
-                          서류 보기
-                        </Link>
-                        <Link
-                          href={`/certificate?certificateId=${encodeURIComponent(certificate.id)}&print=1`}
-                          className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                        >
-                          서류 인쇄하기
-                        </Link>
-                      </div>
-                    </div>
-                  ))
-                ) : hasActiveEnrollment && documentsUnlocked ? (
-                  <div className="rounded-[1.5rem] border border-emerald-300/30 bg-emerald-400/10 p-6 text-sm leading-7 text-emerald-50">
-                    <p className="font-semibold text-white">
-                      결제된 {primaryCourseTitle} 수강권이 확인되었습니다.
-                    </p>
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <Link
-                        href="/certificate"
-                        className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                      >
-                        서류 보기
-                      </Link>
-                      <Link
-                        href="/certificate?print=1"
-                        className="inline-flex min-h-14 items-center justify-center rounded-2xl border-4 border-[#111827] bg-[#ffdd00] px-6 py-4 text-base font-black !text-black shadow-[0_18px_38px_rgba(255,221,0,0.34)] ring-2 ring-[#fff2a8] transition hover:-translate-y-0.5 hover:bg-[#ffd000] hover:!text-black focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#fff2a8]"
-                      >
-                        바로 인쇄
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="rounded-[1.5rem] border border-dashed border-white/15 bg-black/20 p-6 text-sm leading-7 text-white/65">
-                    <p>
-                      {hasActiveEnrollment
-                        ? "결제된 수강권에 포함된 출력서류를 이용할 수 있습니다."
-                        : "결제된 수강권이 확인되면 강의와 출력서류를 이용할 수 있습니다."}
-                    </p>
-                    <button
-                      type="button"
-                      disabled
-                      className="mt-4 inline-flex min-h-10 cursor-not-allowed items-center justify-center rounded-full bg-slate-600 px-4 py-2 text-sm font-bold text-slate-200 opacity-70"
-                    >
-                      {hasActiveEnrollment
-                        ? "출력서류 확인"
-                        : "결제 확인 후 이용 가능"}
-                    </button>
-                  </div>
-                )}
-              </div>
-            </section>
-          </div>
-        ) : null}
+        {!loading && !error && displayEnrollments.some(isEnrollmentActive) ? <p className={styles.hint}><Link href="/courses/" className={styles.link}>다른 교육 신청하기</Link></p> : null}
       </div>
     </main>
   );

@@ -244,6 +244,12 @@ export async function upsertUserProfile(input: UpsertUserProfileInput) {
   // instead of clearing the member's recorded consent or address.
   if (existingSnapshot.exists()) {
     const existing = existingSnapshot.data() as Record<string, unknown>;
+    // A stored name is changed only by an administrator; firestore.rules refuses it from a member.
+    if (getUserDisplayName(existing as StoredUserProfile)) {
+      delete payload.fullName;
+      delete payload.realName;
+      if (!String(existing.fullName || "").trim()) payload.fullName = getUserDisplayName(existing as StoredUserProfile);
+    }
     for (const field of ["termsAccepted", "privacyAccepted", "sensitiveInfoAccepted"] as const) {
       if (input[field] === undefined) payload[field] = existing[field] === true;
     }

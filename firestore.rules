@@ -30,6 +30,19 @@ service cloud.firestore {
       return value is string && value.size() > 0;
     }
 
+    // A stored member name is changed only by an administrator (the server). A member may fill in an empty one.
+    function keepsStoredName(before, after) {
+      return keepsName(before.get("fullName", ""), after.get("fullName", ""))
+        && keepsName(before.get("realName", ""), after.get("realName", ""))
+        && (!("certificateIdentity" in before) || before.certificateIdentity == null
+          || ("certificateIdentity" in after && after.certificateIdentity != null
+            && keepsName(before.certificateIdentity.get("realName", ""), after.certificateIdentity.get("realName", ""))));
+    }
+
+    function keepsName(before, after) {
+      return before == null || before == "" || before == after;
+    }
+
     function isNullableString(value) {
       return value == null || value is string;
     }
@@ -145,6 +158,7 @@ service cloud.firestore {
         && isNullableString(request.resource.data.phoneNumber);
       allow update: if (isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedUserProfileKeys())
+        && keepsStoredName(resource.data, request.resource.data)
         && isNonEmptyString(request.resource.data.fullName)
         && isNullableString(request.resource.data.email)
         && isNullableString(request.resource.data.phoneNumber))

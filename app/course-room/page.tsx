@@ -6,15 +6,14 @@ import Link from "next/link";
 import Script from "next/script";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { DUI_CBT_ADVANCED_COURSE_ID, defaultCourse, getCourseApplyHref, getCourseDefinition, getMemberCourseModules, isKnownCourseId } from "@/lib/course/catalog";
+import { DUI_CBT_ADVANCED_COURSE_ID, defaultCourse, getCourseDefinition, getMemberCourseModules, isKnownCourseId } from "@/lib/course/catalog";
 import { moduleProgressToLessonProgress, saveCourseProgressSnapshot } from "@/lib/course/progress-service";
 import { getFirebaseServices } from "@/lib/firebase/client";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
 import { getUserProfile } from "@/lib/firebase/user-profile";
-import { buttonClass } from "@/app/components/ui/button-styles";
+import styles from "@/app/components/flow/flow.module.css";
 import { getVerifiedUserEnrollments, isEnrollmentActive, resolveCourseId, type EnrollmentRecord } from "@/lib/course/enrollment-service";
 import { isSuperAdmin } from "@/lib/auth/auth-role-service";
-import { getPreventionDocumentsApplyHref, getPreventionDocumentsForCourse, isPreventionDocumentsEnrollment, preventionDocumentCategoryLabels } from "@/lib/course/prevention-documents";
 import { trackCourseComplete, trackCourseStart } from "@/lib/analytics/ga";
 
 type SaveCourseProgressResponse = {
@@ -96,14 +95,6 @@ type ProgressRecord = {
   updatedAt?: { seconds: number };
 };
 
-const caseTypeOptions: Array<{ value: CaseType; label: string }> = [
-  { value: "dui", label: "음주운전" },
-  { value: "sexual", label: "성범죄" },
-  { value: "drug", label: "마약" },
-  { value: "violence", label: "폭행" },
-  { value: "other", label: "기타" },
-];
-
 const disclaimer =
   "본 과정은 법률 검토나 상담을 제공하지 않으며, 사용자가 자신의 생활 변화와 재발 방지 계획을 스스로 정리할 수 있도록 돕는 민간 교육 서비스입니다.";
 
@@ -177,18 +168,6 @@ function formatTimestamp(timestamp?: { seconds: number }) {
   }
 
   return new Date(timestamp.seconds * 1000).toLocaleString("ko-KR");
-}
-
-function formatDurationOrPending(seconds?: number | null) {
-  if (!seconds || seconds <= 0) {
-    return "영상 로딩 후 표시";
-  }
-
-  return formatDuration(seconds);
-}
-
-function formatProgressTime(currentSeconds: number, durationSeconds: number) {
-  return formatDuration(currentSeconds) + " / " + formatDurationOrPending(durationSeconds);
 }
 
 function delayCourseAccessRetry(ms: number) {
@@ -402,40 +381,11 @@ function mergeModuleProgress(
   return merged;
 }
 
-function getModuleState(item: ModuleProgressState | undefined, active: boolean) {
-  if (item?.isCompleted) {
-    return {
-      label: "수강 완료",
-      icon: "✓",
-      iconClassName: "bg-emerald-500/16 text-emerald-300 ring-1 ring-emerald-400/30",
-      toneClassName: "border-emerald-400/30 bg-emerald-400/8",
-      progressClassName: "bg-emerald-400",
-    };
-  }
-
-  if ((item?.watchedSeconds ?? 0) > 0 || active) {
-    return {
-      label: active ? "현재 수강 중" : "이어보기 가능",
-      icon: "▶",
-      iconClassName: "bg-[#1c4ed8]/20 text-[#9cc0ff] ring-1 ring-[#5f8fff]/30",
-      toneClassName: active ? "border-[#5f8fff]/45 bg-[#0c1c37]" : "border-[#243752] bg-[#0f1b2e]",
-      progressClassName: "bg-[linear-gradient(90deg,#c6a86a_0%,#e9d3a0_100%)]",
-    };
-  }
-
-  return {
-    label: "미수강",
-    icon: "•",
-    iconClassName: "bg-white/8 text-slate-400 ring-1 ring-white/10",
-    toneClassName: active ? "border-[#5f8fff]/45 bg-[#0c1c37]" : "border-[#243752] bg-[#0f1729]",
-    progressClassName: "bg-white/25",
-  };
-}
-
 function CourseRoomPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const requestedCourseId = searchParams.get("courseId") || "";
+  const requestedLessonId = searchParams.get("lesson") || "";
   const hasExplicitCourseId = Boolean(requestedCourseId);
   const canonicalRequestedCourseId = resolveCourseId(requestedCourseId || null);
   const isCanonicalDrugCourseRequest = canonicalRequestedCourseId === "drug-addiction-relapse-prevention";
@@ -444,13 +394,10 @@ function CourseRoomPageContent() {
     : "";
   const effectiveCourseId = courseIdError ? defaultCourse.id : canonicalRequestedCourseId;
   const isCbtAdvancedCourse = effectiveCourseId === DUI_CBT_ADVANCED_COURSE_ID;
-  const isAdvancedCourse = isCbtAdvancedCourse || getCourseDefinition(effectiveCourseId)?.level === "advanced";
   const courseDefinition = getCourseDefinition(effectiveCourseId);
   const [accountCreatedAt, setAccountCreatedAt] = useState<string>();
   const courseModules = useMemo(() => getMemberCourseModules(effectiveCourseId, accountCreatedAt), [effectiveCourseId, accountCreatedAt]);
   const courseTitle = isCbtAdvancedCourse ? "인지행동 개선교육" : courseDefinition?.title || defaultCourse.title;
-  const coursePreventionDocuments = getPreventionDocumentsForCourse(effectiveCourseId, { includeAdvancedOnly: isAdvancedCourse });
-  const courseDocumentCategory = coursePreventionDocuments[0]?.category || "dui";
   const [fullName, setFullName] = useState("");
   const [uid, setUid] = useState("");
   const [caseType, setCaseType] = useState<CaseType>("dui");
@@ -480,7 +427,7 @@ function CourseRoomPageContent() {
   const [resumePromptVisible, setResumePromptVisible] = useState(false);
   const [resumeToast, setResumeToast] = useState("");
   const [progressSyncNotice, setProgressSyncNotice] = useState("");
-  const [hasDocumentFormsAccess, setHasDocumentFormsAccess] = useState(false);
+  const [offline, setOffline] = useState(false);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamIframeRef = useRef<HTMLIFrameElement | null>(null);
@@ -658,9 +605,6 @@ function CourseRoomPageContent() {
         let enrollment = enrollments.find((item) => matchesEffectiveCourse(item) && isEnrollmentActive(item)) ?? enrollments.find(matchesEffectiveCourse);
         let allowed = adminBypass || isEnrollmentActive(enrollment);
 
-        const documentFormsAllowed = enrollments.some((item) => matchesEffectiveCourse(item) && isEnrollmentActive(item) && isPreventionDocumentsEnrollment(item));
-        setHasDocumentFormsAccess(adminBypass || documentFormsAllowed);
-
         if (!allowed) {
           const hasEnrollment = Boolean(enrollment);
           const expired = hasEnrollment && !isEnrollmentActive(enrollment);
@@ -691,7 +635,10 @@ function CourseRoomPageContent() {
         const savedModuleId = storedModuleId === "dui-lesson-5" && courseModules.some((module) => module.id === "dui-renewal-cbt-lesson-1")
           ? "dui-renewal-cbt-lesson-1"
           : storedModuleId;
-        const initialModuleId = savedModuleId && courseModules.some((module) => module.id === savedModuleId)
+        // The classroom links to one lesson; it opens only when the lesson before it is done.
+        const requestedIndex = courseModules.findIndex((module) => module.id === requestedLessonId);
+        const requestedOpen = requestedIndex === 0 || (requestedIndex > 0 && mergedProgress[courseModules[requestedIndex - 1].id]?.isCompleted);
+        const initialModuleId = requestedOpen ? requestedLessonId : savedModuleId && courseModules.some((module) => module.id === savedModuleId)
           ? savedModuleId
           : courseModules[0]?.id ?? "";
 
@@ -758,6 +705,21 @@ function CourseRoomPageContent() {
       cancelled = true;
     };
   }, [router, requestedCourseId, effectiveCourseId, courseIdError, hasExplicitCourseId]);
+
+  // While the connection is down the save request waits without an answer, so say what happens to the record.
+  useEffect(() => {
+    const update = () => {
+      setOffline(!navigator.onLine);
+      if (navigator.onLine) void syncCurrentLessonBackup({ force: true });
+    };
+    setOffline(!navigator.onLine);
+    window.addEventListener("offline", update);
+    window.addEventListener("online", update);
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", update);
+    };
+  }, [courseModules]);
 
   useEffect(() => {
     if (typeof window === "undefined") {
@@ -1354,7 +1316,7 @@ function CourseRoomPageContent() {
       }
 
       if (response.data.issuedCertificates.length) {
-        setStatusMessage(courseTitle + " 수강을 완료했습니다. 수료증 등 교육 이수 자료를 즉시 출력할 수 있습니다.");
+        setStatusMessage(courseTitle + " 강의를 모두 들었습니다. 수료증을 뽑을 수 있습니다.");
       } else if (response.data.isCompleted && !response.data.paymentVerified) {
         setStatusMessage("수강 정보가 확인되면 수료 문서 발급이 자동으로 이어집니다.");
       } else if (response.data.isCompleted && !response.data.certificateEligible) {
@@ -1552,16 +1514,7 @@ function CourseRoomPageContent() {
     }
   };
 
-  const selectedRemainingSeconds = selectedProgress.durationSeconds > 0 ? Math.max(selectedProgress.durationSeconds - selectedProgress.watchedSeconds, 0) : 0;
-  const saveStateLabel = isManualSaving ? "수동 저장 중" : isBackgroundSaving ? "자동 저장 중" : "자동 저장 대기";
-  const ringCircumference = 2 * Math.PI * 54;
-  const ringOffset = ringCircumference * (1 - aggregate.completionRate / 100);
-  const purchaseChecklistReady = purchaseNoticeAccepted;
   const legalGateOpen = !legalAccepted;
-  const certificateStatus = result?.issuedCertificates.length
-    ? "수료증 발급 완료"
-    : "발급 가능";
-
   const handleLegalGateAccept = async () => {
     setLegalAccepted(true);
     setLegalGateChecked(false);
@@ -1594,644 +1547,183 @@ function CourseRoomPageContent() {
     }
   };
 
-  if (accessChecking) {
-    return (
-      <main className="course-room-dark flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
-        <p className="rounded-xl border border-white/15 bg-white/10 px-5 py-4 text-sm font-semibold !text-[#facc15] shadow-[0_18px_48px_rgba(0,0,0,0.24)]">수강권 정보를 먼저 확인하고 있습니다.</p>
-      </main>
-    );
-  }
+  if (accessChecking) return <CourseRoomFallback />;
 
   if (accessBlockedMessage) {
     return (
-      <main className="course-room-dark flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
-        <section className="max-w-md rounded-xl border border-white/15 bg-white/10 p-6 text-center shadow-[0_18px_48px_rgba(0,0,0,0.24)]">
-          <h1 className="text-2xl font-black text-white">수강권 확인이 필요합니다.</h1>
-          <p className="mt-3 text-sm leading-7 text-slate-200">{accessBlockedMessage}</p>
-          <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <Link href="/courses/apply/?category=dui" className={buttonClass("warning", "sm", "rounded-full font-black")}>과정 선택하기</Link>
-            <Link href="/courses" className={buttonClass("darkSecondary", "sm", "rounded-full focus:ring-offset-[#07111f]")}>교육과정 보기</Link>
-          </div>
-        </section>
+      <main className={styles.flow}>
+        <div className={styles.narrow}>
+          <section className={styles.card}>
+            <h1>강의를 열 수 없습니다</h1>
+            <p className={styles.lead}>{accessBlockedMessage}</p>
+            <div className={styles.actions}>
+              <Link href="/dashboard/" className={styles.yellowButton}>내 강의실로 가기</Link>
+              <Link href="/courses/" className={styles.outlineButton}>교육 고르기</Link>
+            </div>
+          </section>
+        </div>
       </main>
     );
   }
 
+  const lessonNumber = Math.max(selectedModuleIndex, 0) + 1;
+  const lessonRate = Math.floor(selectedProgress.completionRate);
+  const lessonDone = selectedProgress.isCompleted;
+  const remainingLessons = aggregate.totalModuleCount - aggregate.completedModuleCount;
+  const certificateHref = "/certificate/?courseId=" + encodeURIComponent(isCbtAdvancedCourse ? defaultCourse.id : effectiveCourseId) + "&documentType=completion";
+  const playLabel = isVideoLoading ? "강의를 준비하고 있습니다..." : selectedProgress.lastPlaybackPositionSeconds > 5 ? "이어서 보기" : "강의 보기";
+  const lessonTitle = selectedModule?.title.replace(/^\d+강\.\s*/, "") ?? "";
+
   return (
-    <main className="course-room-dark relative min-h-screen overflow-hidden bg-[linear-gradient(145deg,#07111f_0%,#0b1930_45%,#10213f_100%)] px-3 pb-28 pt-4 text-white sm:px-6 md:pb-4 lg:px-8 lg:py-8">
+    <main className={styles.flow}>
       <Script
         src="https://embed.cloudflarestream.com/embed/sdk.latest.js"
         strategy="afterInteractive"
         onLoad={() => setStreamSdkReady(true)}
         onError={() => setStatusMessage("강의 플레이어 스크립트를 불러오지 못했습니다. 새로고침 후 다시 시도해 주세요.")}
       />
-      <div className="pointer-events-none absolute inset-0 opacity-80">
-        <div className="absolute left-[-12rem] top-[-10rem] h-[32rem] w-[32rem] rounded-full bg-indigo-600/22 blur-[110px]" />
-        <div className="absolute right-[-10rem] top-[18rem] h-[30rem] w-[30rem] rounded-full bg-purple-600/20 blur-[120px]" />
-        <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-indigo-300/50 to-transparent" />
-      </div>
-
       {legalGateOpen ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#06080c]/86 px-4 backdrop-blur-xl">
-          <div className="w-full max-w-2xl overflow-hidden rounded-[1.75rem] border border-white/14 bg-white/[0.08] shadow-[0_30px_120px_rgba(0,0,0,0.55)] ring-1 ring-indigo-300/12">
-            <div className="border-b border-white/10 bg-[linear-gradient(135deg,rgba(79,70,229,0.28),rgba(147,51,234,0.22))] px-6 py-5 sm:px-8">
-              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-indigo-100/80">Course Notice</p>
-              <h2 className="mt-3 text-2xl font-semibold tracking-[-0.04em] text-white sm:text-3xl">수강 전 안내 확인</h2>
-              <p className="mt-3 text-sm leading-7 text-slate-200">수강 전 교육 진행 방식과 서류 이용 안내를 확인해 주세요. 확인 후 강의실과 영상 재생 기능이 열립니다.</p>
+        <div className={styles.gate}>
+          <section role="dialog" aria-modal="true" aria-labelledby="course-notice-title">
+            <h2 id="course-notice-title">강의를 듣기 전에 확인해 주세요</h2>
+            <p className={styles.lead}>{disclaimer}</p>
+            <p className={styles.lead}>이수 확인 자료는 수강 사실과 학습 기록을 정리하는 자료입니다.</p>
+            <label className={styles.checkRow}>
+              <input type="checkbox" autoFocus checked={legalGateChecked} onChange={(event) => setLegalGateChecked(event.target.checked)} />
+              <span>위 안내를 확인했습니다.</span>
+            </label>
+            <div className={styles.outputActions}>
+              <button type="button" disabled={!legalGateChecked} onClick={() => void handleLegalGateAccept()} className={styles.yellowButton}>강의 시작하기</button>
+              <Link href="/dashboard/" className={styles.link}>← 내 강의실로 돌아가기</Link>
             </div>
-            <div className="space-y-4 px-6 py-6 sm:px-8">
-              <div className="rounded-2xl border border-white/12 bg-[#06080c]/55 p-5 text-sm leading-7 text-slate-200">
-                <p>{disclaimer}</p>
-                <p className="mt-3">이수 확인 자료는 수강 사실과 학습 기록을 정리하는 자료입니다.</p>
-              </div>
-              <label className="flex items-start gap-3 rounded-2xl border border-indigo-300/18 bg-indigo-300/[0.07] px-4 py-4 text-sm leading-7 text-slate-100">
-                <input
-                  type="checkbox"
-                  checked={legalGateChecked}
-                  onChange={(event) => setLegalGateChecked(event.target.checked)}
-                  className="mt-1 h-4 w-4 accent-indigo-400"
-                />
-                <span>위 수강 안내를 확인했고, 동의 후 수강을 시작합니다.</span>
-              </label>
-              <button
-                type="button"
-                disabled={!legalGateChecked}
-                onClick={() => void handleLegalGateAccept()}
-                className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[linear-gradient(135deg,#6366f1_0%,#a855f7_100%)] px-6 py-3 text-sm font-bold text-white shadow-[0_18px_40px_rgba(99,102,241,0.34)] transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#0b1220] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 disabled:hover:shadow-[0_18px_40px_rgba(99,102,241,0.34)] disabled:active:scale-100"
-              >
-                동의하고 강의실 입장
-              </button>
-            </div>
-          </div>
+          </section>
         </div>
       ) : null}
 
-      <div className="relative mx-auto max-w-[1520px]">
-        <section className="overflow-hidden rounded-[1.5rem] border border-white/10 bg-[linear-gradient(135deg,#0a1424_0%,#0f1c33_45%,#162847_100%)] shadow-[0_30px_90px_rgba(2,6,23,0.34)] sm:rounded-[2rem]">
-          <div className="grid gap-6 px-4 py-6 sm:px-8 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end lg:px-10 lg:py-9">
-            <div>
-              <div className="flex flex-wrap items-center gap-3 text-xs font-semibold uppercase tracking-[0.28em] text-[#c8d7f6]">
-                <span>리셋 재범방지교육센터</span>
-                <span className="rounded-full border border-white/12 bg-white/6 px-3 py-1 text-[11px] text-[#f0d59c]">온라인 학습실</span>
-                {adminPreview ? <span className="rounded-full border border-slate-300/30 bg-slate-950 px-3 py-1 text-[11px] text-white">관리자 접근</span> : null}
-              </div>
-              <h1 className="mt-4 max-w-4xl break-keep text-2xl font-black tracking-[-0.03em] text-white sm:text-4xl sm:tracking-[-0.05em] lg:text-[2.9rem]">
-                {courseTitle}
-              </h1>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-slate-300 sm:text-[15px]">
-                {courseDefinition?.subtitle || defaultCourse.subtitle}. 결제 확인, 강의별 재생 이력, 전체 진도율, 발급 안내를 하나의 학습 화면에서 관리합니다.
+      <div className={styles.wide} inert={legalGateOpen}>
+        <p><Link href="/dashboard/" className={styles.link}>← 내 강의실</Link></p>
+        <h1>{courseTitle}</h1>
+        {adminPreview ? <p className={styles.small}>관리자 접근</p> : null}
+        {offline ? <p className={styles.errorBox} role="alert">인터넷이 끊겼습니다. 여기까지 본 기록은 이 기기에 남아 있고, 다시 연결되면 저장합니다.</p>
+          : progressSyncNotice ? <p className={styles.errorBox} role="alert">{progressSyncNotice}</p> : null}
+        {error ? <p className={styles.errorBox} role="alert">{error}</p> : null}
+
+        <div className={styles.lessonGrid}>
+          <section className={styles.card} aria-labelledby="lesson-title">
+            <h2 id="lesson-title">{lessonNumber}강. {lessonTitle}</h2>
+            <div ref={playerSectionRef} className={styles.player} style={{ marginTop: 14, scrollMarginTop: 90 }}>
+              {videoUrl ? (
+                videoProvider === "cloudflare-stream" ? (
+                  <iframe
+                    ref={streamIframeRef}
+                    key={`${selectedModuleId}:${videoUrl}`}
+                    src={videoUrl}
+                    title={selectedModule?.title ?? "강의 영상"}
+                    allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
+                    allowFullScreen
+                    onLoad={() => {
+                      setPlayerReady(true);
+                      setStatusMessage("강의를 볼 준비가 됐습니다.");
+                    }}
+                  />
+                ) : (
+                  <video
+                    ref={videoRef}
+                    key={`${selectedModuleId}:${videoUrl}`}
+                    src={videoUrl}
+                    controls
+                    controlsList="nodownload noplaybackrate"
+                    disablePictureInPicture
+                    playsInline
+                    preload="metadata"
+                    onLoadedMetadata={handleLoadedMetadata}
+                    onPlay={handlePlay}
+                    onTimeUpdate={handleTimeUpdate}
+                    onSeeked={handleSeeked}
+                    onPause={handlePause}
+                    onEnded={handleEnded}
+                    onContextMenu={(event) => event.preventDefault()}
+                  />
+                )
+              ) : (
+                <div className={styles.playerMessage} role={playerError ? "alert" : "status"}>{isVideoLoading ? "강의 영상을 불러오고 있습니다." : playerError || "강의 영상을 준비하고 있습니다."}</div>
+              )}
+            </div>
+
+            <div style={{ marginTop: 18 }}>
+              <p className={styles.choiceHead} aria-live="polite">
+                <span>{lessonDone ? "이 강의를 다 들었어요" : `이 강의를 ${lessonRate}% 봤어요`}</span>
+                {lessonDone ? null : <span>{Math.max(completionThreshold - lessonRate, 1)}% 더 보면 완료</span>}
               </p>
-            </div>
-
-            <div className="grid gap-2 sm:grid-cols-2 lg:min-w-[360px]">
-              <Link
-                href="/"
-                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/60 bg-transparent px-6 py-3 text-sm font-black !text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white/10 hover:!text-white hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-white/50"
-              >
-                홈으로 이동
-              </Link>
-              <Link
-                href="/dashboard"
-                className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-white/60 bg-transparent px-6 py-3 text-sm font-black !text-white shadow-sm transition-all hover:-translate-y-0.5 hover:bg-white/10 hover:!text-white hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-white/50"
-              >
-                내 수강현황
-              </Link>
-            </div>
-          </div>
-
-          <div className="grid gap-3 border-t border-white/10 px-4 py-4 sm:grid-cols-2 lg:grid-cols-4 lg:px-10">
-            <div className="rounded-[1.4rem] border border-white/10 bg-white/6 p-4 backdrop-blur">
-              <p className="text-xs uppercase tracking-[0.22em] text-slate-400">수강생</p>
-              <p className="mt-2 text-lg font-semibold text-white">{fullName || "실명 확인 대기"}</p>
-            </div>
-            <div className="rounded-[1.4rem] border border-white/10 bg-white/6 p-4 backdrop-blur">
-              <p className="text-xs uppercase tracking-[0.22em] text-slate-400">총 요구 시간</p>
-              <p className="mt-2 text-lg font-semibold text-white">{formatDurationOrPending(aggregate.totalDurationSeconds)}</p>
-            </div>
-            <div className="rounded-[1.4rem] border border-white/10 bg-white/6 p-4 backdrop-blur">
-              <p className="text-xs uppercase tracking-[0.22em] text-slate-400">누적 수강</p>
-              <p className="mt-2 text-lg font-semibold text-white">{formatDuration(aggregate.watchedSeconds)}</p>
-            </div>
-            <div className="rounded-[1.4rem] border border-white/10 bg-white/6 p-4 backdrop-blur">
-              <p className="text-xs uppercase tracking-[0.22em] text-slate-400">발급 안내</p>
-              <p className="mt-2 text-lg font-semibold text-[#f0d59c]">{certificateStatus}</p>
-            </div>
-          </div>
-        </section>
-
-
-
-        <section className="mt-5 grid gap-4 lg:grid-cols-[360px_minmax(0,1fr)]">
-          <div className="rounded-[1.5rem] border border-white/12 bg-white/[0.08] backdrop-blur-2xl p-4 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-200">전체 수강률</p>
-                <p className="mt-1 text-4xl font-semibold tracking-[-0.05em] text-white">{aggregate.completionRate}%</p>
+              <div className={styles.barMark}>
+                <div className={styles.bar} role="progressbar" aria-label="이 강의를 본 정도" aria-valuemin={0} aria-valuemax={100} aria-valuenow={lessonRate}><span style={{ width: `${lessonRate}%` }} /></div>
               </div>
-              <div className="text-right text-sm text-slate-300">
-                <p className="font-semibold text-white">{aggregate.completedModuleCount}/{aggregate.totalModuleCount}강 완료</p>
-                <p className="mt-1">남은 시간 {formatDuration(aggregate.remainingSeconds)}</p>
-              </div>
-            </div>
-            <div className="mt-4 h-3 overflow-hidden rounded-full bg-slate-200">
-              <div
-                className="h-full rounded-full bg-[linear-gradient(90deg,#0f2a57_0%,#1d4ed8_58%,#d3b271_100%)]"
-                style={{ width: `${aggregate.completionRate}%` }}
-              />
-            </div>
-            <div className="mt-4 grid gap-2 text-center text-xs text-slate-300 sm:grid-cols-3">
-              <div className="rounded-xl border border-white/12 bg-white/[0.06] px-2 py-3">
-                <p className="font-semibold text-white">{formatDuration(aggregate.watchedSeconds)}</p>
-                <p className="mt-1">누적 수강</p>
-              </div>
-              <div className="rounded-xl border border-white/12 bg-white/[0.06] px-2 py-3">
-                <p className="font-semibold text-white">{formatDurationOrPending(aggregate.totalDurationSeconds)}</p>
-                <p className="mt-1">총 분량</p>
-              </div>
-              <div className="rounded-xl border border-white/12 bg-white/[0.06] px-2 py-3">
-                <p className="font-semibold text-white">{saveStateLabel}</p>
-                <p className="mt-1">저장 상태</p>
-              </div>
-            </div>
-          </div>
-
-          <div className="rounded-[1.5rem] border border-white/12 bg-white/[0.08] backdrop-blur-2xl p-4 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
-            <div className="flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-indigo-200">강의 바로가기</p>
-                <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em] text-white">{isAdvancedCourse ? "인지행동기반 심화 교육 보기" : "온라인 재범방지교육 보기"}</h2>
-              </div>
-              <span className="rounded-full border border-[#d7deea] bg-white/[0.06] px-3 py-1 text-xs font-semibold text-slate-200">현재 {selectedModule?.title.split(".")[0] ?? "선택 대기"}</span>
+              <span className={styles.markLabel}>{completionThreshold}% 완료 기준</span>
             </div>
 
-            <button
-              type="button"
-              onClick={handlePlaySelectedLesson}
-              disabled={!selectedModule || isVideoLoading}
-              className="mt-4 inline-flex min-h-14 w-full cursor-pointer items-center justify-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#facc15_0%,#f59e0b_100%)] px-5 py-3 text-base font-black text-slate-950 shadow-[0_16px_36px_rgba(245,158,11,0.28)] transition hover:-translate-y-0.5 hover:shadow-[0_20px_42px_rgba(245,158,11,0.34)] active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-amber-200/60 disabled:cursor-wait disabled:opacity-70 sm:w-auto"
-              aria-label={`${selectedModule?.title ?? "선택한 강의"} 재생하기`}
-            >
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-slate-950 text-sm text-white" aria-hidden="true">▶</span>
-              {isVideoLoading ? "강의 준비 중..." : selectedProgress.lastPlaybackPositionSeconds > 5 ? "현재 강의 이어보기" : "현재 강의 재생하기"}
-            </button>
-
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-              {courseModules.map((module, index) => {
-                const progress = moduleProgress[module.id];
-                const active = module.id === selectedModuleId;
-                const rate = progress?.completionRate ?? 0;
-                const completed = Boolean(progress?.isCompleted);
-                const locked = index > 0 && !moduleProgress[courseModules[index - 1].id]?.isCompleted;
-
-                return (
-                  <button
-                    key={module.id}
-                    type="button"
-                    onClick={() => handleSelectModule(module.id)}
-                    disabled={locked}
-                    className={`min-h-[128px] rounded-[1.15rem] border p-4 text-left transition-all focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#111827] ${
-                      active
-                        ? "cursor-pointer border-indigo-300/60 bg-indigo-500/18 shadow-[0_12px_34px_rgba(79,70,229,0.22)] hover:-translate-y-0.5 hover:shadow-[0_16px_38px_rgba(79,70,229,0.24)] active:scale-[0.98]"
-                        : locked
-                          ? "cursor-not-allowed border-white/8 bg-white/[0.035] opacity-55"
-                          : completed
-                            ? "cursor-pointer border-emerald-300/40 bg-emerald-400/10 hover:-translate-y-0.5 hover:border-emerald-300/55 hover:shadow-[0_14px_30px_rgba(16,185,129,0.16)] active:scale-[0.98]"
-                            : "cursor-pointer border-white/10 bg-white/[0.06] hover:-translate-y-0.5 hover:border-indigo-300/45 hover:shadow-[0_14px_30px_rgba(79,70,229,0.14)] active:scale-[0.98]"
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className={`rounded-full px-2.5 py-1 text-xs font-bold ${active ? "bg-indigo-500 text-white" : "bg-white/10 text-slate-200"}`}>
-                        {locked ? "잠금" : `${index + 1}강`}
-                      </span>
-                      <span className={`text-xs font-semibold ${completed ? "text-emerald-300" : active ? "text-indigo-200" : "text-slate-400"}`}>
-                        {locked ? "Locked" : completed ? "완료" : active ? "재생 중" : `${rate}%`}
-                      </span>
-                    </div>
-                    <h3 className="mt-3 line-clamp-2 text-sm font-semibold leading-5 text-white">{module.title.replace(/^\d+강\.\s*/, "")}</h3>
-                    <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/80 ring-1 ring-slate-200">
-                      <div className="h-full rounded-full bg-[linear-gradient(90deg,#1d4ed8_0%,#d3b271_100%)]" style={{ width: `${rate}%` }} />
-                    </div>
-                    <p className="mt-2 text-xs text-slate-400">{formatProgressTime(progress?.watchedSeconds ?? 0, progress?.durationSeconds ?? 0)}</p>
-                  </button>
-                );
-              })}
+            <div className={styles.outputActions}>
+              {!lessonDone ? (
+                <button type="button" className={styles.yellowButton} disabled={!selectedModule || isVideoLoading} onClick={handlePlaySelectedLesson}>▶ {playLabel}</button>
+              ) : nextModule ? (
+                <button type="button" className={styles.yellowButton} onClick={() => handleMoveAdjacentLesson(nextModule.id)}>다음 {lessonNumber + 1}강 듣기</button>
+              ) : aggregate.isCompleted ? (
+                <Link href={certificateHref} className={styles.yellowButton}>수료증 뽑으러 가기</Link>
+              ) : (
+                <Link href="/dashboard/" className={styles.yellowButton}>남은 강의 보러 가기</Link>
+              )}
+              {lessonDone ? <button type="button" className={styles.outlineButton} disabled={isVideoLoading} onClick={handlePlaySelectedLesson}>이 강의 다시 보기</button> : null}
             </div>
-          </div>
-        </section>
+            <div className={styles.buttonPair}>
+              <button type="button" className={styles.smallButton} disabled={!previousModule} onClick={() => handleMoveAdjacentLesson(previousModule?.id)}>← 이전 강의</button>
+              {lessonDone && nextModule ? null : <button type="button" className={styles.smallButton} disabled={!nextModule || !lessonDone} onClick={() => handleMoveAdjacentLesson(nextModule?.id)}>다음 강의 →</button>}
+            </div>
 
-        <div className="mt-5 grid gap-5 xl:grid-cols-[380px_minmax(0,1.9fr)]">
-          <section className="space-y-6 xl:order-2">
-            <section className="rounded-[1.5rem] border border-white/12 bg-white/[0.08] p-4 shadow-[0_24px_60px_rgba(15,23,42,0.08)] backdrop-blur-2xl sm:rounded-[2rem] sm:p-6 lg:p-7">
-              <div className="space-y-5">
-                <div ref={playerSectionRef} className="scroll-mt-3 rounded-[1.25rem] border border-white/12 bg-[linear-gradient(180deg,#091221_0%,#0d1730_100%)] shadow-[0_24px_60px_rgba(15,23,42,0.18)] sm:scroll-mt-6 sm:rounded-[1.8rem]">
-                  <div className="flex flex-wrap items-start justify-between gap-4 border-b border-white/10 px-4 py-4 sm:px-6">
-                    <div className="max-w-3xl">
-                      <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#9fbef9]">현재 재생 중인 강의</p>
-                      <h2 className="mt-2 break-keep text-xl font-semibold tracking-[-0.03em] text-white sm:text-[2rem]">{selectedModule?.title}</h2>
-                      <p className="mt-3 text-sm leading-7 text-slate-300">{selectedModule?.summary}</p>
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      <span className="rounded-full border border-white/10 bg-white/8 px-4 py-2 text-xs font-medium text-slate-200">
-                        영상 시간 {formatDurationOrPending(selectedProgress.durationSeconds)}
-                      </span>
-                      <span className="rounded-full border border-[#d3b271]/35 bg-[#d3b271]/12 px-4 py-2 text-xs font-semibold text-[#f3ddb2]">
-                        {selectedProgress.completionRate}% 진행
-                      </span>
-                      <span className="rounded-full border border-white/10 bg-white/8 px-4 py-2 text-xs font-medium text-slate-200">
-                        {saveStateLabel}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="relative bg-black">
-                    <div className="aspect-video w-full">
-                      {accessChecking ? (
-                        <div className="flex h-full items-center justify-center px-4 text-center text-sm leading-7 text-slate-300">수강권 정보를 확인하고 있습니다.</div>
-                      ) : accessBlockedMessage ? (
-                        <div className="flex h-full items-center justify-center px-8 text-center text-sm leading-7 text-slate-300">
-                          <div>
-                            <p className="font-semibold text-white">{accessBlockedMessage}</p>
-                            <div className="mt-4 flex flex-wrap justify-center gap-2">
-                              <Link href="/courses/apply/?category=dui" className="rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700">교육 신청하기</Link>
-                              <Link href="/courses/dui-prevention" className="rounded-full border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50">강의 구성 보기</Link>
-                            </div>
-                          </div>
-                        </div>
-                      ) : videoUrl ? (
-                        videoProvider === "cloudflare-stream" ? (
-                          <iframe
-                            ref={streamIframeRef}
-                            key={`${selectedModuleId}:${videoUrl}`}
-                            src={videoUrl}
-                            title={selectedModule?.title ?? "강의 영상"}
-                            className="h-full w-full border-0"
-                            allow="accelerometer; gyroscope; autoplay; encrypted-media; picture-in-picture"
-                            allowFullScreen
-                            onLoad={() => {
-                              setPlayerReady(true);
-                              setStatusMessage(`${selectedModule?.title ?? "선택한 강의"} Cloudflare Stream 재생 준비가 완료되었습니다.`);
-                            }}
-                          />
-                        ) : (
-                          <video
-                            ref={videoRef}
-                            key={`${selectedModuleId}:${videoUrl}`}
-                            src={videoUrl}
-                            className="h-full w-full"
-                            controls
-                            controlsList="nodownload noplaybackrate"
-                            disablePictureInPicture
-                            playsInline
-                            preload="metadata"
-                            onLoadedMetadata={handleLoadedMetadata}
-                            onPlay={handlePlay}
-                            onTimeUpdate={handleTimeUpdate}
-                            onSeeked={handleSeeked}
-                            onPause={handlePause}
-                            onEnded={handleEnded}
-                            onContextMenu={(event) => event.preventDefault()}
-                          />
-                        )
-                      ) : (
-                        <div className="flex h-full items-center justify-center px-8 text-center text-sm leading-7 text-slate-300">
-                          {isVideoLoading ? "선택한 강의 영상을 불러오는 중입니다..." : playerError || "강의 영상을 준비하고 있습니다."}
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="pointer-events-none absolute bottom-4 left-4">
-                      <div className="rounded-full border border-white/10 bg-[#09182c]/90 px-4 py-2 text-xs font-medium text-slate-200 shadow-[0_10px_24px_rgba(2,6,23,0.28)] backdrop-blur">
-                        현재 {formatProgressTime(selectedProgress.lastPlaybackPositionSeconds, selectedProgress.durationSeconds)}
-                      </div>
-                    </div>
-                  </div>
-
-                  {resumeToast ? (
-                    <div className="border-t border-white/10 bg-emerald-400/10 px-5 py-3 text-sm font-semibold text-emerald-100 sm:px-6">
-                      {resumeToast}
-                    </div>
-                  ) : null}
-
-                  {resumePromptVisible ? (
-                    <div className="border-t border-white/10 bg-[#0b1528] px-5 py-4 sm:px-6">
-                      <div className="flex flex-col gap-4 rounded-[1.25rem] border border-indigo-300/25 bg-indigo-400/10 p-4 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="keep-korean text-sm leading-7 text-indigo-50">
-                          <p className="font-bold text-white">이전에 보던 위치부터 이어서 수강할 수 있습니다.</p>
-                          <p className="mt-1 text-indigo-100">이전에 {formatDuration(selectedProgress.lastPlaybackPositionSeconds)}까지 시청했습니다. 진도는 자동으로 저장됩니다.</p>
-                        </div>
-                        <div className="flex flex-col gap-2 sm:flex-row">
-                          <button
-                            type="button"
-                            onClick={handleResumeFromSavedPosition}
-                            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full bg-indigo-500 px-5 py-2 text-sm font-bold text-white transition hover:bg-indigo-400 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 focus:ring-offset-[#0b1528]"
-                          >
-                            이어보기
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleRestartCurrentLesson}
-                            className="inline-flex min-h-11 cursor-pointer items-center justify-center rounded-full border-2 border-slate-200 bg-white px-5 py-2 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-slate-100 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-300 focus:ring-offset-2 focus:ring-offset-[#0b1528]"
-                          >
-                            처음부터 보기
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  <div className="grid gap-3 border-t border-white/10 bg-[linear-gradient(180deg,rgba(10,19,36,0.94),rgba(13,25,47,0.98))] px-5 py-5 sm:grid-cols-2 xl:grid-cols-4 sm:px-6">
-                    <div className="rounded-[1.25rem] border border-white/10 bg-white/6 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">현재 / 전체</p>
-                      <p className="mt-2 text-lg font-semibold text-white">{formatProgressTime(selectedProgress.lastPlaybackPositionSeconds, selectedProgress.durationSeconds)}</p>
-                    </div>
-                    <div className="rounded-[1.25rem] border border-white/10 bg-white/6 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">들은 시간</p>
-                      <p className="mt-2 text-lg font-semibold text-white">{formatDuration(selectedProgress.watchedSeconds)}</p>
-                    </div>
-                    <div className="rounded-[1.25rem] border border-white/10 bg-white/6 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">강의 진도</p>
-                      <p className="mt-2 text-lg font-semibold text-white">{selectedProgress.completionRate}%</p>
-                    </div>
-                    <div className="rounded-[1.25rem] border border-white/10 bg-white/6 p-4">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">남은 시간</p>
-                      <p className="mt-2 text-lg font-semibold text-white">{selectedProgress.durationSeconds > 0 ? formatDuration(selectedRemainingSeconds) : "영상 로딩 후 표시"}</p>
-                    </div>
-                  </div>
+            {resumePromptVisible ? (
+              <div className={styles.noticeBox}>
+                <p>지난번에 {formatDuration(selectedProgress.lastPlaybackPositionSeconds)}까지 봤습니다.</p>
+                <div className={styles.buttonPair}>
+                  <button type="button" className={styles.blueButton} onClick={handleResumeFromSavedPosition}>그곳부터 보기</button>
+                  <button type="button" className={styles.smallButton} onClick={handleRestartCurrentLesson}>처음부터 보기</button>
                 </div>
-
-                <div className="rounded-[1.6rem] border border-white/12 bg-white/[0.08] p-5 shadow-[0_14px_28px_rgba(15,23,42,0.05)]">
-                    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                      <button
-                        type="button"
-                        onClick={() => handleMoveAdjacentLesson(previousModule?.id)}
-                        disabled={!previousModule}
-                        className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-slate-100 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#111827] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-                      >
-                        이전 강의
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleMoveAdjacentLesson(nextModule?.id)}
-                        disabled={!nextModule || !selectedProgress.isCompleted}
-                        className="inline-flex min-h-12 cursor-pointer items-center justify-center rounded-full border-2 border-slate-200 bg-white px-5 py-3 text-sm font-bold text-slate-950 shadow-sm transition hover:bg-slate-100 active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#111827] disabled:cursor-not-allowed disabled:bg-slate-300 disabled:text-slate-600"
-                      >
-                        다음 강의
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void persistProgress("manual")}
-                        disabled={isManualSaving || !playerReady}
-                        className={buttonClass("primary", "md", "rounded-full px-5 font-bold focus:ring-offset-[#111827] disabled:opacity-100")}
-                      >
-                        {isManualSaving ? "저장 중..." : "현재 학습 저장"}
-                      </button>
-                        <Link
-                          href={isAdvancedCourse ? "/certificate?courseId=" + encodeURIComponent(effectiveCourseId) + "&documentType=cbt-completion" : "/certificate?courseId=" + encodeURIComponent(effectiveCourseId)}
-                          className={buttonClass("darkSecondary", "md", "rounded-full px-5 font-bold !text-black hover:!text-black focus:ring-offset-[#111827]")}
-                        >
-                          수료증 발급
-                        </Link>
-                        <Link
-                          href={isAdvancedCourse ? "/certificate?courseId=" + encodeURIComponent(effectiveCourseId) + "&documentType=cbt-completion&print=1" : "/certificate?courseId=" + encodeURIComponent(effectiveCourseId) + "&print=1"}
-                          className={buttonClass("warning", "md", "rounded-full px-5 font-black !text-black hover:!text-black shadow-[0_18px_36px_rgba(250,204,21,0.30)] ring-2 ring-amber-100/70 focus:ring-offset-[#111827]")}
-                        >
-                          바로 인쇄
-                        </Link>
-                    </div>
-                    <div className="mt-4 rounded-[1.25rem] border border-white/12 bg-[#06080c]/45 px-4 py-4 text-sm leading-7 text-slate-300">
-                      <p className="font-semibold text-slate-100">운영 상태</p>
-                      <p className="mt-2">{statusMessage}</p>
-                      {progressSyncNotice ? <p className="mt-2 text-xs font-semibold text-amber-200">{progressSyncNotice}</p> : null}
-                      <p className="mt-3 text-xs text-slate-400">마지막 저장 시각 {lastSavedLabel}</p>
-                    </div>
-                  </div>
               </div>
-            </section>
-
+            ) : null}
+            {resumeToast ? <p className={styles.noticeBox} role="status">{resumeToast}</p> : null}
+            <p className={styles.hint} role="status">{statusMessage}</p>
+            <p className={styles.small}>본 곳은 저절로 저장됩니다. 마지막 저장: {lastSavedLabel}{isBackgroundSaving ? " (저장 중)" : ""}</p>
+            <button type="button" className={styles.link} onClick={() => void persistProgress("manual")} disabled={isManualSaving || !playerReady}>{isManualSaving ? "저장하고 있습니다..." : "지금 저장하기"}</button>
           </section>
 
-          <aside className="flex flex-col gap-6 xl:order-1 xl:sticky xl:top-6 xl:self-start">
-            <section className="overflow-hidden rounded-[2rem] border border-white/12 bg-white/[0.08] backdrop-blur-2xl shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
-              <div className="bg-[linear-gradient(135deg,#6b4f1d_0%,#8a6a2d_100%)] px-4 py-4 text-white sm:px-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#f6e1b1]">Order Summary</p>
-                    <h2 className="mt-2 text-xl font-semibold tracking-[-0.03em]">결제 전 주문 확인</h2>
-                    <p className="mt-1.5 text-xs leading-5 text-white/75">결제 전 필요한 확인 사항을 먼저 검토할 수 있습니다.</p>
-                  </div>
-                  <span className={`rounded-full px-3 py-1 text-xs font-semibold ${purchaseChecklistReady ? "bg-[#f3ddb2] text-[#3d2b08]" : "bg-white/12 text-white"}`}>
-                    {purchaseChecklistReady ? "확인 완료" : "확인 필요"}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-4 p-4 sm:p-5">
-                <div className="rounded-[1.3rem] border border-white/12 bg-white/[0.06] p-4 text-sm leading-7 text-slate-200">
-                  <div className="flex items-center justify-between gap-4">
-                    <div>
-                      <p className="text-xs uppercase tracking-[0.18em] text-amber-200">주문 과정</p>
-                      <p className="mt-2 font-semibold text-slate-100">{courseTitle}</p>
-                    </div>
-                    <span className="rounded-full border border-amber-300 bg-amber-300 px-3 py-1 text-xs font-black text-slate-950">
-                      {courseDefinition?.priceLabel || defaultCourse.priceLabel}
-                    </span>
-                  </div>
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    <div className="rounded-xl border border-[#eadfcb] bg-white/[0.06] px-3.5 py-3">
-                      <p className="text-xs uppercase tracking-[0.16em] text-slate-400">제공 내용</p>
-                      <p className="mt-1.5 text-slate-100">온라인 재범방지교육 수강, 학습확인 자료 안내</p>
-                    </div>
-                    <div className="rounded-xl border border-[#eadfcb] bg-white/[0.06] px-3.5 py-3">
-                      <p className="text-xs uppercase tracking-[0.16em] text-slate-400">수강 유효기간</p>
-                      <p className="mt-1.5 text-slate-100">{defaultCourse.accessValidLabel}</p>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <label className="flex items-start gap-3 rounded-[1.2rem] border border-white/12 bg-white/[0.06] px-4 py-4 text-sm leading-7 text-slate-200">
-                    <input
-                      type="checkbox"
-                      checked={purchaseNoticeAccepted}
-                      onChange={(event) => setPurchaseNoticeAccepted(event.target.checked)}
-                      className="mt-1 h-4 w-4 accent-[#8a6a2d]"
-                    />
-                    <span className="font-semibold text-slate-100">결제 전 안내와 수료 문서 즉시 발급 내용을 확인했습니다.</span>
-                  </label>
-                </div>
-
-                {purchaseChecklistReady ? (
-                  <Link
-                    href="/courses/apply/?category=dui"
-                    className="inline-flex min-h-12 w-full cursor-pointer items-center justify-center rounded-full bg-[linear-gradient(135deg,#8a6a2d_0%,#d3ad62_100%)] px-5 py-3 text-sm font-bold text-[#1a140b] shadow-[0_14px_28px_rgba(138,106,45,0.18)] transition-all hover:-translate-y-0.5 hover:shadow-lg active:scale-[0.98] focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 focus:ring-offset-[#111827]"
-                  >
-                    주문서로 이동
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="inline-flex min-h-12 w-full items-center justify-center rounded-full bg-[linear-gradient(135deg,#8a6a2d_0%,#d3ad62_100%)] px-5 py-3 text-sm font-bold text-[#1a140b] shadow-[0_14px_28px_rgba(138,106,45,0.18)] disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    필수 확인 후 주문서 이동
-                  </button>
-                )}
-              </div>
-            </section>
-
-            <section className="overflow-hidden rounded-[2rem] border border-white/12 bg-white/[0.08] backdrop-blur-2xl shadow-[0_24px_60px_rgba(15,23,42,0.08)]">
-              <div className="bg-[linear-gradient(135deg,#0d172a_0%,#132341_100%)] px-4 py-4 text-white sm:px-5">
-                <div className="flex items-start justify-between gap-4">
-                  <div>
-                    <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#98b8f7]">Course Progress</p>
-                    <h2 className="mt-2 text-xl font-semibold tracking-[-0.03em]">전체 수강률</h2>
-                    <p className="mt-1.5 text-xs leading-5 text-slate-300">핵심 진행 지표만 간결하게 확인합니다.</p>
-                  </div>
-                  <span className="rounded-full border border-white/10 bg-white/8 px-3 py-1 text-xs font-semibold text-[#f0d59c]">
-                    {aggregate.completedModuleCount}/{aggregate.totalModuleCount} 완료
-                  </span>
-                </div>
-              </div>
-
-              <div className="p-3.5 sm:p-4">
-                <div className="grid gap-3">
-                  <div className="grid gap-2.5 rounded-[1.2rem] border border-white/12 bg-[linear-gradient(180deg,#f8fafc_0%,#f3f6fa_100%)] p-3">
-                    <div className="mx-auto relative flex h-24 w-24 items-center justify-center">
-                      <svg viewBox="0 0 140 140" className="h-24 w-24 -rotate-90">
-                        <circle cx="70" cy="70" r="54" fill="none" stroke="#d8e2ef" strokeWidth="10" />
-                        <circle
-                          cx="70"
-                          cy="70"
-                          r="54"
-                          fill="none"
-                          stroke="url(#course-progress-ring)"
-                          strokeWidth="12"
-                          strokeLinecap="round"
-                          strokeDasharray={ringCircumference}
-                          strokeDashoffset={ringOffset}
-                        />
-                        <defs>
-                          <linearGradient id="course-progress-ring" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stopColor="#0f2a57" />
-                            <stop offset="55%" stopColor="#1d4ed8" />
-                            <stop offset="100%" stopColor="#d3b271" />
-                          </linearGradient>
-                        </defs>
-                      </svg>
-                      <div className="pointer-events-none absolute text-center">
-                        <p className="text-xl font-black tracking-[-0.04em] text-slate-950">{aggregate.completionRate}%</p>
-                        <p className="mt-0.5 text-[10px] font-bold text-slate-500">전체 진도율</p>
-                      </div>
-                    </div>
-
-                    <div>
-                      <div className="flex items-center justify-between text-xs text-slate-600">
-                        <span>과정 진행률</span>
-                        <span className="font-black text-slate-950">{aggregate.completionRate}%</span>
-                      </div>
-                      <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-300">
-                        <div
-                          className="h-full rounded-full bg-[linear-gradient(90deg,#0f2a57_0%,#1d4ed8_58%,#d3b271_100%)]"
-                          style={{ width: `${aggregate.completionRate}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="rounded-[1.15rem] border border-white/12 bg-white/[0.06] px-3.5 py-3.5">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">총 요구 교육 시간</p>
-                      <p className="mt-1.5 text-base font-semibold text-white">{formatDurationOrPending(aggregate.totalDurationSeconds)}</p>
-                    </div>
-                    <div className="rounded-[1.15rem] border border-white/12 bg-white/[0.06] px-3.5 py-3.5">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">현재 누적 수강 시간</p>
-                      <p className="mt-1.5 text-base font-semibold text-white">{formatDuration(aggregate.watchedSeconds)}</p>
-                    </div>
-                    <div className="rounded-[1.15rem] border border-white/12 bg-white/[0.06] px-3.5 py-3.5">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">남은 시간</p>
-                      <p className="mt-1.5 text-base font-semibold text-white">{formatDuration(aggregate.remainingSeconds)}</p>
-                    </div>
-                    <div className="rounded-[1.15rem] border border-white/12 bg-white/[0.06] px-3.5 py-3.5">
-                      <p className="text-xs uppercase tracking-[0.18em] text-slate-400">서류 발급 상태</p>
-                      <p className="mt-1.5 text-base font-semibold text-white">{certificateStatus}</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
-
-            <section className="rounded-[2rem] border border-white/12 bg-white/[0.08] backdrop-blur-2xl p-5 shadow-[0_20px_55px_rgba(15,23,42,0.07)] sm:p-6">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#274690]">Completion Assets</p>
-              <h3 className="mt-2 text-xl font-semibold text-white">수강 즉시 출력 자료</h3>
-              <p className="mt-1 text-[11px] leading-5 text-slate-400">수료증·이수증·교육이수 상세내역서는 수료율 60% 이상부터 출력할 수 있으며, 그 밖의 작성자료는 수료율과 관계없이 결제한 수강권 구성에 따라 이용할 수 있습니다.</p>
-              {isAdvancedCourse ? (
-                <div className="mt-4 space-y-3 rounded-[1.5rem] border-2 border-amber-300 bg-amber-50 p-4 shadow-[0_18px_44px_rgba(245,158,11,0.18)]">
-                  <p className="text-sm font-black text-amber-950">인지행동기반 재발방지교육 이수 서류</p>
-                  <p className="text-sm leading-6 text-amber-900">심화이수과정과 심리상담 종합과정 수강권은 과정 수료증과 함께 인지행동기반 재범방지교육 및 이수증, 준법의식교육 및 수료증, 반성문 자기점검 및 작성 참고자료, 교육소감문, 교육이수 상세내역서를 이용할 수 있습니다.</p>
-                  <Link href={"/certificate?courseId=" + encodeURIComponent(isCbtAdvancedCourse ? "dui-prevention-basic" : effectiveCourseId) + "&documentType=completion"} className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-slate-950 bg-[#facc15] px-4 py-4 text-sm font-black !text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.22)] transition hover:-translate-y-0.5 hover:bg-[#fde047] hover:!text-slate-950 hover:shadow-[0_20px_42px_rgba(15,23,42,0.28)]">
-                    <span className="min-w-0 break-keep leading-6">{isCbtAdvancedCourse ? "음주운전 재범방지교육 수료증" : (courseDefinition?.certificateTitle || courseTitle) + " 수료증"}</span>
-                    <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
-                  </Link>
-                  <Link href={"/certificate?courseId=" + encodeURIComponent(effectiveCourseId) + "&documentType=cbt-completion"} className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-slate-950 bg-[#facc15] px-4 py-4 text-sm font-black !text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.22)] transition hover:-translate-y-0.5 hover:bg-[#fde047] hover:!text-slate-950 hover:shadow-[0_20px_42px_rgba(15,23,42,0.28)]">
-                    <span className="min-w-0 break-keep leading-6">인지행동기반 재발방지교육 이수증</span>
-                    <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
-                  </Link>
-                  <Link href={"/certificate?courseId=" + encodeURIComponent(effectiveCourseId) + "&documentType=cbt-detail"} className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-slate-950 bg-[#facc15] px-4 py-4 text-sm font-black !text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.22)] transition hover:-translate-y-0.5 hover:bg-[#fde047] hover:!text-slate-950 hover:shadow-[0_20px_42px_rgba(15,23,42,0.28)]">
-                    <span className="min-w-0 break-keep leading-6">교육이수 상세내역서</span>
-                    <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
-                  </Link>
-                  {!effectiveCourseId.includes("legal-compliance-awareness") ? (
-                    <Link href="/certificate?courseId=legal-compliance-awareness-basic&documentType=completion" className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-slate-950 bg-[#facc15] px-4 py-4 text-sm font-black !text-slate-950 shadow-[0_16px_34px_rgba(15,23,42,0.22)] transition hover:-translate-y-0.5 hover:bg-[#fde047] hover:!text-slate-950 hover:shadow-[0_20px_42px_rgba(15,23,42,0.28)]">
-                      <span className="min-w-0 break-keep leading-6">준법의식 교육 수료증</span>
-                      <span className="shrink-0 rounded-full border-2 border-slate-950 bg-white px-3 py-1.5 text-xs font-black !text-slate-950 shadow-sm">인쇄 · PDF 저장</span>
-                    </Link>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="mt-4 space-y-3 rounded-[1.5rem] border-2 border-sky-300 bg-sky-50 p-4 shadow-[0_18px_44px_rgba(14,165,233,0.20)]">
-                <p className="text-sm font-black text-sky-950">{preventionDocumentCategoryLabels[courseDocumentCategory]} 작성자료 3종</p>
-                <p className="text-sm leading-6 text-sky-900">{hasDocumentFormsAccess ? "각 작성자료를 열어 본인 사건과 상황에 맞게 자필로 수정·작성한 뒤 인쇄하거나 PDF로 저장할 수 있습니다." : "해당 과정 수강권을 선택하면 이용할 수 있습니다."}</p>
-                {coursePreventionDocuments.map((document) => (
-                  <Link
-                    key={document.id}
-                    href={hasDocumentFormsAccess ? "/prevention-documents?type=" + encodeURIComponent(document.id) + "&courseId=" + encodeURIComponent(effectiveCourseId) : getPreventionDocumentsApplyHref(courseDocumentCategory)}
-                    className="flex min-h-16 items-center justify-between gap-4 rounded-[1.15rem] border-2 border-[#10213f] bg-[#10213f] px-4 py-4 text-sm font-black !text-white shadow-[0_12px_28px_rgba(16,33,63,0.24)] transition hover:-translate-y-0.5 hover:bg-[#1d3d6f] hover:!text-white hover:shadow-lg"
-                  >
-                    <span>{document.title}</span>
-                    <span className="shrink-0 rounded-full border border-white/30 bg-white/10 px-3 py-1.5 text-xs font-black !text-white">{hasDocumentFormsAccess ? "작성자료 · 인쇄" : "수강권 선택"}</span>
-                  </Link>
-                ))}
-              </div>
-            </section>
-          </aside>
+          <section className={styles.card} aria-labelledby="lesson-list-title">
+            <h2 id="lesson-list-title">강의 목록</h2>
+            <p className={styles.lead}>{remainingLessons ? `${aggregate.totalModuleCount}강 중 ${aggregate.completedModuleCount}강을 들었어요. ${remainingLessons}강 남았습니다.` : "강의를 모두 들었어요."}</p>
+            <ul className={styles.rows}>
+              {courseModules.map((module, index) => {
+                const progress = moduleProgress[module.id];
+                const locked = index > 0 && !moduleProgress[courseModules[index - 1].id]?.isCompleted;
+                const current = module.id === selectedModuleId;
+                return (
+                  <li key={module.id}>
+                    <button type="button" className={styles.row} disabled={locked} aria-current={current ? "true" : undefined} onClick={() => handleSelectModule(module.id)}>
+                      <span>{index + 1}강. {module.title.replace(/^\d+강\.\s*/, "")}</span>
+                      <span className={styles.state} data-done={Boolean(progress?.isCompleted)}>{progress?.isCompleted ? "✓ 다 들었어요" : locked ? "앞 강의 먼저" : progress?.completionRate ? `${Math.floor(progress.completionRate)}% 들었어요` : current ? "지금 강의" : "아직 안 들었어요"}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className={styles.hint}>계획서와 서약서 등 직접 쓰는 서류는 결제 후 바로 쓰고 뽑을 수 있습니다. 수료증은 강의를 모두 들으면 나옵니다.</p>
+            <div className={styles.buttonPair}><Link href={"/dashboard/#documents-" + effectiveCourseId} className={styles.smallButton}>내 서류 보기</Link></div>
+          </section>
         </div>
       </div>
-
-      {!legalGateOpen && selectedModule ? (
-        <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/15 bg-[#07111f]/95 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 shadow-[0_-16px_40px_rgba(2,6,23,0.45)] backdrop-blur-xl md:hidden">
-          <button
-            type="button"
-            onClick={handlePlaySelectedLesson}
-            disabled={isVideoLoading}
-            className="mx-auto flex min-h-14 w-full max-w-xl cursor-pointer items-center gap-3 rounded-2xl bg-[linear-gradient(135deg,#facc15_0%,#f59e0b_100%)] px-4 py-2 text-left text-slate-950 shadow-lg active:scale-[0.98] focus:outline-none focus:ring-4 focus:ring-amber-200/60 disabled:cursor-wait disabled:opacity-75"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-950 text-base text-white" aria-hidden="true">▶</span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-xs font-bold text-slate-700">{selectedModule.title}</span>
-              <span className="mt-0.5 block text-sm font-black">{isVideoLoading ? "강의 준비 중..." : selectedProgress.lastPlaybackPositionSeconds > 5 ? "이어서 재생하기" : "바로 재생하기"}</span>
-            </span>
-            <span className="shrink-0 rounded-full bg-white/70 px-2.5 py-1 text-xs font-black">{selectedProgress.completionRate}%</span>
-          </button>
-        </div>
-      ) : null}
     </main>
   );
 }
 
 function CourseRoomFallback() {
   return (
-    <main className="course-room-dark flex min-h-screen items-center justify-center bg-[#07111f] px-4 text-white">
-      <p className="rounded-xl border border-white/15 bg-white/10 px-5 py-4 text-sm font-semibold !text-[#facc15] shadow-[0_18px_48px_rgba(0,0,0,0.24)]">수강권 정보를 먼저 확인하고 있습니다.</p>
+    <main className={styles.flow}>
+      <div className={styles.narrow}><p className={styles.noticeBox} role="status">수강권 정보를 먼저 확인하고 있습니다.</p></div>
     </main>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import type { User } from "firebase/auth";
 import { useRouter, useSearchParams } from "next/navigation";
 import { doc, getDoc } from "firebase/firestore";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
@@ -10,8 +11,10 @@ import { getFirebaseServices } from "@/lib/firebase/client";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
 import { getVerifiedActiveUserEnrollments, hasCourseAccess, resolveCourseId, type EnrollmentRecord } from "@/lib/course/enrollment-service";
 import { trackEvent } from "@/lib/analytics/ga";
-import { buttonClass } from "@/app/components/ui/button-styles";
-import { downloadPdfFromJpegPages, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
+import styles from "@/app/components/flow/flow.module.css";
+import BirthDateEditor from "@/app/components/flow/birth-date-editor";
+import DocumentOutput, { useRefundNotice } from "@/app/components/flow/document-output";
+import { createPdfFromJpegPages, downloadPdfFromJpegPages, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
 import DetailPages from "./detail-pages";
 import CertificatePaper from "./certificate-paper";
 import { detailPaperStyles } from "./detail-styles";
@@ -596,7 +599,9 @@ function CertificatePageContent() {
   const [detailReady, setDetailReady] = useState(false);
   const [loadedRequestKey, setLoadedRequestKey] = useState<string | null>(null);
   const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
+  const [member, setMember] = useState<User | null>(null);
+  const [lockedByLessons, setLockedByLessons] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const autoPrintStartedRef = useRef(false);
   const certificatePaperRef = useRef<HTMLDivElement | null>(null);
 
@@ -677,9 +682,9 @@ function CertificatePageContent() {
       setDetailReady(false);
       setLockedOutputDate(null);
       setError("");
-      setNotice("");
       autoPrintStartedRef.current = false;
       const user = await requireAuthenticatedUser();
+      setMember(user);
       const token = await user.getIdTokenResult();
       const allowAdmin = token.claims.admin === true || isAdminEmail(user.email);
       setUid(user.uid);
@@ -693,7 +698,6 @@ function CertificatePageContent() {
         const previewDocumentType = requestedDocumentType || (requestedAdminPreview === "attendance" ? "attendance" : "completion");
         setProfile(null);
         setCertificate(buildAdminPreviewCertificate(user.uid, user.email || "", previewDocumentType, requestedCourseId));
-        setNotice("관리자 미리보기입니다.");
         return;
       }
 
@@ -740,7 +744,6 @@ function CertificatePageContent() {
             setProfileUid(ownerUid);
           }
           setCertificate(existing);
-          setNotice("요청한 교육 이수 서류가 발급되었습니다.");
         } else {
           setError("요청한 교육 이수 서류를 찾을 수 없습니다.");
         }
@@ -782,6 +785,7 @@ function CertificatePageContent() {
       } catch (recentPaymentError) {
         console.error("[certificate:recent-payment]", recentPaymentError);
       }
+      setLockedByLessons(false);
       const response = await fetch(`${apiBaseUrl}/api/certificates/issue`, {
         method: "POST",
         headers: {
@@ -792,6 +796,7 @@ function CertificatePageContent() {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) {
+        setLockedByLessons(payload?.code === "DOCUMENT_PROGRESS_REQUIRED");
         throw new Error(payload?.message || "서류 발급 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요.");
       }
       if (payload?.certificate) {
@@ -801,7 +806,6 @@ function CertificatePageContent() {
         const issued = await loadCertificate(lookupUid);
         setCertificate(issued);
       }
-      setNotice("요청한 교육 이수 서류가 발급되었습니다.");
     } catch (issueError) {
       console.error(issueError);
       const message = issueError instanceof Error ? issueError.message : "";
@@ -916,6 +920,10 @@ function CertificatePageContent() {
     }
     return null;
   };
+
+  const outputNotice = useRefundNotice(uid, Boolean(isAdminSample || requestedAdminUserId || certificate?.firstDocumentOutputAt || certificate?.documentFirstOutputAt));
+  const finished = Number(certificate?.completedLessons || 0) >= Number(certificate?.totalLessons || 1);
+  const isOwnDocument = Boolean(certificate && !isAdminSample && member && (certificate.uid || certificate.userId || uid) === member.uid);
 
   const waitForLockedDateRender = async (lockedDate: TimestampLike) => {
     const expectedText = formatKoreanDate(lockedDate);
@@ -1215,23 +1223,40 @@ function CertificatePageContent() {
     }
   };
 
+  const renderPdfPages = async () => {
+    const container = certificatePaperRef.current;
+    const paper = container?.querySelector<HTMLElement>(".certificate-paper");
+    if (!container || !paper) throw new Error("저장할 수료증 정보가 없습니다.");
+    const filename = [sanitizeFilePart(certificate?.userName || profileName || "회원"), sanitizeFilePart(documentTitle), sanitizeFilePart(certificateNo), formatCompactDate(issuedAt)].join("_") + ".pdf";
+    const images = isDetailDocument ? await renderDetailPageImages(container) : [await renderCertificatePdfImage(paper)];
+    return { images, filename };
+  };
+
+  const makePdfFile = async () => {
+    if (!certificate || !documentReady || pdfSaving || detailPrinting || sharing) return null;
+    setSharing(true);
+    setError("");
+    try {
+      const lockedDate = await recordDocumentOutput("pdf");
+      if (lockedDate) await waitForLockedDateRender(lockedDate);
+      const { images, filename } = await renderPdfPages();
+      return new File([createPdfFromJpegPages(images)], filename, { type: "application/pdf" });
+    } catch (shareError) {
+      console.error(shareError);
+      setError("보낼 파일을 만들지 못했습니다. PDF로 저장을 눌러 주세요.");
+      return null;
+    } finally {
+      setSharing(false);
+    }
+  };
+
   const savePdfFile = async () => {
     if (!certificate || !documentReady || pdfSaving || detailPrinting) return;
     setPdfSaving(true);
     setError("");
     try {
       trackEvent("certificate_download", { method: "pdf", document_type: isCompletionCertificate ? "completion" : "attendance" });
-      const container = certificatePaperRef.current;
-      if (!container) throw new Error("저장할 수료증 정보가 없습니다.");
-      const safeName = sanitizeFilePart(certificate.userName || profileName || "회원");
-      const safeDocument = sanitizeFilePart(documentTitle);
-      const safeNo = sanitizeFilePart(certificateNo);
-      const filename = safeName + "_" + safeDocument + "_" + safeNo + "_" + formatCompactDate(issuedAt) + ".pdf";
-      const paper = container.querySelector<HTMLElement>(".certificate-paper");
-      if (!paper) throw new Error("저장할 수료증 정보가 없습니다.");
-      const images = isDetailDocument
-        ? await renderDetailPageImages(container)
-        : [await renderCertificatePdfImage(paper)];
+      const { images, filename } = await renderPdfPages();
       await downloadPdfFromJpegPages(images, filename);
       const lockedDate = await recordDocumentOutput("pdf");
       if (lockedDate) await waitForLockedDateRender(lockedDate);
@@ -1252,16 +1277,16 @@ function CertificatePageContent() {
       if (autoPrintStartedRef.current) return;
       autoPrintStartedRef.current = true;
       if (shouldAutoPdf) {
-        void savePdfFile();
+        outputNotice.ask(() => void savePdfFile());
         return;
       }
-      void openPrintDialog("print");
+      outputNotice.ask(() => void openPrintDialog("print"));
     }, 0);
     return () => window.clearTimeout(timer);
   }, [certificate, certificateNo, documentTitle, isCompletionCertificate, documentReady, loading, shouldAutoPdf, shouldAutoPrint]);
 
   return (
-    <main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-[#0f172a] print:bg-white print:p-0">
+    <main className="min-h-screen bg-[#F1F4FA] pb-10 print:bg-white print:p-0">
       <style jsx global>{`
         @page { size: A4 portrait; margin: 0; }
         .certificate-multipage { display: grid; gap: 20px; overflow-x: auto; }
@@ -1423,83 +1448,54 @@ function CertificatePageContent() {
         }
       `}</style>
 
-      <div className="certificate-wrap mx-auto max-w-5xl print:max-w-none">
-        <div className="no-print mb-5 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-[#274690]">Certificate</p>
-            <h1 className="mt-2 break-keep text-2xl font-semibold tracking-[-0.03em] text-slate-950 sm:text-3xl sm:tracking-[-0.04em]">수강증/수료증 확인 및 인쇄</h1>
+      <div className={"no-print " + styles.flow + " " + styles.controls}><div className={styles.wide}>
+        <p><Link href={requestedAdminUserId ? "/admin/users" : "/dashboard/"} className={styles.link}>← {requestedAdminUserId ? "회원관리" : "내 강의실"}</Link></p>
+        <h1>{loading ? "서류 준비 중" : certificate ? (isAdminSample ? "관리자 미리보기" : finished ? "수료했습니다. 서류를 뽑으세요" : "서류를 뽑으세요") : lockedByLessons ? "강의를 모두 들으면 나옵니다" : "서류를 열 수 없습니다"}</h1>
+        {loading ? <p className={styles.noticeBox} role="status">서류를 준비하고 있습니다.</p> : null}
+        {error ? <p className={lockedByLessons && !certificate ? styles.noticeBox : styles.errorBox} role="alert">{error}</p> : null}
+        {!loading && !certificate ? (
+          <div className={styles.actions}>
+            <Link href="/dashboard/" className={styles.yellowButton}>{lockedByLessons ? "남은 강의 들으러 가기" : "내 강의실로 가기"}</Link>
           </div>
-          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-            <button type="button" onClick={() => openPrintDialog()} disabled={!documentReady || detailPrinting || pdfSaving} className={buttonClass("warning", "md", "rounded-full px-5 font-black disabled:opacity-100")}>
-              {detailPrinting ? "인쇄 준비 중" : documentTitle + " 인쇄하기"}
-            </button>
-            <button type="button" onClick={() => void savePdfFile()} disabled={!documentReady || pdfSaving || detailPrinting} className={buttonClass("primary", "md", "rounded-full px-5 font-black disabled:opacity-100")}>
-              {pdfSaving ? "PDF 생성 중" : "PDF로 저장하기"}
-            </button>
-            <Link href={requestedAdminUserId ? "/admin/users" : "/dashboard"} className={buttonClass("secondary", "md", "rounded-full px-5 font-semibold")}>
-              {requestedAdminUserId ? "회원관리로 돌아가기" : "마이페이지로 돌아가기"}
-            </Link>
-          </div>
-        </div>
+        ) : null}
 
-        <section className="no-print mb-5 rounded-2xl border-2 border-[#d9c08a] bg-[#fffaf0] px-5 py-4 text-sm leading-7 text-slate-800 shadow-sm">
-          <p className="text-base font-black text-slate-950">제출용 서류 출력 안내</p>
-          <p className="mt-2">서류를 PDF로 바로 저장하거나 A4 용지에 인쇄할 수 있습니다.</p>
-        </section>
-
-        {certificateDocuments.length ? (
-          <section className="no-print mb-5 rounded-[1.5rem] border-4 border-[#10213f] bg-white p-5 shadow-[0_18px_48px_rgba(15,23,42,0.14)]">
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <p className="text-sm font-black text-[#274690]">{isAdminSample ? "관리자 미리보기" : "내 수료증 목록"}</p>
-                <h2 className="mt-1 text-2xl font-black tracking-[-0.03em] text-slate-950">{isAdminSample ? "과정별 교육 이수 서류 샘플" : "결제한 수강권의 수료증을 한눈에 확인하세요"}</h2>
-              </div>
-              <span className="inline-flex w-fit items-center rounded-full bg-[#ffdd00] px-4 py-2 text-sm font-black text-[#111827]">총 {certificateDocuments.length}개</span>
-            </div>
-            <div className="mt-5 grid gap-3 md:grid-cols-2">
-              {certificateDocuments.map((document) => {
-                const selected = document.key === selectedCertificateDocumentKey;
-                return (
-                  <article key={document.key} className={selected ? "rounded-2xl border-4 border-[#ffdd00] bg-[#10213f] p-4 text-white shadow-[0_16px_34px_rgba(16,33,63,0.24)]" : "rounded-2xl border-2 border-slate-200 bg-slate-50 p-4 text-slate-950 shadow-sm"}>
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-                      <div>
-                        <p className={selected ? "text-lg font-black text-white" : "text-lg font-black text-slate-950"}>{document.title}</p>
-                        <p className={selected ? "mt-1 text-sm font-semibold text-white/75" : "mt-1 text-sm font-semibold text-slate-600"}>{document.description}</p>
-                      </div>
-                      {selected ? <span className="w-fit shrink-0 rounded-full bg-[#ffdd00] px-3 py-1 text-xs font-black text-[#111827]">현재 표시 중</span> : null}
-                    </div>
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <Link href={document.href} className={selected ? buttonClass("warning", "sm", "rounded-full px-4 font-black !text-black hover:!text-black") : buttonClass("primary", "sm", "rounded-full px-4 font-black !text-white hover:!text-white")}>
-                        보기
-                      </Link>
-                      <Link href={document.printHref} className={selected ? buttonClass("secondary", "sm", "rounded-full px-4 font-black") : buttonClass("warning", "sm", "rounded-full px-4 font-black !text-black hover:!text-black")}>
-                        바로 인쇄
-                      </Link>
-                      <Link href={document.pdfHref} className={selected ? buttonClass("primary", "sm", "rounded-full px-4 font-black !text-white hover:!text-white") : buttonClass("secondary", "sm", "rounded-full px-4 font-black")}>
-                        PDF 저장
-                      </Link>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
+        {certificate && !loading ? (
+          <section className={styles.card} aria-label="서류에 들어가는 내용">
+            <dl className={styles.bigFacts}>
+              <dt>서류</dt><dd>{documentTitle}</dd>
+              <dt>교육</dt><dd>{displayedCourseTitle}</dd>
+              <dt>이름</dt><dd>{certificate.userName || profileName || "이름 확인 필요"}</dd>
+              {isOwnDocument && member && !certificate.familyEducation ? null : <><dt>생년월일</dt><dd>{formattedBirthDate}</dd></>}
+            </dl>
+            {isOwnDocument && member && !certificate.familyEducation ? (
+              <BirthDateEditor user={member} value={displayedBirthDate} onSaved={(birthDate) => setProfile((current) => ({ ...current, dateOfBirth: birthDate, birthDate, certificateIdentity: { ...current?.certificateIdentity, dateOfBirth: birthDate } }))} />
+            ) : null}
+            <p className={styles.small}>이름이 틀리면 <a href="tel:010-7727-8619" className={styles.link}>010-7727-8619</a>로 알려 주세요.</p>
+            <DocumentOutput
+              notice={outputNotice}
+              disabled={!documentReady}
+              busy={detailPrinting ? "print" : pdfSaving ? "pdf" : sharing ? "share" : ""}
+              onPrint={() => void openPrintDialog()}
+              onPdf={() => void savePdfFile()}
+              makeFile={makePdfFile}
+            />
           </section>
         ) : null}
 
-        {loading ? <p className="no-print rounded-[1.25rem] border border-[#d7deea] bg-white p-5 text-sm text-slate-600">서류 정보를 확인하는 중입니다...</p> : null}
-
-        {error ? (
-          <section className="no-print rounded-[1.25rem] border border-rose-200 bg-rose-50 p-5 text-sm leading-7 text-rose-800">
-            <p>{error}</p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Link href="/course-room/?v=202607161010" className={buttonClass("secondary", "sm", "rounded-full px-4 font-semibold")}>수강실로 이동</Link>
-              <Link href="/dashboard" className={buttonClass("secondary", "sm", "rounded-full px-4 font-semibold")}>마이페이지</Link>
-            </div>
+        {certificateDocuments.length > 1 ? (
+          <section className={styles.card}>
+            <h2>{isAdminSample ? "과정별 서류 견본" : "다른 수료증 보기"}</h2>
+            <ul className={styles.rows}>
+              {certificateDocuments.map((document) => (
+                <li key={document.key}><Link href={document.href} className={styles.row} aria-current={document.key === selectedCertificateDocumentKey ? "true" : undefined}><span>{document.title}</span><span className={styles.state}>{document.key === selectedCertificateDocumentKey ? "지금 보는 서류" : "보기"}</span></Link></li>
+              ))}
+            </ul>
           </section>
         ) : null}
+        {certificate ? <h2 className={styles.section}>미리보기</h2> : null}
+      </div></div>
 
-        {notice && !loading ? <p className="no-print mb-4 rounded-full border border-emerald-200 bg-emerald-50 px-5 py-3 text-sm font-semibold text-emerald-800">{notice}</p> : null}
-
+      <div className="certificate-wrap mx-auto max-w-5xl px-4 print:max-w-none print:px-0">
         {certificate ? (
           <div ref={certificatePaperRef} className={isDetailDocument ? "certificate-multipage" : undefined}>
             {isDetailDocument ? <DetailPages
@@ -1545,7 +1541,7 @@ function CertificatePageContent() {
 
 export default function CertificatePage() {
   return (
-    <Suspense fallback={<main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-[#0f172a]">수강증/수료증 화면을 준비하는 중입니다...</main>}>
+    <Suspense fallback={<main className={styles.flow}><div className={styles.wide}><p className={styles.noticeBox}>서류를 준비하고 있습니다.</p></div></main>}>
       <CertificatePageContent />
     </Suspense>
   );

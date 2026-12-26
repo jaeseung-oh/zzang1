@@ -1581,7 +1581,10 @@ async function repairFirestoreUserProfileFromMemberEvent(env, firebaseUser, body
     if (!uid) return null;
     const nowIso = new Date().toISOString();
     const email = String(body.email || body.loginId || body.login_id || firebaseUser.email || '').trim().toLowerCase();
-    const name = String(body.name || firebaseUser.name || '').trim();
+    const existing = await firestoreGetDataOrNull(env, 'users', uid);
+    // A stored name is changed only by an administrator (/api/admin/member-name), never by the member's own request.
+    const storedName = String(existing?.realName || existing?.fullName || '').trim();
+    const name = storedName ? '' : String(body.name || firebaseUser.name || '').trim();
     const birthDate = normalizeBirthDateValue(body.birthDate || body.birth_date || body.dateOfBirth || body.date_of_birth || '');
     const phoneNumber = normalizePhoneNumberValue(body.phone || body.phoneNumber || body.phone_number || body.mobile || body.tel || body.telephone || '');
     const provider = String(body.provider || '').trim() || null;
@@ -1611,7 +1614,6 @@ async function repairFirestoreUserProfileFromMemberEvent(env, firebaseUser, body
     }
     if (provider) payload.provider = provider;
     if (eventType === 'member_login') payload.lastLoginAt = nowIso;
-    const existing = await firestoreGetDataOrNull(env, 'users', uid);
     if (!existing && eventType === 'member_joined' && name && isValidBirthDateValue(birthDate)) {
         payload.certificateIdentity = { realName: name, dateOfBirth: birthDate, lockSource: 'signup', lockedAt: nowIso };
     }
@@ -2070,6 +2072,15 @@ async function syncStoredMemberToLedger(env, uid, eventType) {
         event_key: eventType === 'member_joined' ? 'member_joined:' + uid : undefined,
         metadata: { source: 'firebase_auth', provider: profile.provider || null }
     });
+    // The member may correct the birth date; keep who changed what (the ledger still holds the earlier value here).
+    const birthDateBefore = normalizeBirthDateValue(existing?.birth_date || '');
+    const birthDateAfter = normalizeBirthDateValue(getAdminProfileBirthDate(profile) || '');
+    if (eventType === 'profile_updated' && birthDateBefore && birthDateAfter && birthDateBefore !== birthDateAfter) {
+        await supabaseLedgerInsertActivity(env, {
+            firebase_uid: uid, event_type: 'profile_updated', description: '회원이 생년월일을 고침',
+            metadata: { field: 'birth_date', before: birthDateBefore, after: birthDateAfter, changed_by: 'member' }
+        });
+    }
     if (eventType === 'member_joined' && (profile.termsAccepted || profile.privacyAccepted)) {
         await supabaseLedgerRecordAgreements(env, {
             firebase_uid: uid, context: 'signup', agreed_at: joinedAt,
@@ -5453,6 +5464,9 @@ async function getWorkerCourseProgressRecord(env, uid, courseId, alternateCourse
 
 const DOCUMENT_PROGRESS_POLICY_V1 = 'progress-60-v1';
 const DOCUMENT_PROGRESS_THRESHOLD_V1 = 60;
+// Operator rule: certificates come after every lesson. It applies to purchases from this time on;
+// earlier purchases keep the rule they were sold under, and issued certificates always stay available.
+const ALL_LESSONS_REQUIRED_FROM = Date.parse('2026-12-28T00:00:00+09:00');
 
 function isProgressRestrictedDocumentType(documentType) {
     return ['completion', 'course-certificate', 'cbt-completion', 'cbt-detail'].includes(String(documentType || 'completion'));
@@ -6249,13 +6263,19 @@ async function handleCertificateIssue(request, env, corsHeaders) {
     const progressAlias = progressCourseId === canonicalCourseId
         ? courseId
         : resolveCanonicalCourseId({ courseId: enrollment.courseId }) === progressCourseId ? enrollment.courseId : '';
-    const progressRecord = await getWorkerCourseProgressRecord(env, uid, progressCourseId, progressAlias).catch((error) => {
+    const readProgress = (id, alias) => getWorkerCourseProgressRecord(env, uid, id, alias).catch((error) => {
         if (isFirestoreQuotaError(error)) {
             console.warn('[certificate:progress-read-skipped]', { uid: maskLogIdentifier(uid), courseId: canonicalCourseId, status: error.status, message: error.message });
             return null;
         }
         throw error;
     });
+    let progressRecord = await readProgress(progressCourseId, progressAlias);
+    // The advanced drink-driving course contains every basic lesson and is studied under its own course ID.
+    if (progressCourseId === 'dui-prevention-basic' && !progressRecord?.isCompleted) {
+        const advancedProgress = await readProgress('dui-cbt-advanced');
+        if (advancedProgress && Number(advancedProgress.completionRate || 0) >= Number(progressRecord?.completionRate || 0)) progressRecord = advancedProgress;
+    }
     const totalLessons = Math.max(1, Number(progressRecord?.totalModuleCount ?? enrollment.totalLessons ?? product.totalLessons));
     const completedLessons = Math.max(0, Number(progressRecord?.completedModuleCount ?? enrollment.completedLessons ?? 0));
     const progressRate = Math.max(0, Math.min(100, Number(progressRecord?.completionRate ?? enrollment.progress ?? 0)));
@@ -6268,6 +6288,15 @@ async function handleCertificateIssue(request, env, corsHeaders) {
             message: '현재 이수 기준이 충족되지 않아 해당 서류를 출력할 수 없습니다. 수강실에서 학습을 이어가 주세요.',
             code: 'DOCUMENT_PROGRESS_REQUIRED',
             requiredProgress: DOCUMENT_PROGRESS_THRESHOLD_V1,
+            currentProgress: progressRate
+        }, 409, corsHeaders);
+    }
+    const purchasedTime = parseTime(enrollment.purchasedAt || enrollment.approvedAt || enrollment.paidAt);
+    if (purchasedTime !== null && purchasedTime >= ALL_LESSONS_REQUIRED_FROM && !isCompleted && isProgressRestrictedDocumentType(normalizedRequestedDocumentType)) {
+        return json({
+            message: '강의를 모두 들으면 이 서류가 나옵니다. 남은 강의를 이어서 들어 주세요.',
+            code: 'DOCUMENT_PROGRESS_REQUIRED',
+            requiredProgress: 100,
             currentProgress: progressRate
         }, 409, corsHeaders);
     }

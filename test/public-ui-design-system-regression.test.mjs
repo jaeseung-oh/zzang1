@@ -46,19 +46,13 @@ test("checkout choices keep high-contrast text when they are not hovered", () =>
   assert.match(flowCss, /\.input \{[^}]*background: #fff; color: var\(--navy\)/);
 });
 
-test("course room preserves white headings on its navy surfaces", () => {
-  assert.match(courseRoom, /<main className="course-room-dark/);
-  assert.match(css, /main\.course-room-dark[\s\S]*\.text-white\s*\{\s*color:\s*#ffffff\s*!important/i);
-  assert.match(courseRoom, /href="\/"[\s\S]{0,500}!text-white[\s\S]{0,300}hover:!text-white/);
-  assert.match(courseRoom, /href="\/dashboard"[\s\S]{0,500}!text-white[\s\S]{0,300}hover:!text-white/);
-  assert.equal((courseRoom.match(/!text-\[#facc15\][^>]*>수강권 정보를 먼저 확인하고 있습니다\./g) || []).length, 2);
-});
-
-test("dashboard current course title stays white on the navy card", () => {
-  assert.match(dashboard, /현재 코스[\s\S]{0,250}<h2 className="[^"]*!text-white/);
-});
-
-test("dashboard certificate heading and description stay white", () => {
-  assert.match(dashboard, /<p className="text-sm font-semibold !text-white">수료증<\/p>/);
-  assert.match(dashboard, /<h2 className="mt-3 text-3xl font-semibold !text-white">[\s\S]*수강증\/수료증 확인 및 온라인 인쇄/);
+test("classroom, lesson and document screens share the light design and lead back to the classroom", () => {
+  for (const page of [courseRoom, dashboard]) assert.match(page, /className=\{styles\.flow\}/);
+  assert.match(courseRoom, /href="\/dashboard\/" className=\{styles\.link\}>← 내 강의실/);
+  // The paper stays outside the screen styles, so they never change what is printed.
+  for (const path of ["certificate", "prevention-documents"]) {
+    const page = fs.readFileSync(new URL(`../app/${path}/page.tsx`, import.meta.url), "utf8");
+    assert.match(page, /"no-print " \+ styles\.flow/);
+    assert.doesNotMatch(page, /<main className=\{styles\.flow\}>\s*<style/);
+  }
 });

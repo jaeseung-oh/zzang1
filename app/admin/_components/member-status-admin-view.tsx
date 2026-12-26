@@ -144,6 +144,7 @@ export function MemberStatusAdminView() {
   const [readLog, setReadLog] = useState("조회 전");
   const [selected, setSelected] = useState<MemberDetailResponse | null>(null);
   const [editName, setEditName] = useState("");
+  const [nameReason, setNameReason] = useState("");
   const [nameSaving, setNameSaving] = useState(false);
   const [nameMessage, setNameMessage] = useState("");
   const inFlightKey = useRef("");
@@ -205,6 +206,10 @@ export function MemberStatusAdminView() {
       setError("변경할 회원 이름을 2자 이상 입력해 주세요.");
       return;
     }
+    if (!nameReason.trim()) {
+      setError("이름을 바꾸는 이유를 적어 주세요.");
+      return;
+    }
     if (!window.confirm(`${getName(selected!.member!)} 회원의 수강권 및 모든 출력서류 이름을 '${normalizedName}'(으)로 변경할까요?\n결제 금액, 상품 ID, 진도, 발급번호와 발급일은 변경되지 않습니다.`)) return;
     setNameSaving(true);
     setError("");
@@ -213,12 +218,13 @@ export function MemberStatusAdminView() {
       const payload = await fetchAdminJson("/api/admin/member-name", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid, realName: normalizedName, reason: "관리자 회원 상세에서 실명 정정" }),
+        body: JSON.stringify({ uid, realName: normalizedName, reason: nameReason.trim() }),
       });
       setNameMessage(`${payload.message} (총 ${payload.updatedDocuments || 0}개 문서)`);
       const refreshed = await fetchAdminJson("/api/admin/member-detail?" + new URLSearchParams({ uid, ...(selected?.member?.email ? { email: selected.member.email } : {}) }).toString()) as MemberDetailResponse;
       setSelected(refreshed);
       setEditName(normalizedName);
+      setNameReason("");
       setMembers((rows) => rows.map((row) => (row.uid || row.userId || row.id) === uid ? { ...row, name: normalizedName, realName: normalizedName, fullName: normalizedName } : row));
     } catch (updateError) {
       setError(updateError instanceof Error ? updateError.message : String(updateError));
@@ -304,7 +310,8 @@ export function MemberStatusAdminView() {
           <p className="mt-1 text-xs leading-5 text-amber-900">관리자가 변경하면 회원 프로필, 수강권, 진도 기록, 이미 발급된 수료증의 표시 이름이 함께 바뀝니다. 결제 기록과 발급번호·발급일은 유지됩니다.</p>
           <div className="mt-3 flex flex-col gap-2 sm:flex-row">
             <input id="admin-member-real-name" value={editName} onChange={(event) => setEditName(event.target.value)} maxLength={40} className="min-h-10 flex-1 rounded-lg border border-amber-300 bg-white px-3 text-sm font-bold text-slate-950 outline-none focus:border-[#173968]" />
-            <button type="button" onClick={() => void updateMemberName()} disabled={nameSaving || editName.trim().length < 2} className="min-h-10 rounded-lg bg-[#173968] px-4 py-2 text-sm font-black text-white disabled:bg-slate-300">{nameSaving ? "변경 중" : "이름 일괄 변경"}</button>
+            <input value={nameReason} onChange={(event) => setNameReason(event.target.value)} maxLength={300} aria-label="이름을 바꾸는 이유" placeholder="바꾸는 이유 (예: 가입할 때 오타)" className="min-h-10 flex-1 rounded-lg border border-amber-300 bg-white px-3 text-sm text-slate-950 outline-none focus:border-[#173968]" />
+            <button type="button" onClick={() => void updateMemberName()} disabled={nameSaving || editName.trim().length < 2 || !nameReason.trim()} className="min-h-10 rounded-lg bg-[#173968] px-4 py-2 text-sm font-black text-white disabled:bg-slate-300">{nameSaving ? "변경 중" : "이름 일괄 변경"}</button>
           </div>
           {nameMessage ? <p className="mt-2 text-sm font-bold text-emerald-800">{nameMessage}</p> : null}
         </div>

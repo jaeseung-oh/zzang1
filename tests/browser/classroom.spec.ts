@@ -1,0 +1,316 @@
+import { expect, test, type Page } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
+import { readFileSync } from "node:fs";
+import { getCourseModules } from "../../lib/course/catalog";
+
+// My classroom, lesson, certificate and written-document screens with a fictional member.
+// Firestore, sign-in, the API and the video are local fakes; nothing reaches production.
+const uid = "classroom-fixture";
+const email = "classroom@example.invalid";
+const shots = process.env.RESETEDU_FLOW_SHOTS;
+type Fields = Record<string, unknown>;
+const profile = { fullName: "김시험", realName: "김시험", dateOfBirth: "1990-01-01", birthDate: "1990-01-01", phoneNumber: "010-1234-5678", email };
+const paid = (courseId: string, productTitle: string, purchasedAt: string, extra: Fields = {}) => ({
+  id: `${uid}_${courseId}`, userId: uid, uid, courseId, canonicalCourseId: courseId, productId: courseId, courseTitle: productTitle, productTitle, amount: 99000,
+  status: "active", enrollmentStatus: "active", accessStatus: "active", paymentStatus: "paid", isActive: true, sourceType: "PAYMENT",
+  paymentId: `pay-${courseId}`, purchasedAt, expiresAt: "2099-01-30T00:00:00.000Z", ...extra,
+});
+const fraud = getCourseModules("fraud-advanced");
+const progressOf = (done: number, partial = 0) => ({
+  uid, userId: uid, courseId: "fraud-advanced", isCompleted: done >= fraud.length, completedModuleCount: done, totalModuleCount: fraud.length,
+  completionRate: Math.floor((done * 100 + partial) / fraud.length), lastLessonId: fraud[Math.min(done, fraud.length - 1)].id,
+  moduleProgress: Object.fromEntries(fraud.map((module, index) => {
+    const rate = index < done ? 100 : index === done ? partial : 0;
+    return [module.id, { watchedSeconds: rate * 6, durationSeconds: 600, completionRate: rate, lastPlaybackPositionSeconds: rate * 6, isCompleted: rate >= 80 }];
+  })),
+});
+
+const encodeValue = (item: unknown): Fields => item === null ? { nullValue: null } : typeof item === "boolean" ? { booleanValue: item } : typeof item === "number" ? { integerValue: String(item) }
+  : typeof item === "object" ? { mapValue: { fields: encodeFields(item as Fields) } } : { stringValue: String(item) };
+const encodeFields = (value: Fields): Fields => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encodeValue(item)]));
+
+type Options = { enrollments: ReturnType<typeof paid>[]; progress?: Fields[]; issued?: string[]; issue?: { status: number; json: Fields }; share?: boolean };
+
+async function open(page: Page, path: string, options: Options) {
+  loadEnvConfig(process.cwd());
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || readFileSync("lib/firebase/client.ts", "utf8").match(/apiKey: "([^"]+)"/)?.[1];
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const now = Math.floor(Date.now() / 1000);
+  const token = [encode({ alg: "none", typ: "JWT" }), encode({ sub: uid, user_id: uid, email, email_verified: true, iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: "password", identities: {} } }), "x"].join(".");
+  await page.addInitScript(({ apiKey, uid, email, token, share }) => {
+    localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
+      uid, email, emailVerified: true, isAnonymous: false, providerData: [{ providerId: "password", uid: email, email }], createdAt: String(Date.parse("2026-12-20")),
+      stsTokenManager: { refreshToken: "fixture", accessToken: token, expirationTime: Date.now() + 3600000 }, apiKey, appName: "[DEFAULT]",
+    }));
+    const record = window as unknown as { printed: number; shared: string[]; streamPlayer: unknown };
+    record.printed = 0; record.shared = [];
+    window.print = () => { record.printed += 1; };
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: share ? () => true : undefined });
+    if (share) Object.defineProperty(navigator, "share", { configurable: true, value: async (data: { files: File[] }) => { record.shared.push(data.files[0].name + ":" + data.files[0].size); } });
+    else { delete (Navigator.prototype as unknown as Fields).share; delete (Navigator.prototype as unknown as Fields).canShare; delete (navigator as unknown as Fields).canShare; }
+    // The video player: the test moves the time, the page listens as it does to the real one.
+    const listeners: Record<string, (() => void)[]> = {};
+    const player = { currentTime: 0, duration: 600, paused: true, ended: false, play() { this.paused = false; this.fire("play"); }, addEventListener(name: string, run: () => void) { (listeners[name] ||= []).push(run); }, removeEventListener(name: string, run: () => void) { listeners[name] = (listeners[name] || []).filter((item) => item !== run); }, fire(name: string) { (listeners[name] || []).forEach((run) => run()); } };
+    record.streamPlayer = player;
+    (window as unknown as { Stream: unknown }).Stream = () => { setTimeout(() => player.fire("loadedmetadata"), 0); return player; };
+  }, { apiKey, uid, email, token, share: options.share ?? false });
+
+  const root = "projects/jaeseung-try-2-34973152-e44aa/databases/(default)/documents";
+  const documents: Record<string, Fields> = { [`${root}/users/${uid}`]: encodeFields(profile) };
+  for (const row of options.progress || []) documents[`${root}/courseProgress/${uid}_${row.courseId}`] = encodeFields(row);
+  for (const id of options.issued || []) documents[`${root}/certificates/${id}`] = encodeFields({ uid, userId: uid, courseId: id.replace(uid + "_", "").replace(/_cbt.*/, ""), certificateNo: "20261201-0000000001", documentType: "completion" });
+  const log = { saves: [] as string[], names: [] as unknown[], outputs: [] as Fields[] };
+  type Session = { kind: string; queue: unknown[]; id: number; sid: string; wake?: () => void };
+  const sessions: Record<string, Session> = {};
+  let count = 0;
+  const push = (session: Session, message: unknown) => { session.queue.push([++session.id, [message]]); session.wake?.(); };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handle = (session: Session, message: any) => {
+    const time = new Date().toISOString();
+    if (session.kind === "Listen") {
+      if (message.removeTarget) push(session, { targetChange: { targetChangeType: "REMOVE", targetIds: [message.removeTarget] } });
+      if (!message.addTarget) return;
+      const target = message.addTarget.targetId;
+      push(session, { targetChange: { targetChangeType: "ADD", targetIds: [target] } });
+      const query = message.addTarget.query?.structuredQuery;
+      const filter = query?.where?.fieldFilter;
+      const names = query
+        ? Object.keys(documents).filter((name) => name.includes(`/${query.from[0].collectionId}/`) && (documents[name][filter?.field.fieldPath] as Fields | undefined)?.stringValue === filter?.value.stringValue)
+        : message.addTarget.documents?.documents || [];
+      for (const name of names) push(session, documents[name]
+        ? { documentChange: { document: { name, fields: documents[name], createTime: time, updateTime: time }, targetIds: [target] } }
+        : { documentDelete: { document: name, readTime: time, removedTargetIds: [target] } });
+      push(session, { targetChange: { targetChangeType: "CURRENT", targetIds: [target], resumeToken: "AA==", readTime: time } });
+      push(session, { targetChange: { targetChangeType: "NO_CHANGE", targetIds: [], resumeToken: "AA==", readTime: time } });
+    } else if (!message.writes) push(session, { streamId: "1", streamToken: "AA==" });
+    else {
+      for (const write of message.writes) {
+        if (!write.update) continue;
+        log.saves.push(write.update.name.split("/documents/")[1]);
+        if (write.update.name.endsWith("/users/" + uid)) log.names.push(write.update.fields?.realName, write.update.fields?.fullName);
+        documents[write.update.name] = { ...documents[write.update.name], ...write.update.fields };
+      }
+      push(session, { streamId: "1", streamToken: "AA==", writeResults: message.writes.map((write: { updateTransforms?: unknown[] }) => ({ updateTime: time, transformResults: (write.updateTransforms || []).map(() => ({ timestampValue: time })) })), commitTime: time });
+    }
+  };
+  await page.route((url) => url.hostname !== "localhost", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = { "access-control-allow-origin": request.headers().origin || "*", "access-control-allow-headers": request.headers()["access-control-request-headers"] || "*", "access-control-allow-methods": "GET,POST,PATCH", "access-control-allow-credentials": "true" };
+    try {
+      if (request.method() === "OPTIONS") return await route.fulfill({ status: 204, headers });
+      if (url.hostname === "firestore.googleapis.com") {
+        const text = { ...headers, "content-type": "text/plain" };
+        const frame = (value: unknown) => { const body = JSON.stringify(value); return `${body.length}\n${body}`; };
+        if (request.method() === "POST") {
+          const messages = [...new URLSearchParams(request.postData() || "")].filter(([key]) => key.endsWith("___data__")).map(([, value]) => JSON.parse(value));
+          let session = sessions[url.searchParams.get("SID") || ""];
+          const fresh = !session;
+          if (fresh) { const sid = "s" + ++count; session = sessions[sid] = { kind: url.pathname.includes("/Listen/") ? "Listen" : "Write", queue: [], id: 0, sid }; }
+          if (url.searchParams.get("TYPE") === "terminate") return await route.fulfill({ headers: text, body: "" });
+          messages.forEach((message) => handle(session, message));
+          return await route.fulfill({ headers: text, body: fresh ? frame([[0, ["c", session.sid, "", 8, 12, 30000]]]) : frame([1, session.id, 0]) });
+        }
+        const session = sessions[url.searchParams.get("SID") || ""];
+        if (!session) return await route.fulfill({ headers: text, body: "" });
+        if (!session.queue.length) await Promise.race([new Promise<void>((resolve) => { session.wake = resolve; }), new Promise((resolve) => setTimeout(resolve, 15000))]);
+        const queued = session.queue.splice(0);
+        return await route.fulfill({ headers: text, body: frame(queued.length ? queued : [[++session.id, ["noop"]]]) });
+      }
+      if (url.pathname.endsWith("accounts:lookup")) return await route.fulfill({ headers, json: { users: [{ localId: uid, email, emailVerified: true, createdAt: String(Date.parse("2026-12-20")), providerUserInfo: [{ providerId: "password", rawId: email }] }] } });
+      if (url.pathname === "/api/enrollments/me") {
+        const courseId = url.searchParams.get("courseId");
+        const rows = courseId ? options.enrollments.filter((row) => row.courseId === courseId) : options.enrollments;
+        return await route.fulfill({ headers, json: { enrollments: rows, access: rows.length > 0 } });
+      }
+      if (url.pathname === "/api/certificates/issue") return await route.fulfill({ status: options.issue?.status || 200, headers, json: options.issue?.json || {} });
+      if (url.pathname === "/api/document-output-log") { log.outputs.push(request.postDataJSON()); return await route.fulfill({ headers, json: { ok: true, firstDocumentOutputAt: "2026-12-26T00:00:00.000Z" } }); }
+      if (/stream/i.test(url.pathname) && url.pathname.startsWith("/api/")) return await route.fulfill({ headers, json: { videoUrl: "https://customer.example.invalid/video/iframe" } });
+      if (url.hostname === "customer.example.invalid") return await route.fulfill({ contentType: "text/html", body: "<body style='background:#000'></body>" });
+      if (url.pathname.endsWith("sdk.latest.js")) return await route.fulfill({ contentType: "text/javascript", body: "" });
+      if (url.pathname.startsWith("/api/")) return await route.fulfill({ headers, json: { ok: true } });
+      return await route.abort();
+    } catch { /* the page moved on while a long poll was open */ }
+  });
+  await page.goto(path, { waitUntil: "domcontentloaded" });
+  return log;
+}
+
+async function check(page: Page, name: string) {
+  const problems = await page.evaluate(() => {
+    const visible = (element: Element) => (element as HTMLElement).offsetParent !== null && !element.closest(".certificate-print-root, .document-print-area, .certificate-multipage");
+    const main = document.querySelector("main")!;
+    const size = (element: Element) => parseFloat(getComputedStyle(element).fontSize);
+    return [
+      ...(document.documentElement.scrollWidth > innerWidth ? [`overflow ${document.documentElement.scrollWidth - innerWidth}`] : []),
+      ...[...main.querySelectorAll("*")].filter((element) => visible(element) && [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim()) && size(element) < 14.95).map((element) => `small ${size(element)} ${element.textContent!.slice(0, 30)}`),
+      ...[...main.querySelectorAll("button, a[class*=utton], a[class*=row]")].filter((element) => visible(element) && element.getBoundingClientRect().height < 47.5).map((element) => `target ${element.textContent} ${element.getBoundingClientRect().height}`),
+      ...([...main.querySelectorAll("[class*=yellowButton]")].filter(visible).length > 1 ? ["more than one yellow button"] : []),
+      ...([...main.querySelectorAll("h1")].filter(visible).length === 1 ? [] : ["h1"]),
+    ];
+  });
+  expect(problems, name).toEqual([]);
+  if (shots) await page.screenshot({ path: `${shots}/${name}-${page.viewportSize()!.width}.png`, fullPage: true });
+}
+
+const later = "2026-12-28T10:00:00+09:00";
+const certificate = (extra: Fields = {}) => ({ certificateId: `${uid}_fraud-advanced`, certificateNo: "20261228-1234567890", userId: uid, uid, userName: "김시험", birthDate: "1990-01-01", courseId: "fraud-advanced", courseTitle: "사기 재범방지교육", totalLessons: fraud.length, completedLessons: fraud.length, issuedAt: "2026-12-28T00:00:00.000Z", documentType: "completion", ...extra });
+
+test("classroom: progress, next lesson and locked certificates before the last lesson", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(2, 40)] });
+  const main = page.locator("main");
+  await expect(main.getByText(`${fraud.length}강 중 2강을 들었어요. ${fraud.length - 2}강 남았습니다.`)).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("link", { name: "3강 이어서 듣기" })).toHaveAttribute("href", new RegExp("lesson=" + fraud[2].id));
+  await expect(main.getByText("40% 들었어요")).toBeVisible();
+  for (const name of ["인지행동기반 재발방지교육 이수증", "준법의식 교육 수료증"]) await expect(main.getByRole("listitem").filter({ hasText: name })).toContainText(`${fraud.length - 2}강 남음`);
+  await expect(main.getByRole("link", { name: /인쇄하기$/ })).toHaveCount(0);
+  await expect(main.getByRole("link", { name: /재발방지계획서 쓰기$/ })).toBeVisible();
+  await check(page, "room-progress");
+});
+
+test("classroom: every certificate opens after the last lesson", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(fraud.length)] });
+  const main = page.locator("main");
+  await expect(main.getByText(`${fraud.length}강을 모두 들었어요.`, { exact: false })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText(/강 남음/)).toHaveCount(0);
+  await expect(main.getByRole("link", { name: /(수료증|이수증|상세 내역서) 인쇄하기$/ })).toHaveCount(4);
+  await check(page, "room-done");
+});
+
+test("classroom: earlier purchases and issued certificates stay printable", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", "2026-11-01T00:00:00Z"), paid("violence-advanced", "폭력범죄 재범방지교육 심화이수과정", later)], progress: [progressOf(1)], issued: [`${uid}_violence-advanced`] });
+  const main = page.locator("main");
+  await expect(main.getByRole("article").filter({ hasText: "사기" }).getByRole("link", { name: /수료증 인쇄하기$/ }).first()).toBeVisible({ timeout: 30_000 });
+  const violence = main.getByRole("article").filter({ hasText: "폭력범죄" });
+  await expect(violence.getByRole("link", { name: /폭력.*수료증 인쇄하기$/ })).toBeVisible();
+  await expect(violence.getByRole("listitem").filter({ hasText: "이수증" })).toContainText("강 남음");
+  await check(page, "room-two");
+});
+
+test("classroom: a member without a course is sent to choose one", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [] });
+  await expect(page.locator("main").getByRole("link", { name: "교육 고르기" })).toBeVisible({ timeout: 30_000 });
+  await check(page, "room-empty");
+});
+
+async function enterLesson(page: Page, options: Options, lesson: string) {
+  const log = await open(page, `/course-room/?courseId=fraud-advanced&lesson=${lesson}`, options);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "강의 시작하기" }).click();
+  await expect(dialog).toHaveCount(0);
+  return log;
+}
+const watch = (page: Page, seconds: number) => page.evaluate((time) => { const player = (window as unknown as { streamPlayer: { currentTime: number; fire: (name: string) => void } }).streamPlayer; player.currentTime = time; player.fire("timeupdate"); player.fire("pause"); }, seconds);
+
+test("lesson: 80% completes it, the record is saved and the next lesson opens", async ({ page }) => {
+  const log = await enterLesson(page, { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(2, 60)] }, fraud[2].id);
+  const main = page.locator("main");
+  await expect(main.getByText("이 강의를 60% 봤어요")).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByText("20% 더 보면 완료")).toBeVisible();
+  await expect(page.locator("header a")).toHaveCount(2);
+  await check(page, "lesson-60");
+  await watch(page, 474);
+  await expect(main.getByText("이 강의를 79% 봤어요")).toBeVisible();
+  await expect(main.getByRole("button", { name: /^다음 4강 듣기/ })).toHaveCount(0);
+  await watch(page, 480);
+  await expect(main.getByText("이 강의를 다 들었어요")).toBeVisible();
+  await expect.poll(() => log.saves.filter((name) => name === `courseProgress/${uid}_fraud-advanced`).length).toBeGreaterThan(1);
+  await check(page, "lesson-done");
+  await main.getByRole("button", { name: "다음 4강 듣기" }).click();
+  await expect(main.getByRole("heading", { level: 2, name: /^4강/ })).toBeVisible();
+});
+
+test("lesson: a lesson out of order does not open, and the last one leads to the certificate", async ({ page }) => {
+  await enterLesson(page, { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(fraud.length - 1, 70)] }, fraud[fraud.length - 1].id);
+  const main = page.locator("main");
+  await expect(main.getByText("이 강의를 70% 봤어요")).toBeVisible({ timeout: 30_000 });
+  await watch(page, 590);
+  await expect(main.getByRole("link", { name: "수료증 뽑으러 가기" })).toHaveAttribute("href", /certificate\/\?courseId=fraud-advanced/);
+  await check(page, "lesson-last");
+});
+
+test("lesson: locked lessons stay locked and a lost connection is announced", async ({ page, context }) => {
+  await enterLesson(page, { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(1, 10)] }, fraud[3].id);
+  const main = page.locator("main");
+  await expect(main.getByRole("heading", { level: 2, name: /^2강/ })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("button", { name: /^4강.*앞 강의 먼저/ })).toBeDisabled();
+  await context.setOffline(true);
+  await expect(main.getByRole("alert")).toContainText("인터넷이 끊겼습니다");
+  await watch(page, 300);
+  await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}").moduleProgress, `course-room-progress:${uid}:fraud-advanced`)).toMatchObject({ [fraud[1].id]: { watchedSeconds: 300 } });
+  await context.setOffline(false);
+  await expect(main.getByText("인터넷이 끊겼습니다")).toHaveCount(0);
+});
+
+test("certificate: refund notice once, print, PDF, and birth date correction", async ({ page }) => {
+  const log = await open(page, "/certificate/?courseId=fraud-advanced&documentType=completion", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], issue: { status: 200, json: { certificate: certificate() } } });
+  const main = page.locator("main");
+  await expect(main.getByRole("heading", { level: 1, name: "수료했습니다. 서류를 뽑으세요" })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("button", { name: "다른 곳에 보내기" })).toHaveCount(0);
+  await check(page, "certificate");
+  const print = main.getByRole("button", { name: "인쇄하기" });
+  await print.click();
+  await expect(main.getByRole("alertdialog")).toContainText("서류를 뽑으면 환불 금액이 줄어들 수 있습니다");
+  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(0);
+  await check(page, "certificate-notice");
+  await main.getByRole("button", { name: "알겠습니다, 계속하기" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+  await print.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(2);
+  await main.getByRole("button", { name: "생년월일 고치기" }).click();
+  await main.getByLabel("생년월일 8자리").fill("19850230");
+  await main.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(main.getByRole("alert")).toBeVisible();
+  await main.getByLabel("생년월일 8자리").fill("19850228");
+  await main.getByRole("button", { name: "다음", exact: true }).click();
+  await main.getByRole("button", { name: "맞아요, 저장하기" }).click();
+  await expect(page.locator(".certificate-paper")).toContainText("1985년 02월 28일");
+  expect(log.names.filter(Boolean)).toEqual([]);
+  expect(log.outputs.length).toBe(2);
+});
+
+test("certificate: prints on one A4 page without the menu", async ({ page }) => {
+  await open(page, "/certificate/?courseId=fraud-advanced&documentType=completion", { enrollments: [paid("fraud-advanced", "사기", later)], issue: { status: 200, json: { certificate: certificate() } } });
+  await expect(page.locator(".certificate-paper")).toBeVisible({ timeout: 30_000 });
+  await page.emulateMedia({ media: "print" });
+  const layout = await page.evaluate(() => {
+    const box = (selector: string) => document.querySelector(selector)!.getBoundingClientRect();
+    const paper = box(".certificate-paper");
+    const inside = (selector: string) => { const item = box(selector); return item.height > 0 && item.top >= paper.top && item.bottom <= paper.bottom && item.left >= paper.left && item.right <= paper.right; };
+    return { seal: inside(".seal-stamp, .certificate-seal"), number: inside(".certificate-no"), title: getComputedStyle(document.querySelector(".certificate-title")!).fontSize, controls: [...document.querySelectorAll("header, footer, .no-print")].filter((element) => element.getBoundingClientRect().height > 0).length };
+  });
+  expect(layout).toEqual({ seal: true, number: true, title: "46px", controls: 0 });
+  if (test.info().project.name === "chromium" || !test.info().project.use.isMobile) {
+    const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+    expect(pdf.toString("latin1").match(/\/Type\s*\/Page[^s]/g)).toHaveLength(1);
+  }
+});
+
+test("certificate: before the last lesson it says what is left", async ({ page }) => {
+  await open(page, "/certificate/?courseId=fraud-advanced&documentType=completion", { enrollments: [paid("fraud-advanced", "사기", later)], issue: { status: 409, json: { code: "DOCUMENT_PROGRESS_REQUIRED", message: "강의를 모두 들으면 이 서류가 나옵니다. 남은 강의를 이어서 들어 주세요." } } });
+  const main = page.locator("main");
+  await expect(main.getByRole("heading", { level: 1, name: "강의를 모두 들으면 나옵니다" })).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".certificate-paper")).toHaveCount(0);
+  await check(page, "certificate-locked");
+});
+
+test("certificate: another member's document does not open", async ({ page }) => {
+  await open(page, "/certificate/?certificateId=other-member_fraud-advanced", { enrollments: [paid("fraud-advanced", "사기", later)] });
+  await expect(page.locator("main").getByRole("alert")).toContainText("다른 사용자의 수료증은 조회할 수 없습니다", { timeout: 30_000 });
+  await expect(page.locator(".certificate-paper")).toHaveCount(0);
+});
+
+test("written document: opens before any lesson, keeps the name fixed and can be sent from a phone", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], share: true });
+  const main = page.locator("main");
+  await main.getByRole("link", { name: /재발방지계획서 쓰기$/ }).click({ timeout: 30_000 });
+  await expect(main.getByRole("heading", { level: 1, name: /재발방지계획서/ })).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("button", { name: "인쇄하기" })).toBeEnabled({ timeout: 30_000 });
+  await expect(main.getByLabel("이름")).toHaveCount(0);
+  await check(page, "written");
+  await main.getByRole("button", { name: "다른 곳에 보내기" }).click();
+  await main.getByRole("button", { name: "알겠습니다, 계속하기" }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared), { timeout: 60_000 }).toEqual([expect.stringMatching(/^김시험_.*\.pdf:\d{5,}$/)]);
+});

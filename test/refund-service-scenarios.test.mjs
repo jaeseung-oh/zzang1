@@ -83,7 +83,7 @@ test("scenario 3: all lessons records course completion", () => {
 test("scenario 4: output documents remain available regardless of course progress", () => {
   const state = generalRefund({ completed: 5, certificate: true });
   assert.equal(state.certificateGenerated, true);
-  assert.match(dashboardSource, /강의 수강 여부와 관계없이 과정별 작성자료를 출력할 수 있습니다/);
+  assert.match(dashboardSource, /직접 쓰는 서류는 결제 후 바로 쓰고 뽑을 수 있습니다\. 수료증은 강의를 모두 들으면 나옵니다/);
   assert.doesNotMatch(workerSource, /code: 'COMPLETION_NOT_MET'/);
   assert.doesNotMatch(documentSource, /전체 수료요건 충족 후 제공서류를 발급할 수 있습니다/);
 });

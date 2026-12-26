@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
+import type { User } from "firebase/auth";
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getVerifiedUserEnrollments, isEnrollmentActive } from "@/lib/course/enrollment-service";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
 import { getUserProfile } from "@/lib/firebase/user-profile";
 import { isSuperAdmin } from "@/lib/auth/auth-role-service";
-import { buttonClass } from "@/app/components/ui/button-styles";
+import styles from "@/app/components/flow/flow.module.css";
+import BirthDateEditor from "@/app/components/flow/birth-date-editor";
+import DocumentOutput, { useRefundNotice } from "@/app/components/flow/document-output";
 import { trackEvent } from "@/lib/analytics/ga";
 import {
   buildDocumentIdentity,
@@ -24,7 +27,7 @@ import {
 } from "@/lib/course/prevention-documents";
 import { centerLogoPath } from "@/app/components/SealStamp";
 import { AnnotatedWritingText, HandwritingComment, HandwritingExample } from "@/app/components/handwriting-example";
-import { downloadPdfFromJpeg, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
+import { createPdfFromJpeg, downloadPdfFromJpeg, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
 import { fullPreventionPlanBodies } from "@/lib/course/prevention-plan-fulltext";
 import { prostitutionEducationReviewExamples, prostitutionEducationReviewQuestions } from "@/lib/course/prostitution-document-fulltext";
 import { courseWritingMaterials } from "@/lib/course/course-writing-materials";
@@ -502,6 +505,10 @@ function PreventionDocumentsContent() {
   const [identity, setIdentity] = useState<PreventionDocumentIdentity>({ name: "", birthDate: "", phoneNumber: "", address: "", writtenDate: "" });
   const [hasAccess, setHasAccess] = useState(false);
   const [pdfSaving, setPdfSaving] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [member, setMember] = useState<User | null>(null);
+  const [nameSaved, setNameSaved] = useState(true);
+  const outputNotice = useRefundNotice(member?.uid || "", false);
   const autoOutputStartedRef = useRef(false);
   const shouldAutoPrint = searchParams.get("print") === "1";
   const shouldAutoPdf = searchParams.get("pdf") === "1";
@@ -526,7 +533,10 @@ function PreventionDocumentsContent() {
         const allowed = adminAccess || Boolean(eligibleEnrollment);
         if (cancelled) return;
         setHasAccess(allowed);
-        setIdentity(buildDocumentIdentity(profile));
+        const savedIdentity = buildDocumentIdentity(profile);
+        setIdentity(savedIdentity);
+        setNameSaved(Boolean(savedIdentity.name) && !adminAccess);
+        if (targetUid === user.uid && !adminAccess) setMember(user);
         if (!allowed) {
           const message = "수강권 결제 후 이용할 수 있습니다.";
           setError(preventionDocumentCategoryLabels[selectedFromType.category] + " 수강권 보유자만 해당 작성자료를 확인할 수 있습니다.");
@@ -536,7 +546,7 @@ function PreventionDocumentsContent() {
         console.error(err);
         const message = err instanceof Error ? err.message : "";
         if (message === "AUTH_LOGIN_REQUIRED") {
-          router.replace("/login?next=/prevention-documents");
+          router.replace("/login?next=" + encodeURIComponent(window.location.pathname + window.location.search));
           return;
         }
         if (!cancelled) setError("작성자료 이용 권한을 확인하지 못했습니다.");
@@ -648,6 +658,26 @@ function PreventionDocumentsContent() {
     }
   };
 
+  const pdfOptions = { footerLeft: "리셋재범방지교육센터", pageNumbers: true };
+  const pdfFileName = () => `${sanitizeFilePart(identity.name || "회원")}_${sanitizeFilePart(selected.title)}_${formatCompactDate(new Date())}.pdf`;
+
+  const makePdfFile = async () => {
+    if (!hasAccess || pdfSaving || sharing) return null;
+    setSharing(true);
+    setError("");
+    try {
+      const image = await renderDocumentPdfImage();
+      void recordMaterialOutput("pdf");
+      return new File([createPdfFromJpeg(image.bytes, image.width, image.height, pdfOptions)], pdfFileName(), { type: "application/pdf" });
+    } catch (shareError) {
+      console.error(shareError);
+      setError("보낼 파일을 만들지 못했습니다. PDF로 저장을 눌러 주세요.");
+      return null;
+    } finally {
+      setSharing(false);
+    }
+  };
+
   const savePdfFile = async () => {
     if (!hasAccess || pdfSaving) return;
     setPdfSaving(true);
@@ -655,9 +685,7 @@ function PreventionDocumentsContent() {
     try {
       trackEvent("material_download", { method: "pdf", material_id: selected.id, material_name: selected.title });
       const image = await renderDocumentPdfImage();
-      const safeName = sanitizeFilePart(identity.name || "회원");
-      const safeDocument = sanitizeFilePart(selected.title);
-      await downloadPdfFromJpeg(image.bytes, image.width, image.height, `${safeName}_${safeDocument}_${formatCompactDate(new Date())}.pdf`, { footerLeft: "리셋재범방지교육센터", pageNumbers: true });
+      await downloadPdfFromJpeg(image.bytes, image.width, image.height, pdfFileName(), pdfOptions);
       void recordMaterialOutput("pdf");
     } catch (downloadError) {
       console.error(downloadError);
@@ -673,17 +701,55 @@ function PreventionDocumentsContent() {
     autoOutputStartedRef.current = true;
     const timer = window.setTimeout(() => {
       if (shouldAutoPdf) {
-        void savePdfFile();
+        outputNotice.ask(() => void savePdfFile());
         return;
       }
-      printDocument();
+      outputNotice.ask(printDocument);
     }, 350);
     return () => window.clearTimeout(timer);
   }, [loading, hasAccess, shouldAutoPrint, shouldAutoPdf, selected.id]);
 
-  return <main className="min-h-screen bg-[#eef3f8] px-4 py-8 text-slate-950 print:bg-white print:p-0"><style>{printStyles}</style><div className="mx-auto max-w-5xl"><div className="no-print mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-sm font-semibold text-[#274690]">{preventionDocumentCategoryLabels[selected.category]} 작성자료</p><h1 className="mt-1 text-3xl font-bold">{selected.title}</h1><p className="mt-2 text-sm text-slate-600">{selected.description}</p><p className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm font-semibold leading-6 text-amber-950">{exampleNotice}</p></div><div className="flex flex-wrap gap-2"><Link href="/course-room/?v=202607161010" className={buttonClass("secondary", "sm", "rounded-full")}>수강실로 이동</Link><button type="button" disabled={!hasAccess} onClick={printDocument} className={buttonClass("warning", "sm", "rounded-full font-bold disabled:opacity-60")}>인쇄하기</button><button type="button" disabled={!hasAccess || pdfSaving} onClick={() => void savePdfFile()} className={buttonClass("primary", "sm", "rounded-full font-bold disabled:opacity-60")}>{pdfSaving ? "PDF 생성 중" : "PDF 저장"}</button></div></div><div className="no-print mb-5 grid gap-3 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-5"><label className="text-sm font-semibold text-slate-700">성명<input value={identity.name} onChange={(e) => setIdentity({ ...identity, name: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700">생년월일<input value={identity.birthDate} onChange={(e) => setIdentity({ ...identity, birthDate: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700">연락처<input value={identity.phoneNumber} onChange={(e) => setIdentity({ ...identity, phoneNumber: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label><label className="text-sm font-semibold text-slate-700 sm:col-span-2">주소<input value={identity.address} onChange={(e) => setIdentity({ ...identity, address: e.target.value })} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3" /></label></div><div className="no-print mb-5 flex flex-wrap gap-2">{categoryDocuments.map((doc) => <Link key={doc.id} href={"/prevention-documents?type=" + encodeURIComponent(doc.id) + (requestedCourseId ? "&courseId=" + encodeURIComponent(requestedCourseId) : "")} className={doc.id === selected.id ? buttonClass("primary", "sm", "rounded-full") : buttonClass("secondary", "sm", "rounded-full")}>{doc.title}</Link>)}</div>{loading ? <p className="no-print rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600">작성자료 이용 권한을 확인하는 중입니다...</p> : null}{error && !loading ? <p className="no-print rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">{error}</p> : null}{hasAccess ? <article ref={documentPaperRef} className="document-print-area document-paper relative mx-auto max-w-[210mm] overflow-hidden bg-white px-[20mm] pb-[18mm] pt-[20mm] shadow-[0_20px_60px_rgba(15,23,42,0.12)] ring-1 ring-slate-200"><img src={centerLogoPath} alt="" aria-hidden="true" className="document-watermark pointer-events-none absolute left-1/2 top-[44%] z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 select-none object-contain" /><div className="relative z-10"><DocumentBody category={selected.category} kind={selected.kind} identity={identity} /></div><DocumentFooter /></article> : null}</div></main>;
+  const field = (key: "name" | "birthDate" | "phoneNumber" | "address", label: string) => (
+    <label><span className={styles.label}>{label}</span><input className={styles.input} value={identity[key]} onChange={(event) => setIdentity({ ...identity, [key]: event.target.value })} /></label>
+  );
+
+  return <main className="min-h-screen bg-[#F1F4FA] pb-10 print:bg-white print:p-0"><style>{printStyles}</style>
+    <div className={"no-print " + styles.flow + " " + styles.controls}>
+      <div className={styles.wide}>
+        <p><Link href="/dashboard/" className={styles.link}>← 내 강의실</Link></p>
+        <h1>{selected.title}</h1>
+        <p className={styles.lead}>{preventionDocumentCategoryLabels[selected.category]}에 들어 있는, 직접 쓰는 서류입니다. 결제 후 바로 쓰고 뽑을 수 있습니다.</p>
+        <p className={styles.noticeBox}>{exampleNotice}</p>
+        {loading ? <p className={styles.noticeBox} role="status">서류를 준비하고 있습니다.</p> : null}
+        {error && !loading ? <p className={styles.errorBox} role="alert">{error}</p> : null}
+        {hasAccess ? <>
+          <section className={styles.card}>
+            <h2>서류에 들어갈 내용</h2>
+            {member && nameSaved ? <>
+              <div className={styles.identityRow}><span><span className={styles.identityLabel}>이름</span> <strong>{identity.name}</strong></span></div>
+              <p className={styles.small}>이름이 틀리면 <a href="tel:010-7727-8619" className={styles.link}>010-7727-8619</a>로 알려 주세요.</p>
+            </> : null}
+            {member ? <BirthDateEditor user={member} value={identity.birthDate} onSaved={(birthDate) => setIdentity((current) => ({ ...current, birthDate }))} /> : null}
+            <div className={styles.fields + " " + styles.twoFields}>
+              {member && nameSaved ? null : field("name", "이름")}
+              {member ? null : field("birthDate", "생년월일")}
+              {field("phoneNumber", "연락처")}
+              {field("address", "주소")}
+            </div>
+            <p className={styles.hint}>연락처와 주소는 이 서류에만 들어가고 저장되지 않습니다. 비워 두고 손으로 써도 됩니다.</p>
+            <DocumentOutput notice={outputNotice} disabled={!hasAccess} busy={pdfSaving ? "pdf" : sharing ? "share" : ""} onPrint={printDocument} onPdf={() => void savePdfFile()} makeFile={makePdfFile} />
+          </section>
+          {categoryDocuments.length > 1 ? <section className={styles.card}>
+            <h2>같이 쓰는 서류</h2>
+            <ul className={styles.rows}>{categoryDocuments.map((doc) => <li key={doc.id}><Link href={"/prevention-documents?type=" + encodeURIComponent(doc.id) + (requestedCourseId ? "&courseId=" + encodeURIComponent(requestedCourseId) : "")} className={styles.row} aria-current={doc.id === selected.id ? "true" : undefined}><span>{doc.title}</span><span className={styles.state}>{doc.id === selected.id ? "지금 보는 서류" : "쓰기"}</span></Link></li>)}</ul>
+          </section> : null}
+          <h2 className={styles.section}>미리보기</h2>
+        </> : null}
+      </div>
+    </div>
+    <div className="mx-auto max-w-5xl px-4 print:px-0">{hasAccess ? <article ref={documentPaperRef} className="document-print-area document-paper relative mx-auto max-w-[210mm] overflow-hidden bg-white px-[20mm] pb-[18mm] pt-[20mm] shadow-[0_20px_60px_rgba(15,23,42,0.12)] ring-1 ring-slate-200"><img src={centerLogoPath} alt="" aria-hidden="true" className="document-watermark pointer-events-none absolute left-1/2 top-[44%] z-0 h-[360px] w-[360px] -translate-x-1/2 -translate-y-1/2 select-none object-contain" /><div className="relative z-10"><DocumentBody category={selected.category} kind={selected.kind} identity={identity} /></div><DocumentFooter /></article> : null}</div></main>;
 }
 
 export default function PreventionDocumentsPage() {
-  return <Suspense fallback={<main className="min-h-screen bg-[#eef3f8] p-8">작성자료를 준비하는 중입니다...</main>}><PreventionDocumentsContent /></Suspense>;
+  return <Suspense fallback={<main className={styles.flow}><div className={styles.wide}><p className={styles.noticeBox}>서류를 준비하고 있습니다.</p></div></main>}><PreventionDocumentsContent /></Suspense>;
 }

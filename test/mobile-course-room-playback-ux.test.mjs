@@ -5,10 +5,10 @@ import test from "node:test";
 const courseRoom = await readFile(new URL("../app/course-room/page.tsx", import.meta.url), "utf8");
 
 test("mobile course room keeps a prominent playback action within reach", () => {
-  assert.match(courseRoom, /fixed inset-x-0 bottom-0[\s\S]*md:hidden/);
-  assert.match(courseRoom, /바로 재생하기/);
-  assert.match(courseRoom, /이어서 재생하기/);
-  assert.match(courseRoom, /selectedModule\.title/);
+  assert.match(courseRoom, /className=\{styles\.yellowButton\}[^>]*onClick=\{handlePlaySelectedLesson\}/);
+  assert.match(courseRoom, /강의 보기/);
+  assert.match(courseRoom, /이어서 보기/);
+  assert.match(courseRoom, /selectedModule\?\.title/);
 });
 
 test("lesson selection and playback actions move users directly to the player", () => {
