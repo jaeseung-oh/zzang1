@@ -1,4 +1,4 @@
-import { LineIcon } from "./home-premium-intro";
+import { LineIcon } from "./line-icon";
 
 const services = [
   ["결제 후 바로", "온라인 교육 수강"],

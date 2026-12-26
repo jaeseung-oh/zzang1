@@ -570,13 +570,13 @@ export default function CourseDetailRedesign({
             <CourseDocumentGallery groups={documentGroups} />
           </div>
           <Link
-            href="/#mobile-documents"
+            href="/#docs"
             className="mt-7 flex min-h-12 w-full items-center justify-center rounded-[10px] bg-[#164E7A] px-5 text-[15px] font-bold !text-white transition hover:bg-[#123F64] md:hidden"
           >
             제공자료 이미지 자세히 보기 →
           </Link>
           <Link
-            href="/#desktop-document-gallery"
+            href="/#docs"
             className="mt-7 hidden min-h-12 w-[300px] items-center justify-center rounded-[10px] bg-[#164E7A] px-5 text-[15px] font-bold !text-white transition hover:bg-[#123F64] md:flex"
           >
             제공자료 이미지 자세히 보기 →

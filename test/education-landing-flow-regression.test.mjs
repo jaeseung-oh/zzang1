@@ -22,17 +22,6 @@ const courseDetail = fs.readFileSync(
   new URL("../app/components/course-detail-redesign.tsx", import.meta.url),
   "utf8",
 );
-const homePremiumIntro = fs.readFileSync(
-  new URL("../app/components/home-premium-intro.tsx", import.meta.url),
-  "utf8",
-);
-
-test("desktop home primary CTA jumps to the incident-specific course guide", () => {
-  assert.match(homePremiumIntro, /href="#courses"[^>]*desktopRecommendation[^>]*>내 사건에 맞는 교육 시작하기/);
-  assert.match(homePremiumIntro, /triggerLabel="나에게 필요한 과정 원스톱 찾기"/);
-  assert.match(homePremiumIntro, /\/images\/home\/justice-scales-hero\.webp/);
-  assert.ok(fs.existsSync(new URL("../public/images/home/justice-scales-hero.webp", import.meta.url)), "hero image is committed");
-});
 const courseTopNavigator = fs.readFileSync(
   new URL("../app/components/course-top-navigator.tsx", import.meta.url),
   "utf8",
@@ -43,14 +32,6 @@ const documentGallery = fs.readFileSync(
 );
 const mobileCourses = fs.readFileSync(
   new URL("../app/components/mobile-courses-purchase.tsx", import.meta.url),
-  "utf8",
-);
-const desktopHomeExperience = fs.readFileSync(
-  new URL("../app/components/desktop-home-experience.tsx", import.meta.url),
-  "utf8",
-);
-const mobileHomeLowerContent = fs.readFileSync(
-  new URL("../app/components/mobile-home-lower-content.tsx", import.meta.url),
   "utf8",
 );
 
@@ -66,10 +47,7 @@ test("prison education uses the original two products and confines the opinion t
   assert.doesNotMatch(prison, /심리상담의견서/);
 });
 test("counseling summaries consistently advertise all three additional materials", () => {
-  assert.match(desktopHomeExperience, /심화 전체 \+ 추가자료 3종/);
-  assert.match(mobileHomeLowerContent, /심화이수과정 전체 포함 \+ 추가자료 3종/);
   assert.match(courseDetail, /추가자료 3종\(재범방지 실천기록 1종 · 맞춤형 상담문서 2종\)/);
-  assert.doesNotMatch(desktopHomeExperience, /심화 전체 \+ 2종/);
 });
 const desktopCourses = fs.readFileSync(
   new URL("../app/components/desktop-course-finder.tsx", import.meta.url),
@@ -301,26 +279,16 @@ test("course directory cards link directly to the current detail routes", () => 
   );
 });
 
-test("desktop course dropdown follows the requested popular-course order", () => {
-  const ids = [
-    '"dui"',
-    '"sexual-offense-prevention"',
-    '"digital-sexual-crime-prevention"',
-    '"prostitution-prevention"',
-    '"violence-prevention"',
-    '"digital-crime"',
-    '"unlicensed-driving-prevention"',
-    '"voice-phishing-prevention"',
-    '"reckless-retaliatory-driving-prevention"',
-  ];
-  let previous = globalSiteHeader.indexOf('"dui"');
-  for (const id of ids.slice(1)) {
-    const current = globalSiteHeader.indexOf(id);
+test("the full menu follows the requested popular-course order", () => {
+  const order = fs.readFileSync(new URL("../lib/course/home-course-order.ts", import.meta.url), "utf8");
+  const ids = ["dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "violence-prevention"];
+  let previous = -1;
+  for (const id of ids) {
+    const current = order.indexOf(`"${id}"`);
     assert.ok(current > previous, id);
     previous = current;
   }
-  assert.ok(globalSiteHeader.indexOf("전체 교육과정") < globalSiteHeader.indexOf("...orderedDesktopCourses"));
-  assert.ok(globalSiteHeader.indexOf("...orderedDesktopCourses") < globalSiteHeader.indexOf("가족교육"));
+  assert.match(globalSiteHeader, /homeCourseRank\(a\.id\) - homeCourseRank\(b\.id\)/);
 });
 
 test("mobile document gallery uses accessible tabs and native scroll snap", () => {
@@ -336,8 +304,6 @@ test("mobile document gallery uses accessible tabs and native scroll snap", () =
   assert.match(documentGallery, /active\.footer/);
   assert.match(courseDetail, /교육과정별 제공 양형자료와 활용 목적/);
   assert.match(courseDetail, /제공자료 이미지 자세히 보기 →/);
-  assert.match(courseDetail, /href="\/#mobile-documents"/);
-  assert.match(courseDetail, /href="\/#desktop-document-gallery"/);
-  assert.match(mobileHomeLowerContent, /id="mobile-documents"/);
-  assert.match(desktopHomeExperience, /id="desktop-document-gallery"/);
+  assert.equal((courseDetail.match(/href="\/#docs"/g) || []).length, 2);
+  assert.match(homePage, /<section id="docs"/);
 });

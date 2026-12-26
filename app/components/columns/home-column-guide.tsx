@@ -4,8 +4,6 @@ import { columnThumb, getHomeColumns } from "@/lib/columns/home-picks";
 import { ColumnLink } from "./column-events";
 import styles from "./home-column-guide.module.css";
 
-// A div, not a section: globals.css gives every section inside .home-reskin a forced
-// white background and padding.
 export default async function HomeColumnGuide() {
   const columns = await getHomeColumns();
   if (!columns.length) return null;

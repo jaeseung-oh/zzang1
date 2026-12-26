@@ -30,7 +30,7 @@ const catalog = load("lib/columns/catalog.ts", {
 const unsupportedClaims = [/시험\s*평가/, /시험평가결과서/, /충동조절\s*교육/, /종합평가서/, /국내\s*최대/, /국가\s*공인\s*심리상담사/, /국가자격\s*심리상담사/, /(감형|무죄|기소유예|집행유예)\s*(을|를)?\s*보장(합니다|해 드|해드|됩니다|\s|$)/];
 const publicSourceFiles = [
   "app/page.tsx", "app/layout.tsx", "app/about/page.tsx", "app/courses/page.tsx", "app/courses/[slug]/page.tsx",
-  "app/components/course-premium-content.tsx", "app/components/course-detail-redesign.tsx", "app/components/home-premium-intro.tsx",
+  "app/components/course-premium-content.tsx", "app/components/course-detail-redesign.tsx", "app/components/home/home-picker.tsx", "app/components/home/home-court-cases.tsx",
   "app/components/prison-education-redesign.tsx", "lib/seo/course-seo.ts", "lib/columns/initial.ts",
   "lib/columns/dui-relapse-prevention-plan.ts", "lib/columns/library.ts", "lib/course/platform-courses.ts",
 ];

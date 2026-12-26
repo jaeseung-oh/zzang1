@@ -1,5 +1,5 @@
 // Published judgments and press reports in which a court named voluntary education
-// as a favourable circumstance. Shown on the home page (home-court-cases.tsx).
+// as a favourable circumstance. Shown on the home page (components/home/home-court-cases.tsx).
 //
 // Rules: `quote` is the judgment's or article's own wording, never rewritten.
 // Add a case only after checking the wording, case number and sentence in a judgment
@@ -40,6 +40,9 @@ export const courtCases: readonly CourtCase[] = [
     result: "징역 10개월, 집행유예 2년",
   },
 ];
+
+/** Shown first on the home page, in this order and without the sentence (user request 2026-12-26). */
+export const homeCourtCaseNumbers: readonly string[] = ["2021노3269", "2022고단2840", "2023고합509"];
 
 export type PressReport = { outlet: string; date: string; quote: string; court: string; result: string };
 export const pressReports: readonly PressReport[] = [

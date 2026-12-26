@@ -6,75 +6,32 @@ const header = fs.readFileSync(new URL("../app/components/global-site-header.tsx
 const authNav = fs.readFileSync(new URL("../app/components/auth-nav.tsx", import.meta.url), "utf8");
 const accountBarCss = fs.readFileSync(new URL("../app/components/account-bar.css", import.meta.url), "utf8");
 
-// ─── 계정 띠 구조 ───────────────────────────────────────────────────────────
+// ─── 헤더 구조 (2026-12-26 개편) ─────────────────────────────────────────────
 
-test("계정 띠(account bar) 섹션이 헤더에 존재한다", () => {
-  assert.ok(header.includes("site-account-bar"), "site-account-bar 클래스 없음");
-  assert.ok(header.includes("site-account-bar-inner"), "site-account-bar-inner 클래스 없음");
-  assert.ok(header.includes("site-account-bar-tagline"), "tagline 클래스 없음");
-});
-
-test("헤더에서 AuthNav를 accountBar 변형으로 사용한다", () => {
-  assert.ok(header.includes('variant="accountBar"'), 'variant="accountBar" 없음');
-  assert.ok(header.includes("AuthNav"), "AuthNav import 없음");
-});
-
-test("account-bar.css를 헤더가 import한다", () => {
+test("헤더의 직계 자식에 site-account-bar가 있어 라우터가 계정 띠를 중복으로 넣지 않는다", () => {
+  assert.match(header, /<header [^>]*>\s*\{\/\*[^]*?\*\/\}\s*<div className=\{`site-account-bar /);
   assert.ok(header.includes("account-bar.css"), "account-bar.css import 없음");
 });
 
-test("최상단 띠 기관 소개 문구가 존재한다", () => {
-  assert.ok(header.includes("온라인 재범방지교육 전문기관"), "기관 소개 문구 없음");
+test("상단에는 로그인, 전체 메뉴에는 회원 메뉴 전체가 있다", () => {
+  assert.match(header, /<AuthNav variant="siteHeader"/);
+  assert.match(header, /<AuthNav variant="menu"/);
+  const top = authNav.slice(authNav.indexOf('variant === "siteHeader"'), authNav.indexOf('variant === "menu"'));
+  assert.match(top, /state\.user\s*\? <Link href="\/dashboard\/"[^>]*>마이페이지[^]*: <Link href="\/login\/"[^>]*>로그인/);
 });
 
-// ─── AuthNav accountBar 변형 ────────────────────────────────────────────────
-
-test("AuthNav가 accountBar 변형을 지원한다", () => {
-  assert.ok(authNav.includes('"accountBar"'), "accountBar variant 없음");
-  assert.ok(authNav.includes("isAccountBar"), "isAccountBar 변수 없음");
+test("전체 메뉴: 로그인 상태에 따라 메뉴가 바뀌고 서류진위확인은 항상 보인다", () => {
+  const start = authNav.indexOf('variant === "menu"');
+  const menu = authNav.slice(start, authNav.indexOf("if (state.loading)", start));
+  const [member, guest] = [menu.slice(menu.indexOf("state.user ? ("), menu.indexOf(") : (")), menu.slice(menu.indexOf(") : ("), menu.indexOf(")}\n        <li>"))];
+  for (const text of ['href="/dashboard/"', 'href="/certificate/"', "handleLogout", "로그아웃"]) assert.ok(member.includes(text), text);
+  for (const text of ['href="/login/"', 'href="/signup/"']) assert.ok(guest.includes(text) && !member.includes(text), text);
+  assert.ok(menu.slice(menu.indexOf(")}\n        <li>")).includes('href="/verify-document/"'), "서류진위확인이 조건부로 처리됨");
 });
 
-test("accountBar에서 수료증 안내는 로그인 상태에서만 표시된다", () => {
-  const barStart = authNav.indexOf("if (isAccountBar)");
-  const barEnd = authNav.indexOf("if (state.loading)", barStart);
-  const barSection = authNav.slice(barStart, barEnd);
-  assert.ok(barSection.includes('href="/certificate"'), "수료증 안내 링크 없음");
-  assert.ok(barSection.includes("state.user &&"), "로그인 조건 확인 없음");
-});
-
-test("accountBar에서 서류진위확인은 항상 표시된다", () => {
-  const barStart = authNav.indexOf("if (isAccountBar)");
-  const barEnd = authNav.indexOf("if (state.loading)", barStart);
-  const barSection = authNav.slice(barStart, barEnd);
-  assert.ok(barSection.includes('href="/verify-document/"'), "서류진위확인 링크 없음");
-  const verifyIdx = barSection.indexOf('href="/verify-document/"');
-  const certIdx = barSection.indexOf("state.user &&");
-  assert.ok(verifyIdx < certIdx || certIdx === -1 || barSection.indexOf('href="/verify-document/"', certIdx) !== -1, "서류진위확인이 조건부로 처리됨");
-});
-
-test("accountBar에서 로그인/회원가입은 비로그인 상태에서만 표시된다", () => {
-  const barStart = authNav.indexOf("if (isAccountBar)");
-  const barEnd = authNav.indexOf("if (state.loading)", barStart);
-  const barSection = authNav.slice(barStart, barEnd);
-  assert.ok(barSection.includes('href="/login"'), "로그인 링크 없음");
-  assert.ok(barSection.includes('href="/signup"'), "회원가입 링크 없음");
-  assert.ok(barSection.includes("state.user ?"), "user 분기 없음");
-});
-
-test("accountBar에서 마이페이지와 로그아웃은 로그인 상태에서만 표시된다", () => {
-  const barStart = authNav.indexOf("if (isAccountBar)");
-  const barEnd = authNav.indexOf("if (state.loading)", barStart);
-  const barSection = authNav.slice(barStart, barEnd);
-  assert.ok(barSection.includes('href="/dashboard"'), "마이페이지 링크 없음");
-  assert.ok(barSection.includes("로그아웃"), "로그아웃 버튼 없음");
-});
-
-test("accountBar에 수료증 아이콘과 서류진위확인 아이콘이 있다", () => {
-  const barStart = authNav.indexOf("if (isAccountBar)");
-  const barEnd = authNav.indexOf("if (state.loading)", barStart);
-  const barSection = authNav.slice(barStart, barEnd);
-  assert.ok(barSection.includes("CertificateIcon"), "CertificateIcon 없음");
-  assert.ok(barSection.includes("ShieldCheckIcon"), "ShieldCheckIcon 없음");
+test("전체 메뉴 링크는 열기 전에도 HTML에 있다", () => {
+  assert.match(header, /id="site-full-menu" className=\{styles\.menu\} hidden=\{!menuOpen\}/);
+  assert.doesNotMatch(header, /menuOpen (?:&&|\?) ?\(?\s*<(?:div|nav|ul)/);
 });
 
 test("아이콘은 외부 미추적 파일을 import하지 않는다", () => {
@@ -119,9 +76,10 @@ test("데스크톱 헤더에 교육 신청하기 버튼이 있다", () => {
   assert.ok(header.includes("교육 신청하기"), "교육 신청하기 버튼 없음");
 });
 
-test("모바일 헤더에 교육과정 빠른 링크가 있다", () => {
-  assert.ok(header.includes("mobile-quick-links"), "mobile-quick-links 없음");
-  assert.ok(header.includes('href="/courses"'), "교육과정 링크 없음");
+test("상단 메뉴는 메인의 영역과 후기, 칼럼으로 연결된다", () => {
+  for (const [href, label] of [["/#pick", "교육 신청"], ["/#docs", "받는 자료"], ["/#prison", "수용자 교육"], ["/reviews/", "수강후기"], ["/columns/", "칼럼"]]) {
+    assert.ok(header.includes(`{ href: "${href}", label: "${label}" }`), label);
+  }
 });
 
 test("메인 네비게이션에 회원 메뉴가 중복되지 않는다", () => {

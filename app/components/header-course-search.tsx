@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
-import { createPortal } from "react-dom";
 import { normalizeCourseQuery, searchHeaderCourses } from "@/lib/course/header-course-search";
-import { CourseIcon } from "./mobile-course-grid";
+import { CourseIcon } from "./course-icon";
 import styles from "./header-course-search.module.css";
 
 function Icon({ close = false }: { close?: boolean }) {
@@ -19,39 +18,31 @@ function Highlight({ text, query }: { text: string; query: string }) {
   return <>{text.slice(0, match.index)}<mark className={styles.match}>{match[0]}</mark>{text.slice(match.index + match[0].length)}</>;
 }
 
-export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?: boolean; onOpen: () => void }) {
+// Course search inside the full menu (global-site-header.tsx).
+export default function HeaderCourseSearch() {
   const id = useId();
   const root = useRef<HTMLDivElement>(null);
-  const field = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const toggle = useRef<HTMLButtonElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const composing = useRef(false);
   const [value, setValue] = useState("");
   const [query, setQuery] = useState("");
-  const [compact, setCompact] = useState(false);
   const [focused, setFocused] = useState(false);
   const [active, setActive] = useState(-1);
-  const [header, setHeader] = useState<HTMLElement | null>(null);
   const listOpen = focused && Boolean(query.trim());
   const results = listOpen ? searchHeaderCourses(query) : [];
 
   useEffect(() => {
-    if (!compact && !focused) return;
+    if (!focused) return;
     const closeOutside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target) && !field.current?.contains(event.target)) {
-        setCompact(false);
+      if (event.target instanceof Node && !root.current?.contains(event.target)) {
         setFocused(false);
         setActive(-1);
       }
     };
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
-  }, [compact, focused]);
-
-  useEffect(() => {
-    if (compact) input.current?.focus();
-  }, [compact]);
+  }, [focused]);
 
   function setSearch(text: string) {
     setValue(text);
@@ -62,18 +53,18 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
     }
   }
 
-  function close(restoreFocus = false) {
+  function close() {
     setFocused(false);
-    setCompact(false);
     setActive(-1);
-    if (restoreFocus && compact) toggle.current?.focus();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (composing.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
-    if (event.key === "Escape") {
+    if (event.key === "Escape" && listOpen) {
+      // Closes the results only; a second Escape closes the menu.
       event.preventDefault();
-      close(true);
+      event.stopPropagation();
+      close();
     } else if (results.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
@@ -95,13 +86,13 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
   }
 
   const searchField = (
-    <div id={`${id}-field`} ref={field} className={mobile ? styles.mobileField : styles.field}>
+    <div id={`${id}-field`} className={styles.field}>
       <div className={styles.inputBox}>
         <Icon />
         <input ref={input} type="text" role="combobox" aria-label="교육과정 검색" aria-autocomplete="list" aria-expanded={listOpen}
           aria-controls={`${id}-results`} aria-activedescendant={listOpen && active >= 0 ? `${id}-option-${active}` : undefined}
           autoComplete="off" spellCheck={false} maxLength={120} data-clarity-mask="true" data-hj-suppress
-          placeholder="교육명·사건유형 검색" value={value} onFocus={() => { setFocused(true); onOpen(); }}
+          placeholder="교육명·사건유형 검색" value={value} onFocus={() => setFocused(true)}
           onClick={() => setFocused(true)}
           onChange={(event) => setSearch(event.target.value)} onKeyDown={onKeyDown}
           onCompositionStart={() => { composing.current = true; }}
@@ -134,28 +125,8 @@ export default function HeaderCourseSearch({ mobile = false, onOpen }: { mobile?
     </div>
   );
 
-  return <div
-    ref={root}
-    data-header-course-search
-    className={`${styles.search} ${mobile ? styles.mobile : styles.desktop} ${compact ? styles.open : ""}`}
-    onBlur={(event) => {
-      const destination = event.relatedTarget as Node | null;
-      if (!root.current?.contains(destination) && !field.current?.contains(destination)) close();
-    }}
-  >
-    <button ref={toggle} type="button" className={styles.toggle} aria-label={compact ? "교육과정 검색 닫기" : "교육과정 검색 열기"}
-      aria-expanded={compact} aria-controls={mobile && !compact ? undefined : `${id}-field`}
-      onClick={() => {
-        if (compact) close(true);
-        else {
-          onOpen();
-          if (mobile) setHeader(root.current?.closest("header") ?? null);
-          setCompact(true);
-        }
-      }}>
-      <Icon close={compact} />
-      {mobile ? <span className={styles.toggleText} aria-hidden="true">{compact ? "닫기" : "교육 검색"}</span> : null}
-    </button>
-    {mobile ? compact && header && createPortal(searchField, header) : searchField}
+  return <div ref={root} data-header-course-search className={styles.search}
+    onBlur={(event) => { if (!root.current?.contains(event.relatedTarget as Node | null)) close(); }}>
+    {searchField}
   </div>;
 }

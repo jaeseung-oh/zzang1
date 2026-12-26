@@ -21,14 +21,11 @@ test.describe("홈페이지 기본 구조", () => {
     await expect(page.locator(".site-account-bar")).toBeAttached();
   });
 
-  test("기관 소개 문구가 존재한다", async ({ page }) => {
+  test("전체 메뉴에 서류진위확인과 회원가입 링크가 존재한다", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText("온라인 재범방지교육 전문기관").first()).toBeAttached();
-  });
-
-  test("서류진위확인 링크가 계정 띠에 존재한다", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator('.site-account-bar a[href="/verify-document/"]')).toBeAttached();
+    for (const href of ["/verify-document/", "/signup/", "/about/", "/family-education/", "/about/#support"]) {
+      await expect(page.locator(`#site-full-menu a[href="${href}"]`)).toBeAttached();
+    }
   });
 });
 
@@ -60,20 +57,16 @@ test.describe("광고 추적 스크립트", () => {
 test.describe("PC 헤더 (desktop)", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("PC 헤더 행이 존재한다", async ({ page }) => {
-    await page.goto("/");
-    await expect(page.locator(".desktop-header-row")).toBeAttached();
-  });
-
   test("교육과정 주요 메뉴 링크가 존재한다", async ({ page }) => {
     await page.goto("/");
     await expect(page.locator('nav[aria-label="주요 메뉴"]')).toBeAttached();
   });
 
-  test("교육 신청하기 버튼이 PC 헤더에 존재한다", async ({ page }) => {
-    await page.goto("/");
-    const btn = page.locator('.desktop-header-row a[href="/courses/"]');
-    await expect(btn).toBeAttached();
+  test("교육 신청 메뉴는 다른 페이지에서도 메인의 고르기 영역으로 간다", async ({ page }) => {
+    await page.goto("/about/");
+    await page.locator('nav[aria-label="주요 메뉴"] a[href="/#pick"]').click();
+    await expect(page).toHaveURL(/\/#pick$/);
+    await expect(page.locator("#pick h2")).toBeInViewport();
   });
 
   test("수용자 교육 안내 메뉴 링크가 존재한다", async ({ page }) => {
@@ -88,29 +81,17 @@ test.describe("PC 헤더 (desktop)", () => {
 test.describe("모바일 헤더 (mobile)", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test("모바일 햄버거 메뉴 버튼이 존재한다", async ({ page }) => {
+  test("전체 메뉴 버튼으로 메뉴를 열고 닫는다", async ({ page }) => {
     await page.goto("/");
-    await expect(page.locator(".mobile-menu-trigger")).toBeAttached();
-  });
-
-  test("모바일 빠른 메뉴에 교육과정 링크가 존재한다", async ({ page }) => {
-    await page.goto("/");
-    const link = page.locator('.mobile-quick-links a[href="/courses/"]');
-    await expect(link).toBeAttached();
-  });
-
-  test("모바일 빠른 메뉴에 수용자교육 링크가 존재한다", async ({ page }) => {
-    await page.goto("/");
-    const link = page.locator('.mobile-quick-links a[href="/prison-education/"]');
-    await expect(link).toBeAttached();
-  });
-
-  test("모바일 헤더에서 햄버거 버튼이 클릭 가능하다", async ({ page }) => {
-    await page.goto("/");
-    const trigger = page.locator(".mobile-menu-trigger");
-    await expect(trigger).toBeEnabled();
-    // aria-expanded 초기값이 false인지 확인 (메뉴 닫힌 상태)
+    const trigger = page.getByRole("button", { name: /전체 메뉴/ });
     await expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await expect(page.locator("#site-full-menu")).toBeHidden();
+    await trigger.click();
+    await expect(page.locator('#site-full-menu a[href="/courses/"]')).toBeVisible();
+    await expect(page.locator('#site-full-menu a[href="/prison-education/"]')).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#site-full-menu")).toBeHidden();
+    await expect(trigger).toBeFocused();
   });
 });
 

@@ -103,7 +103,7 @@ test("auth promotion explains concrete sentencing materials without changing the
 
   const mobileIntro = authPage.indexOf('<AuthPromotionIntro />', authPage.indexOf('lg:hidden'));
   const authForm = authPage.indexOf('max-w-\[680px\] rounded', mobileIntro);
-  const mobileDetails = authPage.indexOf('<AuthPromotionDetails documentHref="\/#mobile-documents" />', authForm);
+  const mobileDetails = authPage.indexOf('<AuthPromotionDetails documentHref="\/#docs" />', authForm);
   assert.ok(mobileIntro >= 0 && authForm > mobileIntro && mobileDetails > authForm);
 });
 

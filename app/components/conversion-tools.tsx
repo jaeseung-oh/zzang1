@@ -21,6 +21,9 @@ import {
   type ProcedureStageId,
 } from "@/lib/assessment/course-assessment";
 
+/** Sent on window when the diagnosis finishes, so the home page picker can show the result. Not an analytics event. */
+export const COURSE_RECOMMENDED_EVENT = "resetedu:course-recommended";
+
 type AssessmentStep = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 
 const defaultAssessment: AssessmentInput = {
@@ -160,6 +163,7 @@ export function CourseRecommendation({ triggerLabel = "나에게 맞는 강의 �
     setStep(6);
     const calculated = calculateAssessment(answers);
     trackEvent("course_recommend_complete", { category: calculated.category.id, recommendedProduct: calculated.recommendedProductId, riskLevel: calculated.riskLevel });
+    window.dispatchEvent(new CustomEvent(COURSE_RECOMMENDED_EVENT, { detail: { categoryId: calculated.category.id, productId: calculated.product.id } }));
   };
 
   const selectCategory = (categoryId: string) => {

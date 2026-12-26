@@ -1,0 +1,40 @@
+/* `header.header` outweighs the older single-class header rules in globals.css. */
+header.header { position: sticky; z-index: 50; top: 0; min-height: 0; color: #0B1731; }
+.header > .bar { max-width: none !important; border: 0; background: transparent; }
+.inner { display: flex; align-items: center; gap: 6px; width: 100%; max-width: 1200px; min-height: 60px; margin: 0 auto; padding: 0 12px 0 16px; }
+.brand { display: flex; flex: 0 1 auto; align-items: center; gap: 8px; min-width: 0; min-height: 48px; margin-right: auto; }
+.brand img { flex: none; width: 34px; height: 34px; object-fit: contain; }
+.brand span { font-size: min(1.0625rem, 4.5vw); font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.nav { display: none; }
+.nav a { white-space: nowrap; }
+.account a { display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 8px; color: #1D4ED8; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.menuButton { display: grid; flex: none; place-items: center; width: 48px; height: 48px; color: #0B1731; }
+
+.header > .menu { position: absolute; top: 100%; right: 0; left: 0; max-width: none !important; max-height: calc(100dvh - 60px); overflow: auto; border-top: 1px solid #C5CEDD; background: #fff; box-shadow: 0 18px 36px rgba(11, 23, 49, .18); overscroll-behavior: contain; }
+.header > .menu[hidden] { display: none; }
+.menuInner { max-width: 1200px; margin: 0 auto; padding: 18px 20px 28px; }
+.menuInner ul { margin: 0; padding: 0; list-style: none; }
+.menuInner :global(.site-account-menu) { flex-wrap: wrap; justify-content: flex-start; gap: 0 4px; margin-top: 10px; }
+.menuInner :global(.site-account-menu) :is(a, button) { min-height: 48px; padding-inline: 12px; font-size: 1rem; }
+.menuLinks, .courseLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; }
+.menuLinks { margin-top: 8px; border-top: 1px solid #C5CEDD; }
+.menuInner nav a { display: flex; align-items: center; height: 100%; min-height: 48px; padding: 6px 0; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+.menuInner nav a:hover { color: #1D4ED8; text-decoration: underline; text-underline-offset: 4px; }
+.menuTitle { margin: 14px 0 4px; padding-top: 16px; border-top: 1px solid #C5CEDD; color: #3F4C66; font-size: 1rem; font-weight: 700; }
+.menuInner .courseLinks a { font-size: 1rem; font-weight: 600; }
+
+@media (min-width: 820px) {
+  .inner { gap: 12px; min-height: 72px; padding: 0 20px; }
+  .brand img { width: 44px; height: 44px; }
+  .brand span { font-size: 1.0625rem; }
+  .nav { display: flex; }
+  .account a { padding: 0 10px; }
+  .menuInner { padding-top: 24px; }
+  .menuLinks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .courseLinks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .header > .menu { max-height: calc(100dvh - 72px); }
+}
+@media (min-width: 1100px) {
+  .inner { gap: 20px; }
+  .brand span { font-size: 1.25rem; }
+}

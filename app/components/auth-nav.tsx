@@ -34,7 +34,7 @@ type AuthState = {
 
 type AuthNavProps = {
   applyHref?: string;
-  variant?: "header" | "panel" | "mobileHeader" | "accountBar";
+  variant?: "header" | "panel" | "mobileHeader" | "siteHeader" | "menu";
   showDocumentVerification?: boolean;
   onNavigate?: () => void;
 };
@@ -45,8 +45,7 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const isPanel = variant === "panel";
   const isMobileHeader = variant === "mobileHeader";
-  const isAccountBar = variant === "accountBar";
-  const showApply = !isMobileHeader && !isAccountBar;
+  const showApply = !isMobileHeader;
   const wrapperClassName = isMobileHeader
     ? "mobile-auth-nav ml-auto flex min-w-0 shrink-0 items-center justify-end gap-1"
     : isPanel
@@ -95,24 +94,29 @@ export default function AuthNav({ applyHref = "/courses/", variant = "header", s
     }
   };
 
-  if (isAccountBar) {
+  // Header button. The login link is also what visitors without JavaScript get.
+  if (variant === "siteHeader") {
+    return state.user
+      ? <Link href="/dashboard/" onClick={onNavigate}>마이페이지</Link>
+      : <Link href="/login/" onClick={onNavigate}>로그인</Link>;
+  }
+
+  if (variant === "menu") {
     return (
       <ul className="site-account-menu" aria-busy={state.loading}>
-        {!state.loading && state.user && (
-          <li><Link href="/certificate" onClick={onNavigate}><CertificateIcon />수료증 안내</Link></li>
-        )}
-        <li><Link href="/verify-document/" onClick={onNavigate}><ShieldCheckIcon />서류진위확인</Link></li>
-        {!state.loading && (state.user ? (
+        {state.user ? (
           <>
-            <li><Link href="/dashboard" onClick={onNavigate}>마이페이지</Link></li>
+            <li><Link href="/dashboard/" onClick={onNavigate}>마이페이지</Link></li>
+            <li><Link href="/certificate/" onClick={onNavigate}><CertificateIcon />수료증 안내</Link></li>
             <li><button type="button" onClick={handleLogout} disabled={isLoggingOut} aria-busy={isLoggingOut}>로그아웃</button></li>
           </>
         ) : (
           <>
-            <li><Link href="/login" onClick={onNavigate}>로그인</Link></li>
-            <li><Link href="/signup" onClick={onNavigate}>회원가입</Link></li>
+            <li><Link href="/login/" onClick={onNavigate}>로그인</Link></li>
+            <li><Link href="/signup/" onClick={onNavigate}>회원가입</Link></li>
           </>
-        ))}
+        )}
+        <li><Link href="/verify-document/" onClick={onNavigate}><ShieldCheckIcon />서류진위확인</Link></li>
       </ul>
     );
   }

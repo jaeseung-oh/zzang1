@@ -51,12 +51,3 @@ test("the router handles www before any release routing and binds the www route"
     assert.match(config, /pattern = "www\.resetedu\.kr\/\*"/);
     assert.match(config, /pattern = "resetedu\.kr\/\*"/);
 });
-
-test("mobile how-to step 2 keeps #courses and scrolls to the visible mobile course grid", () => {
-    const intro = readFileSync(new URL("../app/components/home-premium-intro.tsx", import.meta.url), "utf8");
-    assert.match(intro, /href: "#courses", mobileTarget: "#mobile-course-grid"/);
-    assert.match(intro, /getClientRects\(\)\.length > 0\) return;/);
-    assert.match(intro, /header\.global-site-header/);
-    const grid = readFileSync(new URL("../app/components/mobile-course-grid.tsx", import.meta.url), "utf8");
-    assert.match(grid, /id="mobile-course-grid"/);
-});

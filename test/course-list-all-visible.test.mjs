@@ -9,10 +9,11 @@ test("the desktop course list shows every course without an inner scroll box", (
   assert.doesNotMatch(aside, /max-h-|overflow-y-auto/, "all 21 course links stay visible on PC");
 });
 
-test("the PC header course menu lists every public course", () => {
+test("the full menu lists every public course and the full course list", () => {
   const header = readFileSync(new URL("../app/components/global-site-header.tsx", import.meta.url), "utf8");
-  assert.match(header, /\.\.\.platformCourseCategories\s*\n\s*\.filter\(\(course\) => !\(desktopCourseOrder as readonly string\[\]\)\.includes\(course\.id\)\)/);
-  assert.match(header, /courseLinks = \[\s*\{ href: "\/courses", label: "전체 교육과정" \},\s*\.\.\.orderedDesktopCourses\.map/);
+  assert.match(header, /const courseLinks = \[\.\.\.platformCourseCategories\]\s*\n\s*\.sort\(/);
+  assert.match(header, /\{ href: "\/courses\/", label: "전체 교육과정" \}/);
+  assert.match(header, /courseLinks\.map/);
 });
 
 test("each course detail page shows its own certificate sample", async () => {

@@ -2,13 +2,19 @@ import Link from "next/link";
 import { siteInfo } from "@/lib/site-info";
 
 const quickLinks = [
-  ["전체 교육과정", "/courses"],
+  ["센터소개", "/about/"],
+  ["회원가입", "/signup/"],
+  ["전체 교육과정·교육 검색", "/courses"],
   ["음주운전 재범방지교육", "/courses/dui-prevention"],
   ["폭력범죄 재범방지교육", "/courses/violence-prevention"],
   ["도박중독 재발방지교육", "/courses/gambling-relapse-prevention"],
   ["성범죄 재범방지교육", "/courses/sexual-offense-prevention"],
   ["재발방지계획 가이드", "/guides/prevention-plan"],
   ["수용자 교육 안내", "/prison-education"],
+  ["가족교육", "/family-education/"],
+  ["수강후기", "/reviews/"],
+  ["전문가 칼럼", "/columns/"],
+  ["고객지원", "/about/#support"],
   ["수료증·이수증 발급 안내", "/education-certificates/"],
   ["발급문서 진위확인", "/verify-document/"],
   ["이용약관", "/terms"],

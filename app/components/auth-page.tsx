@@ -865,7 +865,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           <div className="mx-auto flex min-h-full max-w-[540px] flex-col justify-center">
             <AuthPromotionIntro heading="h1" />
             <div className="mt-7">
-              <AuthPromotionDetails documentHref="/#desktop-document-gallery" />
+              <AuthPromotionDetails documentHref="/#docs" />
             </div>
           </div>
         </section>
@@ -1303,7 +1303,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           </div>
           <div className="mt-7 w-full max-w-[680px] lg:hidden">
             {isSignup ? <div className="mb-6"><AuthPromotionIntro /></div> : null}
-            <AuthPromotionDetails documentHref="/#mobile-documents" />
+            <AuthPromotionDetails documentHref="/#docs" />
           </div>
         </section>
       </div>

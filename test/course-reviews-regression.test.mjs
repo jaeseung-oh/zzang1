@@ -7,7 +7,6 @@ const sql = read("supabase-course-reviews.sql");
 const worker = read("worker.js");
 const board = read("app/reviews/reviews-board.tsx");
 const reviewCard = read("app/components/review-card.tsx");
-const home = read("app/components/home-reviews.tsx");
 const header = read("app/components/global-site-header.tsx");
 const admin = read("app/admin/reviews/page.tsx");
 const adminMenu = read("app/admin/_components/admin-page.tsx");
@@ -88,13 +87,7 @@ test("review UI is card-first, protects personal data, and contains the exact em
   assert.match(reviewCard, /line-clamp-none sm:line-clamp-5/);
   assert.match(reviewCard, /onClick=\{toggleExpanded\}/);
   assert.match(reviewCard, /event\.key === "Enter" \|\| event\.key === " "/);
-  assert.match(home, /api\/reviews\?limit=8/);
-  assert.match(header, /href: "\/reviews", label: "수강후기"/);
-  assert.doesNotMatch(header, /href: "\/#process", label: "이용방법"/);
-  assert.match(header, /모바일 빠른 메뉴[^]*grid-cols-5/);
-  assert.match(header, /href="\/prison-education"[^]*수용자교육[^]*href="\/reviews"[^]*수강후기/);
-  assert.match(header, /href="\/reviews"[^>]*bg-\[#D3B271\][^>]*text-\[#111827\][^>]*>수강후기/);
-  assert.match(globals, /\.mobile-quick-links[^{]*\{[^}]*grid-template-columns: repeat\(5, minmax\(0, 1fr\)\) !important/);
+  assert.match(header, /href: "\/reviews\/", label: "수강후기"/);
 });
 
 test("admin review moderation can approve, reject, hide, soft-delete, and filter reports without editing content", () => {

@@ -48,7 +48,8 @@ test("every built-in cover has a home page thumbnail; other image addresses are 
   assert.equal(columnThumb("https://example.com/cover.jpg"), "https://example.com/cover.jpg");
 });
 
-test("the band sits between the reviews and the FAQ", () => {
-  const lower = read("app/components/home-shared-lower.tsx");
-  assert.ok(lower.indexOf("{children}") < lower.indexOf("{columns}") && lower.indexOf("{columns}") < lower.indexOf("home-shared-faq"));
+test("the band sits between the reviews and the course list", () => {
+  const page = read("app/page.tsx");
+  const at = (text) => page.indexOf(text);
+  assert.ok(at('id="home-reviews"') < at("<HomeColumnGuide />") && at("<HomeColumnGuide />") < at('id="home-courses"'));
 });
