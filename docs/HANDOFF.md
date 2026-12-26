@@ -4,6 +4,24 @@
 
 ---
 
+## 메인 하단 칼럼 안내 띠, 판결 사례 영역, FAQ 답변 변경 dec26home (2026-12-26, Claude Code) — 완료
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 라우터 `060163b7` 100% (07:18:54 UTC). 일반 `149baaf4`(dec26home). 수용자·관리자 원본, API Worker는 그대로. 되돌리기 `--promote-version 4bc0ad1f-41a5-4e16-860c-1d215cc92a41` |
+| 최신 커밋 | 이 문서와 같은 커밋(main). 소스 `6aea44f`·`0b903f0`, 라우터 설정 `e765987` |
+| 테스트 | `npm test` 548·0 실패, prepare-pages(브라우저 검사 포함) 통과, 운영 360·390·768·1024·1280px 화면 검사 통과, 경로 점검 24/24 exit 0, 네이버 전환 모의 28/28 |
+
+### 완료한 작업
+- 후기와 FAQ 사이에 칼럼 띠(`home-column-guide.tsx`)와 "재범방지교육이 쓸모가 있을까요?"(`home-court-cases.tsx`) 추가. 칼럼 순서는 `lib/columns/home-picks.ts`, 판결·보도는 `lib/course/court-recognition.ts`에서만 바꾼다.
+- 칼럼 표지를 추가·교체하면 `node scripts/build-column-thumbs.mjs` 실행.
+- 다른 곳의 칼럼 링크는 계속 숨김(`COLUMNS_LINKED = false`). `HomeColumns`는 이제 쓰이지 않는다.
+- 메인 FAQ "감형이나 기소유예에 도움이 되나요?"를 판결 사례로 시작하도록 변경(사용자 지시).
+
+### 미완료
+- 판결 4건은 판례 DB 발췌문으로 확인했고 전문은 열람하지 못했다. 사용자에게 사건번호 대조를 권함.
+- 라우터는 `workers_dev=false`라 프리뷰 URL이 열리지 않는다. 확인은 `wrangler dev --local-protocol https`로 하고, 끝나면 `releases/home-cards/.wrangler/`를 지워야 승격할 수 있다.
+
 ## 관리자가 연 회원 수료증에 관리자 생년월일이 찍히던 문제 수정 dec24birth (2026-12-24, Claude Code) — 완료
 
 | 항목 | 현재 상태 |

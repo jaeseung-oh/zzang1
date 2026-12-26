@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-26 Column band, court cases and FAQ answer on the home page (general dec26home)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-26 07:18:54 UTC (deployment `2a1b366b-c063-46f4-9eb8-62ba23deb64c`). Claude Code, user request and approval. |
+| Source | General Pages `0b903f0767d10128002d0cf182af83334638cbbd`, router config `e7659875b538f34c2f0d2706657b71a42a3c35c5`, branch `main`, clean clone. |
+| Scope | Home page only, between the reviews and the FAQ: three columns with a link to the list, and four judgments plus three press reports that credited voluntary education. Home FAQ answer on reduced sentences rewritten. Changed: `app/page.tsx`, `app/components/columns/home-column-guide.*`, `app/components/home-court-cases.*`, `lib/columns/home-picks.ts`, `lib/course/court-recognition.ts`, `lib/faq/faq-content.ts`, `public/images/columns/thumbs/`, tests. |
+| Build | `prepare-pages --general-release-id dec26home`, Node 22.21.1, seo-audit 0 errors. Artifact SHA-256 `ac47aa6528cbcaf528083b3ced85a887955729e7a89a27366bb7d842f5c2b8ca`. |
+| Pages | `149baaf4-0d4e-4d3e-878e-b284003f6c16` (branch `general-dec26home`). Production alias `4c92e156` unchanged. |
+| Workers | Router `060163b7-1217-4cf5-8104-25fbaab38ddb` 100% (alias `dec26home`). API Worker unchanged. |
+| Tests | `npm test` 548/0 fail, browser suite passed in prepare-pages. With the new band hidden, reviews and FAQ were pixel-identical to the previous live page on PC and mobile (checked before the FAQ answer changed). Live: links, layout at 360-1280px, no-JS content, route audit 24/24, mocked Naver conversion 28/28. Not verified: full text of the four judgments (database excerpts only). |
+| Rollback | Router `--promote-version 4bc0ad1f-41a5-4e16-860c-1d215cc92a41` (dec24birth). |
+
 ## 2026-12-24 Member birth date on certificates opened by an admin (general dec24birth)
 
 | Field | Record |
