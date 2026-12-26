@@ -1472,6 +1472,7 @@ function CertificatePageContent() {
             ) : null}
             <p className={styles.small}>이름이 틀리면 <a href="tel:010-7727-8619" className={styles.link}>010-7727-8619</a>로 알려 주세요.</p>
             <DocumentOutput
+              documentKey={[certificate.certificateId, selectedCertificateDocumentKey, formattedBirthDate].join("|")}
               notice={outputNotice}
               disabled={!documentReady}
               busy={detailPrinting ? "print" : pdfSaving ? "pdf" : sharing ? "share" : ""}

@@ -6165,6 +6165,9 @@ async function handleCertificateIssue(request, env, corsHeaders) {
     const body = await request.json().catch(() => ({}));
     const courseId = body.courseId || DUI_COURSE_PRODUCT.courseId;
     const requestedDocumentType = String(body.documentType || "").trim();
+    if (requestedDocumentType && !['completion', 'course-certificate', 'cbt-completion', 'cbt-detail', 'attendance'].includes(requestedDocumentType)) {
+        return json({ message: '지원하지 않는 서류입니다.', code: 'INVALID_DOCUMENT_TYPE' }, 400, corsHeaders);
+    }
     const canonicalCourseId = resolveCanonicalCourseId({ courseId: body.courseId || DUI_COURSE_PRODUCT.courseId, productId: body.productId }) || courseId;
     const requestedCourseProduct = getApplicationProductForPayment(String(body.courseId || ''));
     const enrollmentProduct = body.productId ? getApplicationProductForPayment(String(body.productId)) : requestedCourseProduct;
@@ -6283,7 +6286,7 @@ async function handleCertificateIssue(request, env, corsHeaders) {
     const attendanceOnly = requestedDocumentType === 'attendance';
     const normalizedRequestedDocumentType = attendanceOnly ? 'attendance' : requestedDocumentType || 'completion';
     const appliesProgressPolicy = user?.documentEligibilityPolicy === DOCUMENT_PROGRESS_POLICY_V1;
-    if (appliesProgressPolicy && isProgressRestrictedDocumentType(normalizedRequestedDocumentType) && progressRate < DOCUMENT_PROGRESS_THRESHOLD_V1) {
+    if (appliesProgressPolicy && !isCompleted && isProgressRestrictedDocumentType(normalizedRequestedDocumentType) && progressRate < DOCUMENT_PROGRESS_THRESHOLD_V1) {
         return json({
             message: '현재 이수 기준이 충족되지 않아 해당 서류를 출력할 수 없습니다. 수강실에서 학습을 이어가 주세요.',
             code: 'DOCUMENT_PROGRESS_REQUIRED',

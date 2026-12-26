@@ -23,6 +23,8 @@ export function useRefundNotice(uid: string, printedBefore: boolean) {
 }
 
 type Props = {
+  /** Changes with the document or its contents, so a file kept for sharing is never an earlier one. */
+  documentKey: string;
   notice: ReturnType<typeof useRefundNotice>;
   disabled: boolean;
   busy: "" | "print" | "pdf" | "share";
@@ -32,7 +34,7 @@ type Props = {
   makeFile: () => Promise<File | null>;
 };
 
-export default function DocumentOutput({ notice, disabled, busy, onPrint, onPdf, makeFile }: Props) {
+export default function DocumentOutput({ documentKey, notice, disabled, busy, onPrint, onPdf, makeFile }: Props) {
   const [canShare, setCanShare] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState("");
@@ -44,6 +46,7 @@ export default function DocumentOutput({ notice, disabled, busy, onPrint, onPdf,
       setCanShare("share" in navigator && "canShare" in navigator && navigator.canShare({ files: [sample] }));
     } catch { setCanShare(false); }
   }, []);
+  useEffect(() => { setFile(null); setMessage(""); }, [documentKey]);
   useEffect(() => { if (notice.pending) confirmRef.current?.focus(); }, [notice.pending]);
 
   const share = async () => {

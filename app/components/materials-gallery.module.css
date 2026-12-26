@@ -1,0 +1,25 @@
+/* Documents of every plan (/education-certificates/#materials). Colours and sizes come from home.module.css. */
+.gallery { padding: 48px 0; scroll-margin-top: 60px; }
+.picker { display: grid; gap: 8px; margin-top: 24px; max-width: 460px; }
+.picker label { font-weight: 700; }
+.gallery.gallery .picker select { width: 100%; min-height: 58px; padding: 8px 14px; border: 2px solid var(--blue); border-radius: 12px; background: #fff; color: var(--navy); font-size: 1.125rem; font-weight: 700; }
+.plan { margin-top: 28px; padding: 24px 16px; border-radius: 16px; background: var(--pale); }
+.gallery.gallery .plan h3 { font-size: 1.5rem; font-weight: 800; line-height: 1.35; }
+.gallery .planLead { margin-top: 6px; color: var(--sub); }
+.items { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 28px 14px; margin-top: 20px; }
+.gallery.gallery .items h4 { margin-top: 12px; font-size: 1.125rem; font-weight: 800; line-height: 1.35; }
+.gallery .items p { margin-top: 6px; color: var(--sub); font-size: 1rem; line-height: 1.55; }
+.gallery .items .when { color: var(--blue); font-size: .9375rem; font-weight: 700; }
+.picture, .noPicture { aspect-ratio: 5 / 7; }
+.gallery .picture { position: relative; }
+.gallery .picture img { object-fit: contain; }
+.picture::after { content: "크게 보기"; position: absolute; right: 8px; bottom: 8px; padding: 4px 10px; border-radius: 999px; background: var(--navy); color: #fff; font-size: .9375rem; font-weight: 700; line-height: 1.4; }
+.noPicture { display: flex; align-items: center; justify-content: center; padding: 14px; border: 1px dashed var(--line); border-radius: 8px; background: #fff; color: var(--sub); font-size: .9375rem; line-height: 1.5; text-align: center; }
+.gallery .note { margin-top: 20px; color: var(--sub); font-size: 1rem; }
+@media (max-width: 21em) { .items { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 51.25em) {
+  .gallery { padding: 60px 0; }
+  .plan { padding: 32px; }
+  .items { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px 24px; }
+  .four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

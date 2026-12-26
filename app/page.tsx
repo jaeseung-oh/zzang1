@@ -79,8 +79,8 @@ const samples = {
     alt: "음주예방실천계획서 견본. 작성 취지와 현재 음주습관 점검 항목을 적는 서식", width: 560, height: 738,
   },
   detail: {
-    title: "교육이수 상세내역서", src: "/images/home/sample-detail-record.webp", original: "/images/교육이수상세내역서.jpg",
-    alt: "교육이수 상세내역서 견본. 교육 이수자 정보, 교육과정 정보, 주요 교육내용과 이수 확인이 적힌 문서", width: 507, height: 720,
+    title: "교육이수 상세내역서", src: "/images/home/sample-detail-record-v2.webp", original: "/images/course-samples/dui-prevention-detail.webp",
+    alt: "교육이수 상세내역서 견본. 교육 이수자 정보, 교육과정 정보와 주요 교육내용이 적힌 문서의 첫 장", width: 560, height: 792,
   },
   workbook: {
     title: "교육 워크북 표지", src: "/images/home/prison-workbook.webp", original: "/images/수감자교육 워크북 표지.png",
@@ -188,7 +188,7 @@ export default async function HomePage() {
               ))}
             </ul>
             <p className={styles.sectionNote}>견본 이미지입니다. 계획서는 예시문을 참고해 본인 상황에 맞게 직접 작성합니다.</p>
-            <Link href="/education-certificates/" className={styles.textLink}>받는 자료 모두 보기</Link>
+            <Link href="/education-certificates/#materials" className={styles.textLink}>받는 자료 모두 보기</Link>
           </div>
         </section>
 

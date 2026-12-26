@@ -737,7 +737,7 @@ function PreventionDocumentsContent() {
               {field("address", "주소")}
             </div>
             <p className={styles.hint}>연락처와 주소는 이 서류에만 들어가고 저장되지 않습니다. 비워 두고 손으로 써도 됩니다.</p>
-            <DocumentOutput notice={outputNotice} disabled={!hasAccess} busy={pdfSaving ? "pdf" : sharing ? "share" : ""} onPrint={printDocument} onPdf={() => void savePdfFile()} makeFile={makePdfFile} />
+            <DocumentOutput documentKey={selected.id + JSON.stringify(identity)} notice={outputNotice} disabled={!hasAccess} busy={pdfSaving ? "pdf" : sharing ? "share" : ""} onPrint={printDocument} onPdf={() => void savePdfFile()} makeFile={makePdfFile} />
           </section>
           {categoryDocuments.length > 1 ? <section className={styles.card}>
             <h2>같이 쓰는 서류</h2>

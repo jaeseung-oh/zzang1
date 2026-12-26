@@ -281,7 +281,7 @@ function formatVideoLoadError(error: unknown) {
   if (isVideoPermissionError(error)) {
     return message || "유효한 수강권이 없어 강의 영상을 이용할 수 없습니다.";
   }
-  return message ? `강의 영상 URL 발급 실패: ${message}` : "수강 권한은 확인되었으나 강의 영상을 불러오지 못했습니다. 잠시 후 다시 시도하거나 고객센터로 문의해 주세요.";
+  return "강의 영상을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 열어 주세요. 계속 안 되면 010-7727-8619로 알려 주세요.";
 }
 function toFiniteProgressNumber(value: unknown, fallback = 0) {
   const numeric = typeof value === "number" ? value : Number(value);
@@ -423,6 +423,9 @@ function CourseRoomPageContent() {
   const [streamSdkReady, setStreamSdkReady] = useState(false);
   const [accessBlockedMessage, setAccessBlockedMessage] = useState("");
   const [accessChecking, setAccessChecking] = useState(true);
+  // Nothing is saved, here or on the server, until the member's record has been read: the empty starting state must never replace it.
+  const [recordLoaded, setRecordLoaded] = useState(false);
+  const recordLoadedRef = useRef(false);
   const [adminPreview, setAdminPreview] = useState(false);
   const [resumePromptVisible, setResumePromptVisible] = useState(false);
   const [resumeToast, setResumeToast] = useState("");
@@ -536,6 +539,8 @@ function CourseRoomPageContent() {
     const load = async () => {
       try {
         setAccessChecking(true);
+        setRecordLoaded(false);
+        recordLoadedRef.current = false;
         setAccessBlockedMessage("");
         setPlayerError("");
         setVideoUrl("");
@@ -638,7 +643,9 @@ function CourseRoomPageContent() {
         // The classroom links to one lesson; it opens only when the lesson before it is done.
         const requestedIndex = courseModules.findIndex((module) => module.id === requestedLessonId);
         const requestedOpen = requestedIndex === 0 || (requestedIndex > 0 && mergedProgress[courseModules[requestedIndex - 1].id]?.isCompleted);
-        const initialModuleId = requestedOpen ? requestedLessonId : savedModuleId && courseModules.some((module) => module.id === savedModuleId)
+        const initialModuleId = requestedOpen ? requestedLessonId
+          : requestedIndex > 0 ? courseModules.find((module) => !mergedProgress[module.id]?.isCompleted)?.id ?? requestedLessonId
+          : savedModuleId && courseModules.some((module) => module.id === savedModuleId)
           ? savedModuleId
           : courseModules[0]?.id ?? "";
 
@@ -679,6 +686,8 @@ function CourseRoomPageContent() {
             ? "이전 학습 기록을 불러왔습니다. 원하는 강의를 선택해 이어서 수강할 수 있습니다."
             : "강의실 준비가 완료되었습니다. 온라인 교육실에서 진도와 전체 누적 수강률을 저장할 수 있습니다."
         );
+        setRecordLoaded(true);
+        recordLoadedRef.current = true;
         setAccessChecking(false);
       } catch (sessionError) {
         console.error(sessionError);
@@ -692,7 +701,7 @@ function CourseRoomPageContent() {
             return;
           }
 
-          setError("Firebase 세션 준비에 실패했습니다. Authentication과 Firestore 연결 상태를 확인해 주세요.");
+          setError("수강 기록을 불러오지 못했습니다. 기록은 그대로 있으니 인터넷 연결을 확인하고 다시 열어 주세요.");
           setStatusMessage("세션 준비에 실패했습니다.");
           setAccessChecking(false);
         }
@@ -726,7 +735,8 @@ function CourseRoomPageContent() {
       return;
     }
 
-    if (!uid) return;
+    // Not before the saved record has been read: the empty starting state would replace what this device kept while offline.
+    if (!uid || !recordLoaded) return;
     window.localStorage.setItem(
       getLocalStorageKey(uid, effectiveCourseId),
       JSON.stringify({
@@ -741,7 +751,7 @@ function CourseRoomPageContent() {
         savedAt: new Date().toISOString(),
       } satisfies StoredPlaybackSnapshot)
     );
-  }, [uid, effectiveCourseId, caseType, selectedModuleId, legalAccepted, reviewAccepted, purchaseNoticeAccepted, moduleProgress]);
+  }, [uid, recordLoaded, effectiveCourseId, caseType, selectedModuleId, legalAccepted, reviewAccepted, purchaseNoticeAccepted, moduleProgress]);
 
   useEffect(() => {
     return () => {
@@ -767,7 +777,7 @@ function CourseRoomPageContent() {
     const lessonId = selectedModuleIdRef.current;
     const item = moduleProgressRef.current[lessonId];
 
-    if (!userId || !lessonId || !item) {
+    if (!recordLoadedRef.current || !userId || !lessonId || !item) {
       return null;
     }
 
@@ -1233,7 +1243,7 @@ function CourseRoomPageContent() {
   }, [videoExpiresAt, selectedModule, selectedProgress.lastPlaybackPositionSeconds]);
 
   async function persistProgress(mode: "auto" | "pause" | "ended" | "manual") {
-    if (!uidRef.current || !fullNameRef.current.trim()) {
+    if (!recordLoadedRef.current || !uidRef.current || !fullNameRef.current.trim()) {
       return;
     }
 
@@ -1559,6 +1569,23 @@ function CourseRoomPageContent() {
             <div className={styles.actions}>
               <Link href="/dashboard/" className={styles.yellowButton}>내 강의실로 가기</Link>
               <Link href="/courses/" className={styles.outlineButton}>교육 고르기</Link>
+            </div>
+          </section>
+        </div>
+      </main>
+    );
+  }
+
+  if (!recordLoaded) {
+    return (
+      <main className={styles.flow}>
+        <div className={styles.narrow}>
+          <section className={styles.card}>
+            <h1>강의를 열 수 없습니다</h1>
+            <p className={styles.lead} role="alert">{error || "수강 기록을 불러오지 못했습니다. 다시 열어 주세요."}</p>
+            <div className={styles.actions}>
+              <button type="button" className={styles.yellowButton} onClick={() => window.location.reload()}>다시 열기</button>
+              <Link href="/dashboard/" className={styles.outlineButton}>내 강의실로 가기</Link>
             </div>
           </section>
         </div>

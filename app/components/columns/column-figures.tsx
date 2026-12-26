@@ -89,7 +89,7 @@ const documentSets: Record<string, { items: { file: string; label: string; width
     items: [
       { file: "completion-certificate.webp", label: "재범방지교육 수료증", width: 600, height: 844 },
       { file: "cbt-certificate.webp", label: "인지행동기반 재발방지교육 이수증", width: 502, height: 726 },
-      { file: "completion-detail.webp", label: "교육이수 상세내역서", width: 507, height: 720 },
+      { file: "/images/course-samples/dui-prevention-detail.webp", label: "교육이수 상세내역서", width: 720, height: 1018 },
     ],
     caption: "온라인 과정 발급자료 견본입니다. 실제 문서에는 수강생 본인의 정보, 수료일자와 고유 발급번호가 표시됩니다.",
   },
@@ -103,7 +103,7 @@ const documentSets: Record<string, { items: { file: string; label: string; width
   "doc-legal-compliance": {
     items: [
       { file: "legal-compliance-certificate.webp", label: "준법의식 교육 수료증", width: 572, height: 832 },
-      { file: "completion-detail.webp", label: "교육이수 상세내역서", width: 507, height: 720 },
+      { file: "/images/course-samples/legal-compliance-awareness-detail.webp", label: "교육이수 상세내역서", width: 720, height: 1018 },
     ],
     caption: "준법의식 교육 수료증과 교육이수 상세내역서 견본입니다. 상세내역서에는 수강한 과정의 주요 교육내용이 정리됩니다.",
   },
@@ -126,7 +126,7 @@ function DocumentSamples({ name }: { name: string }) {
         {set.items.map((item) => (
           <div key={item.file}>
             <div className="relative">
-              <img src={documentBase + item.file} alt={`${item.label} 견본`} width={item.width} height={item.height} loading="lazy" decoding="async" className="block h-auto w-full rounded-sm border border-slate-200 bg-white shadow-sm" />
+              <img src={item.file.startsWith("/") ? item.file : documentBase + item.file} alt={`${item.label} 견본`} width={item.width} height={item.height} loading="lazy" decoding="async" className="block h-auto w-full rounded-sm border border-slate-200 bg-white shadow-sm" />
               <span className="absolute left-2 top-2 rounded bg-[#173968] px-1.5 py-0.5 text-[11px] font-bold text-white sm:text-xs">견본</span>
             </div>
             <p className="mt-2 break-keep text-center text-[13px] font-semibold leading-5 text-[#173968] sm:text-[15px]">{item.label}</p>

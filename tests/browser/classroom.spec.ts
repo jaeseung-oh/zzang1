@@ -29,15 +29,21 @@ const encodeValue = (item: unknown): Fields => item === null ? { nullValue: null
   : typeof item === "object" ? { mapValue: { fields: encodeFields(item as Fields) } } : { stringValue: String(item) };
 const encodeFields = (value: Fields): Fields => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encodeValue(item)]));
 
-type Options = { enrollments: ReturnType<typeof paid>[]; progress?: Fields[]; issued?: string[]; issue?: { status: number; json: Fields }; share?: boolean };
+type Options = { failRecord?: boolean;  enrollments: ReturnType<typeof paid>[]; progress?: Fields[]; issued?: string[]; issue?: { status: number; json: Fields }; share?: boolean };
 
 async function open(page: Page, path: string, options: Options) {
   loadEnvConfig(process.cwd());
   const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || readFileSync("lib/firebase/client.ts", "utf8").match(/apiKey: "([^"]+)"/)?.[1];
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
   const now = Math.floor(Date.now() / 1000);
-  const token = [encode({ alg: "none", typ: "JWT" }), encode({ sub: uid, user_id: uid, email, email_verified: true, iat: now, exp: now + 3600, auth_time: now, firebase: { sign_in_provider: "password", identities: {} } }), "x"].join(".");
-  await page.addInitScript(({ apiKey, uid, email, token, share }) => {
+  const token = [encode({ alg: "none", typ: "JWT" }), encode({ sub: uid, user_id: uid, email, email_verified: true, iat: now, exp: now + 30 * 86400, auth_time: now, firebase: { sign_in_provider: "password", identities: {} } }), "x"].join(".");
+  await page.addInitScript(({ apiKey, uid, email, token, share, ahead }) => {
+    // The rule for certificates starts with purchases from 2026-12-28; a purchase in the future is not active, so the page's clock is after it.
+    const RealDate = Date;
+    window.Date = new Proxy(RealDate, {
+      construct: (target, args) => args.length ? Reflect.construct(target, args) : new target(target.now() + ahead),
+      get: (target, key) => key === "now" ? () => target.now() + ahead : Reflect.get(target, key),
+    });
     localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
       uid, email, emailVerified: true, isAnonymous: false, providerData: [{ providerId: "password", uid: email, email }], createdAt: String(Date.parse("2026-12-20")),
       stsTokenManager: { refreshToken: "fixture", accessToken: token, expirationTime: Date.now() + 3600000 }, apiKey, appName: "[DEFAULT]",
@@ -53,7 +59,7 @@ async function open(page: Page, path: string, options: Options) {
     const player = { currentTime: 0, duration: 600, paused: true, ended: false, play() { this.paused = false; this.fire("play"); }, addEventListener(name: string, run: () => void) { (listeners[name] ||= []).push(run); }, removeEventListener(name: string, run: () => void) { listeners[name] = (listeners[name] || []).filter((item) => item !== run); }, fire(name: string) { (listeners[name] || []).forEach((run) => run()); } };
     record.streamPlayer = player;
     (window as unknown as { Stream: unknown }).Stream = () => { setTimeout(() => player.fire("loadedmetadata"), 0); return player; };
-  }, { apiKey, uid, email, token, share: options.share ?? false });
+  }, { apiKey, uid, email, token, share: options.share ?? false, ahead: Math.max(0, Date.parse("2026-12-29T12:00:00+09:00") - Date.now()) });
 
   const root = "projects/jaeseung-try-2-34973152-e44aa/databases/(default)/documents";
   const documents: Record<string, Fields> = { [`${root}/users/${uid}`]: encodeFields(profile) };
@@ -74,6 +80,10 @@ async function open(page: Page, path: string, options: Options) {
       push(session, { targetChange: { targetChangeType: "ADD", targetIds: [target] } });
       const query = message.addTarget.query?.structuredQuery;
       const filter = query?.where?.fieldFilter;
+      if (options.failRecord && message.addTarget.documents?.documents.some((name: string) => name.includes("/courseProgress/"))) {
+        push(session, { targetChange: { targetChangeType: "REMOVE", targetIds: [target], cause: { code: 7, message: "refused" } } });
+        return;
+      }
       const names = query
         ? Object.keys(documents).filter((name) => name.includes(`/${query.from[0].collectionId}/`) && (documents[name][filter?.field.fieldPath] as Fields | undefined)?.stringValue === filter?.value.stringValue)
         : message.addTarget.documents?.documents || [];
@@ -117,6 +127,7 @@ async function open(page: Page, path: string, options: Options) {
         const queued = session.queue.splice(0);
         return await route.fulfill({ headers: text, body: frame(queued.length ? queued : [[++session.id, ["noop"]]]) });
       }
+      if (url.hostname === "securetoken.googleapis.com") return await route.fulfill({ headers, json: { access_token: token, id_token: token, refresh_token: "fixture", expires_in: "3600", token_type: "Bearer", user_id: uid, project_id: "fixture" } });
       if (url.pathname.endsWith("accounts:lookup")) return await route.fulfill({ headers, json: { users: [{ localId: uid, email, emailVerified: true, createdAt: String(Date.parse("2026-12-20")), providerUserInfo: [{ providerId: "password", rawId: email }] }] } });
       if (url.pathname === "/api/enrollments/me") {
         const courseId = url.searchParams.get("courseId");
@@ -164,7 +175,7 @@ test("classroom: progress, next lesson and locked certificates before the last l
   await expect(main.getByText("40% 들었어요")).toBeVisible();
   for (const name of ["인지행동기반 재발방지교육 이수증", "준법의식 교육 수료증"]) await expect(main.getByRole("listitem").filter({ hasText: name })).toContainText(`${fraud.length - 2}강 남음`);
   await expect(main.getByRole("link", { name: /인쇄하기$/ })).toHaveCount(0);
-  await expect(main.getByRole("link", { name: /재발방지계획서 쓰기$/ })).toBeVisible();
+  await expect(main.getByRole("link", { name: /방지계획서 쓰기$/ })).toBeVisible();
   await check(page, "room-progress");
 });
 
@@ -240,8 +251,20 @@ test("lesson: locked lessons stay locked and a lost connection is announced", as
   await expect(main.getByRole("alert")).toContainText("인터넷이 끊겼습니다");
   await watch(page, 300);
   await expect.poll(() => page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}").moduleProgress, `course-room-progress:${uid}:fraud-advanced`)).toMatchObject({ [fraud[1].id]: { watchedSeconds: 300 } });
+  // What this device kept while offline is still there after the page is opened again.
   await context.setOffline(false);
   await expect(main.getByText("인터넷이 끊겼습니다")).toHaveCount(0);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(main.getByText("이 강의를 50% 봤어요")).toBeVisible({ timeout: 30_000 });
+});
+
+test("lesson: a record that cannot be read is never replaced by an empty one", async ({ page }) => {
+  const log = await open(page, `/course-room/?courseId=fraud-advanced`, { enrollments: [paid("fraud-advanced", "사기", later)], progress: [progressOf(3)], failRecord: true });
+  await expect(page.locator("main").getByRole("button", { name: "다시 열기" })).toBeVisible({ timeout: 30_000 });
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await page.waitForTimeout(500);
+  expect(log.saves).toEqual([]);
+  expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /progress/.test(key)))).toEqual([]);
 });
 
 test("certificate: refund notice once, print, PDF, and birth date correction", async ({ page }) => {
@@ -305,8 +328,8 @@ test("certificate: another member's document does not open", async ({ page }) =>
 test("written document: opens before any lesson, keeps the name fixed and can be sent from a phone", async ({ page }) => {
   await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], share: true });
   const main = page.locator("main");
-  await main.getByRole("link", { name: /재발방지계획서 쓰기$/ }).click({ timeout: 30_000 });
-  await expect(main.getByRole("heading", { level: 1, name: /재발방지계획서/ })).toBeVisible({ timeout: 30_000 });
+  await main.getByRole("link", { name: /방지계획서 쓰기$/ }).click({ timeout: 30_000 });
+  await expect(main.getByRole("heading", { level: 1, name: /방지계획서/ })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByRole("button", { name: "인쇄하기" })).toBeEnabled({ timeout: 30_000 });
   await expect(main.getByLabel("이름")).toHaveCount(0);
   await check(page, "written");

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import MaterialsGallery from "@/app/components/materials-gallery";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import { homeCourseRank } from "@/lib/course/home-course-order";
 import { pageMetadata } from "@/lib/seo/page-metadata";
@@ -16,24 +17,6 @@ const description = "수료증 발급 기준과 시점, 이수증·교육이수 
 const path = "/education-certificates/";
 
 export const metadata: Metadata = pageMetadata({ title, description, path, absolute: true });
-
-const planDocuments = [
-  {
-    plan: "기본 수료과정",
-    documents: ["사건유형별 재범방지교육 수료증", "재발방지계획서", "실천계획서", "서약서"],
-    note: "수료증은 교육 이수 후 발급되고, 계획서와 서약서는 예시문을 참고해 본인 상황에 맞게 작성합니다.",
-  },
-  {
-    plan: "심화이수과정",
-    documents: ["기본 수료과정 서류 전체", "인지행동기반 재발방지교육 이수증", "준법의식 교육 수료증", "교육이수 상세내역서", "반성문 자기점검 및 작성 참고자료", "교육소감문"],
-    note: "준법의식 교육 과정을 신청한 경우에는 준법의식 교육 수료증이 기본 수료증과 같으므로 따로 추가되지 않습니다.",
-  },
-  {
-    plan: "심리상담 종합과정",
-    documents: ["심화이수과정 서류 전체", "재범방지 실천·성찰 일일기록지", "맞춤형 심리상담의견서", "기관탄원서"],
-    note: "상담의견서와 기관탄원서는 서면 또는 유선 심리상담을 실제로 진행하고 검토를 마친 뒤 작성됩니다.",
-  },
-] as const;
 
 const searchNames = [
   ["○○수료증, ○○교육수료증, ○○재범방지교육수료증", "사건유형별 재범방지교육 수료증 (예: 음주운전 재범방지교육 수료증)", "모든 과정"],
@@ -79,8 +62,8 @@ export default function EducationCertificatesPage() {
               리셋재범방지교육센터의 사건유형별 온라인 재범방지교육을 마치면 실제 수강 기록을 바탕으로 교육 수료증이 발급됩니다. 심화이수과정은 인지행동기반 재발방지교육 이수증과 교육이수 상세내역서를 더합니다. 검색할 때 쓰는 ‘수료증’, ‘이수증’이 실제로 어떤 서류인지, 언제 어떻게 발급되는지, 진위는 어떻게 확인하는지 정리했습니다.
             </p>
             <div className="mt-6 flex flex-col gap-2 sm:flex-row">
-              <a href="#course-certificates" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#164E7A] px-5 font-black !text-white">
-                사건유형별 수료증 안내 보기
+              <a href="#materials" className="inline-flex min-h-12 items-center justify-center rounded-xl bg-[#164E7A] px-5 font-black !text-white">
+                과정별 받는 자료 보기
               </a>
               <Link href="/verify-document/" className="inline-flex min-h-12 items-center justify-center rounded-xl border border-[#164E7A] px-5 font-black !text-[#164E7A]">
                 발급문서 진위확인
@@ -101,6 +84,8 @@ export default function EducationCertificatesPage() {
           </figure>
         </div>
       </section>
+
+      <MaterialsGallery cases={courses.map((course) => ({ slug: course.slug, name: course.shortTitle, certificateTitle: course.certificateTitle }))} />
 
       <section className="px-5 py-10 sm:px-6 sm:py-14" aria-labelledby="certificate-facts">
         <div className="mx-auto max-w-[1120px]">
@@ -142,54 +127,6 @@ export default function EducationCertificatesPage() {
                 ))}
               </tbody>
             </table>
-          </div>
-          <div className="mt-6 grid gap-5 sm:grid-cols-2">
-            <figure className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-              <img
-                src="/images/%EC%9D%B8%EC%A7%80%ED%96%89%EB%8F%99%EC%9D%B4%EC%88%98%EC%A6%9D%20%EC%83%98%ED%94%8C.png"
-                alt="인지행동기반 재발방지교육 이수증 견본"
-                loading="lazy"
-                decoding="async"
-                className="mx-auto h-auto w-full max-w-[240px]"
-              />
-              <figcaption className="mt-3 break-keep text-[14px] leading-6 text-[#334155]">
-                <strong className="font-black text-[#102A43]">인지행동기반 재발방지교육 이수증</strong>: 생각·감정·행동의 연결(ABC 모형)과 STOP 행동중단 등 인지행동기반 재발방지교육을 이수한 사실을 확인합니다.
-              </figcaption>
-            </figure>
-            <figure className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-              <img
-                src="/images/%EA%B5%90%EC%9C%A1%EC%9D%B4%EC%88%98%EC%83%81%EC%84%B8%EB%82%B4%EC%97%AD%EC%84%9C.jpg"
-                alt="교육이수 상세내역서 견본"
-                loading="lazy"
-                decoding="async"
-                className="mx-auto h-auto w-full max-w-[240px]"
-              />
-              <figcaption className="mt-3 break-keep text-[14px] leading-6 text-[#334155]">
-                <strong className="font-black text-[#102A43]">교육이수 상세내역서</strong>: 교육과정명, 수료조건(수강한 강의 수), 수료일자와 장별 학습내용이 기재됩니다. 각 과정 페이지에서 그 과정의 상세내역서 학습내용을 확인할 수 있습니다.
-              </figcaption>
-            </figure>
-          </div>
-        </div>
-      </section>
-
-      <section className="px-5 py-10 sm:px-6 sm:py-14" aria-labelledby="plan-documents">
-        <div className="mx-auto max-w-[1120px]">
-          <h2 id="plan-documents" className="break-keep text-[24px] font-black tracking-[-.035em] sm:text-[30px]">교육과정별 발급서류</h2>
-          <p className="mt-3 max-w-4xl break-keep text-[15px] leading-7 text-[#334155]">
-            모든 과정에서 같은 서류를 주지 않습니다. 신청한 과정에 따라 발급서류가 달라집니다.
-          </p>
-          <div className="mt-6 grid gap-4 lg:grid-cols-3">
-            {planDocuments.map((plan) => (
-              <article key={plan.plan} className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-                <h3 className="text-[18px] font-black">{plan.plan}</h3>
-                <ul className="mt-3 grid gap-1.5 text-[14px] leading-6 text-[#334155]">
-                  {plan.documents.map((document) => (
-                    <li key={document} className="flex gap-2"><span aria-hidden="true" className="font-black text-[#176B68]">✓</span><span className="break-keep">{document}</span></li>
-                  ))}
-                </ul>
-                <p className="mt-3 break-keep text-[13px] leading-6 text-[#52657A]">{plan.note}</p>
-              </article>
-            ))}
           </div>
           <p className="mt-5 break-keep text-[14px] leading-7 text-[#334155]">
             수용자 서면교육의 기관종합의견서와 가족참여 교육의 서류는 각 안내 페이지에서 확인하세요:{" "}

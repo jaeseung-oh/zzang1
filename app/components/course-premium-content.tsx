@@ -16,7 +16,7 @@ const features = [
 
 const documents = [
   ["certificate", "재범방지교육 수료증", "/images/수료증 최신샘플.png", "기본 수료과정 제공"],
-  ["record", "교육이수상세내역서", "/images/교육이수상세내역서.jpg", "심화이수·심리상담 종합과정 제공"],
+  ["record", "교육이수상세내역서", "/images/course-samples/dui-prevention-detail.webp", "심화이수·심리상담 종합과정 제공"],
   ["counseling", "심리상담의견서", "/images/심리상담의견서 샘플.png", "심리상담 종합과정 제공"],
 ] as const;
 

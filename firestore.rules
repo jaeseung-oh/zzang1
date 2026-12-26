@@ -30,17 +30,26 @@ service cloud.firestore {
       return value is string && value.size() > 0;
     }
 
-    // A stored member name is changed only by an administrator (the server). A member may fill in an empty one.
+    // A stored member name is changed only by an administrator (the server). An empty name field may be filled
+    // only with a name that is already stored, or freely while no name is stored at all.
     function keepsStoredName(before, after) {
-      return keepsName(before.get("fullName", ""), after.get("fullName", ""))
-        && keepsName(before.get("realName", ""), after.get("realName", ""))
-        && (!("certificateIdentity" in before) || before.certificateIdentity == null
-          || ("certificateIdentity" in after && after.certificateIdentity != null
-            && keepsName(before.certificateIdentity.get("realName", ""), after.certificateIdentity.get("realName", ""))));
+      let names = [nameOf(before, "fullName"), nameOf(before, "realName"), certificateNameOf(before)];
+      return keepsName(names[0], nameOf(after, "fullName"), names)
+        && keepsName(names[1], nameOf(after, "realName"), names)
+        && keepsName(names[2], certificateNameOf(after), names);
     }
 
-    function keepsName(before, after) {
-      return before == null || before == "" || before == after;
+    function keepsName(before, after, names) {
+      return before == after
+        || (before == "" && (names.hasOnly([""]) || after in names));
+    }
+
+    function nameOf(data, field) {
+      return data.get(field, "") == null ? "" : data.get(field, "");
+    }
+
+    function certificateNameOf(data) {
+      return data.get("certificateIdentity", null) == null ? "" : nameOf(data.certificateIdentity, "realName");
     }
 
     function isNullableString(value) {

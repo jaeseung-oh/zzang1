@@ -51,6 +51,12 @@ test("the server refuses a certificate before the last lesson and opens it after
   assert.equal((await issue({ course: "fraud-advanced", enrollment: bought("fraud-advanced", "2026-12-27T10:00:00+09:00"), records: { "fraud-advanced": half } })).status, 200);
 });
 
+test("an unknown document type cannot pass around the rule, and a course marked completed is accepted", async () => {
+  const handler = slice("async function handleCertificateIssue", "\n}\n");
+  assert.match(handler, /\['completion', 'course-certificate', 'cbt-completion', 'cbt-detail', 'attendance'\]\.includes\(requestedDocumentType\)/);
+  assert.equal((await issue({ course: "fraud-advanced", policy: "progress-60-v1", enrollment: { ...bought("fraud-advanced"), completionStatus: "completed" } })).status, 200);
+});
+
 test("lessons of the advanced drink-driving course count for its basic certificate", async () => {
   const done = { completionRate: 100, completedModuleCount: 8, totalModuleCount: 8, isCompleted: true };
   const started = { completionRate: 10, completedModuleCount: 0, totalModuleCount: 4, isCompleted: false };
