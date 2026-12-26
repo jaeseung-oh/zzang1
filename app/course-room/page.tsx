@@ -696,10 +696,8 @@ function CourseRoomPageContent() {
         if (!cancelled) {
           const message = sessionError instanceof Error ? sessionError.message : "";
           if (message === "AUTH_LOGIN_REQUIRED") {
+            // The waiting screen stays until the sign-in page opens.
             router.replace("/login?next=/course-room");
-            setError("로그인한 회원만 강의실에 접근할 수 있습니다.");
-            setStatusMessage("로그인이 필요합니다.");
-            setAccessChecking(false);
             return;
           }
 

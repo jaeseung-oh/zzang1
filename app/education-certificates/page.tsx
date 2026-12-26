@@ -71,11 +71,13 @@ export default function EducationCertificatesPage() {
             </div>
           </div>
           <figure className="mx-auto w-full max-w-[260px]">
+            {/* The largest thing on the first screen: a light copy, asked for first. */}
             <img
-              src="/images/%EC%88%98%EB%A3%8C%EC%A6%9D%20%EC%B5%9C%EC%8B%A0%EC%83%98%ED%94%8C.png"
+              src="/images/home/sample-certificate.webp"
               alt="음주운전 재범방지교육 수료증 견본"
-              width={713}
-              height={1027}
+              width={560}
+              height={788}
+              fetchPriority="high"
               className="h-auto w-full rounded-xl border border-slate-200 bg-white p-2"
             />
             <figcaption className="mt-2 break-keep text-center text-[12px] leading-5 text-[#64748B]">
