@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-26 Closing note removed from the court cases section (general dec26note)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-26 08:13:56 UTC (deployment `e5a24ced-e266-4b29-9b78-db45bd99f630`). Claude Code, user request. |
+| Source | General Pages `bd1ef491c7ea2e6242bc7bdeb2650f8204d2c0eb` (change `802c724`), router config is the "Route general pages to dec26note" commit, branch `main`, clean clone. |
+| Scope | `app/components/home-court-cases.tsx` and its CSS and test: the note under the press reports is removed. |
+| Build | `prepare-pages --general-release-id dec26note`, Node 22.21.1, browser 103 passed and 1 flaky of 104 (passed on retry). Artifact SHA-256 `bb94b89cedbf4f2e527ef949df09cdab8ff4f54d07482786a9037abb1fcb3ed9`. |
+| Pages | `7c1111d9-436f-49f4-9800-c5833d846dec` (branch `general-dec26note`). Production alias `4c92e156` unchanged. |
+| Workers | Router `b2a108b6-5e90-4eef-a662-9c2f89ed1b34` 100%. API Worker unchanged. Version `601b4a5f-4ee2-48d5-bedb-4222c82164cb` was uploaded with an empty Pages address and never served traffic; do not promote it. |
+| Tests | `npm test` 548/0 fail. Live: note gone, layout at five widths, route audit 24/24, mocked Naver conversion 28/28. |
+| Rollback | Router `--promote-version 060163b7-1217-4cf5-8104-25fbaab38ddb` (dec26home). |
+
 ## 2026-12-26 Column band, court cases and FAQ answer on the home page (general dec26home)
 
 | Field | Record |
