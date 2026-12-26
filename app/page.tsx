@@ -16,7 +16,7 @@ import DesktopHomeExperience from "@/app/components/desktop-home-experience";
 import HomeReviews from "@/app/components/home-reviews";
 import HomeSharedLower from "@/app/components/home-shared-lower";
 import { homeFaqs } from "@/lib/faq/faq-content";
-import { HomeColumns } from "@/app/components/columns/column-listing";
+import HomeColumnGuide from "@/app/components/columns/home-column-guide";
 import {
   CourseRecommendation,
   IntentBanner,
@@ -35,7 +35,6 @@ import {
 } from "@/lib/course/platform-courses";
 import { operatorInfoRows, siteInfo } from "@/lib/site-info";
 import { DAILY_REFLECTION_FAQS } from "@/lib/course/daily-reflection-marketing";
-import { COLUMNS_LINKED } from "@/lib/columns/visibility";
 
 const homeTitle = "온라인 재범방지교육·양형자료 준비 | 리셋 재범방지교육센터";
 const homeDescription =
@@ -2031,7 +2030,7 @@ export default function HomePage() {
         supportEmail={siteInfo.supportEmail}
         supportPhoneHref={siteInfo.supportPhoneHref}
         supportPhone={siteInfo.supportPhone}
-        columns={COLUMNS_LINKED ? <HomeColumns /> : null}
+        columns={<HomeColumnGuide />}
       >
         <HomeReviews />
       </HomeSharedLower>

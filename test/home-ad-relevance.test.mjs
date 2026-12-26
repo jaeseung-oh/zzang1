@@ -18,7 +18,7 @@ test("reviews, columns and FAQ are rendered once on the home page", () => {
     const page = read("app/page.tsx");
     const live = page.replace(/\{false && \([\s\S]*?\n\s{6,8}\)\}/g, "");
     assert.equal((page.match(/<HomeReviews \/>/g) || []).length, 1);
-    assert.equal((page.match(/<HomeColumns \/>/g) || []).length, 1);
+    assert.equal((page.match(/<HomeColumnGuide \/>/g) || []).length, 1);
     assert.doesNotMatch(read("app/components/desktop-home-experience.tsx"), /\{children\}|\{columns\}|FaqAccordion/);
     assert.doesNotMatch(read("app/components/mobile-home-lower-content.tsx"), /\{children\}|\{columns\}/);
     assert.ok(live.includes("<HomeSharedLower"));
