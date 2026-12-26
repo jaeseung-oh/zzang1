@@ -1,0 +1,143 @@
+/* Login, sign-up, payment and payment result screens. Same colours and sizes as the home page.
+   One column below 51.25em (820px). Text 17px and up, never under 15px; inputs 58px with 18px text. */
+.flow {
+  --navy: #0B1731;
+  --yellow: #FBBF23;
+  --blue: #1D4ED8;
+  --pale: #F1F4FA;
+  --sub: #3F4C66;
+  --line: #C5CEDD;
+  --red: #B42318;
+  min-height: 70vh;
+  padding: 24px 0 48px;
+  background: var(--pale);
+  color: var(--navy);
+  font-size: 1.0625rem;
+  line-height: 1.6;
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+/* The repeated class outweighs the general `body.reset-user-ui main` and `body.readability-boost main` rules in globals.css. */
+.flow.flow.flow :is(h1, h2, h3) { color: var(--navy); font-weight: 800; line-height: 1.35; letter-spacing: -0.02em; }
+.flow.flow.flow h1 { font-size: 1.75rem; line-height: 1.3; }
+.flow.flow.flow h2 { font-size: 1.25rem; }
+.flow.flow.flow h3 { font-size: 1.0625rem; }
+.flow [hidden] { display: none; }
+.flow.flow.flow.flow :is(a, button, summary, input, select):focus-visible { outline: 3px solid var(--blue) !important; outline-offset: 3px; }
+.flow.flow.flow.flow fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.narrow { width: 100%; max-width: 600px; margin: 0 auto; padding: 0 20px; }
+.wide { width: 100%; max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+.flow.flow.flow.flow .lead { margin-top: 6px; color: var(--sub); }
+.card { margin-top: 16px; padding: 20px 16px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.flow.flow.flow.flow .small { color: var(--sub); font-size: .9375rem; line-height: 1.55; }
+.link { color: var(--blue); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.flow.flow.flow.flow.flow.flow.flow button.link { min-height: 48px; }
+/* The padding enlarges the touch area without pushing the lines of a sentence apart. */
+.flow.flow.flow.flow a.link { display: inline; min-height: 0; padding: 12px 0; }
+
+.steps { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; margin: 0 0 20px; padding: 0; list-style: none; }
+.flow.flow .steps li { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: min(.9375rem, 3.9vw); font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
+.steps li > span:first-child { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 2px solid #7C8AA5; border-radius: 50%; font-size: .9375rem; font-weight: 800; letter-spacing: 0; line-height: 1; }
+.flow.flow .steps li[data-state="now"] { color: var(--navy); font-weight: 800; }
+.steps li[data-state="now"] > span:first-child { border-color: var(--navy); background: var(--navy); color: #fff; }
+.steps li[data-state="done"] > span:first-child { border-color: var(--blue); color: var(--blue); }
+
+/* Buttons. Yellow is only for the one main action of a screen. */
+.flow.flow.flow.flow .yellowButton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 8px 16px; border-radius: 12px; background: var(--yellow); color: var(--navy); font-size: 1.125rem; font-weight: 800; line-height: 1.3; text-align: center; }
+.flow.flow.flow.flow .yellowButton:hover:not(:disabled) { background: #FCD34D; }
+.flow.flow.flow.flow .yellowButton:disabled { background: #E3E8F1; color: var(--sub); cursor: not-allowed; }
+.flow.flow.flow.flow .outlineButton { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 60px; padding: 8px 16px; border: 2px solid var(--navy); border-radius: 12px; background: #fff; color: var(--navy); font-weight: 800; text-align: center; }
+.flow.flow.flow.flow :is(.smallButton, .blueButton) { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 6px 16px; border: 1px solid #7C8AA5; border-radius: 10px; background: #fff; color: var(--navy); font-size: 1rem; font-weight: 700; }
+.flow.flow.flow.flow .blueButton { border-color: var(--blue); background: var(--blue); color: #fff; }
+.flow.flow.flow.flow :is(.smallButton, .blueButton):disabled { opacity: .6; cursor: not-allowed; }
+.buttonPair { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.buttonPair > * { flex: 1 1 auto; }
+
+/* Forms */
+.fields { display: grid; gap: 16px; margin-top: 16px; }
+.flow.flow.flow.flow .label { display: block; margin-bottom: 6px; font-weight: 700; }
+.flow.flow.flow.flow .input { display: block; width: 100%; min-height: 58px; padding: 8px 14px; border: 1px solid #7C8AA5; border-radius: 10px; background: #fff; color: var(--navy); font-size: 1.125rem; }
+.flow.flow.flow.flow .input::placeholder { color: #66728A; opacity: 1; }
+.flow.flow.flow.flow .input[aria-invalid="true"] { border: 2px solid var(--red); }
+.flow.flow.flow.flow .fieldError { margin-top: 6px; color: var(--red); font-size: 1rem; font-weight: 700; }
+.flow.flow.flow.flow .hint { margin-top: 6px; color: var(--sub); font-size: .9375rem; }
+.passwordRow { position: relative; }
+.flow.flow.flow.flow .passwordRow .input { padding-right: 84px; }
+.flow.flow.flow.flow .passwordRow button { position: absolute; top: 5px; right: 5px; min-width: 68px; min-height: 48px; border-radius: 8px; color: var(--blue); font-weight: 700; }
+.flow.flow.flow.flow :global(.naver-login-button) { min-height: 60px; color: #fff; }
+.agreements { padding: 6px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.agreements[data-invalid="true"] { border: 2px solid var(--red); }
+.checkRow { display: flex; align-items: center; gap: 12px; min-height: 48px; cursor: pointer; }
+.checkRow input { flex: none; width: 24px; height: 24px; accent-color: var(--blue); }
+.flow.flow.flow.flow .checkAll { font-size: 1.125rem; font-weight: 800; }
+.agreements .checkRow + .checkRow { border-top: 1px solid var(--line); }
+.agreements details { padding-bottom: 10px; }
+.flow.flow.flow.flow .agreements summary { display: list-item; min-height: 44px; padding-top: 8px; color: var(--blue); font-weight: 700; cursor: pointer; }
+.agreements details :is(p, li) { color: var(--sub); }
+.flow.flow.flow.flow .agreements details p + p { margin-top: 10px; }
+
+/* Order summary shown on login and sign-up */
+.picked { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 4px 16px; }
+.picked strong { display: block; font-size: 1.125rem; }
+.flow.flow.flow.flow .price { font-size: 1.625rem; font-weight: 800; line-height: 1.2; white-space: nowrap; }
+.divider { display: flex; align-items: center; gap: 12px; margin: 20px 0 4px; color: var(--sub); }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; padding: 5px; border-radius: 12px; background: var(--pale); }
+.flow.flow.flow.flow .tabs button { min-height: 50px; border: 2px solid transparent; border-radius: 9px; color: var(--sub); font-weight: 700; }
+.flow.flow.flow.flow .tabs button[aria-selected="true"] { border-color: var(--blue); background: #fff; color: var(--navy); font-weight: 800; }
+
+/* Messages */
+.flow.flow.flow.flow :is(.errorBox, .noticeBox) { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-left: 5px solid var(--blue); border-radius: 8px; background: #fff; white-space: pre-line; }
+.flow.flow.flow.flow .errorBox { border-color: #E5A49D; border-left-color: var(--red); color: #7A1B12; font-weight: 700; }
+
+/* Order page */
+.orderGrid { display: grid; gap: 16px; margin-top: 16px; }
+.orderGrid .card { margin-top: 0; }
+.stack { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.flow.flow.flow.flow .fixedBar { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+.withBar { padding-bottom: 100px; }
+.choices { display: grid; gap: 10px; margin-top: 12px; }
+.choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
+.choice:hover { border-color: var(--blue); }
+.choice:has(input:checked) { border-color: var(--blue); background: #EAF0FF; }
+.choice:has(input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
+.choice input { flex: none; width: 24px; height: 24px; accent-color: var(--blue); }
+.choiceBody { flex: 1; min-width: 0; }
+.choiceHead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; font-size: 1.125rem; font-weight: 800; }
+.flow.flow.flow.flow .choiceNote { display: block; color: var(--sub); font-size: 1rem; }
+.facts { margin: 0; }
+.facts > div { display: flex; gap: 14px; justify-content: space-between; padding: 6px 0; }
+.facts dt { flex: none; color: var(--sub); }
+.facts dd { margin: 0; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.flow.flow.flow.flow .total { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 10px; margin-top: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.materials { margin: 8px 0 0; padding: 0; list-style: none; }
+.flow.flow.flow.flow .materials li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 10px; padding: 4px 0; font-size: 1rem; line-height: 1.45; }
+.tag { padding: 1px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--pale); color: var(--sub); font-size: .9375rem; }
+.identityRow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 48px; }
+.identityRow + .identityRow { margin-top: 8px; }
+.identityLabel { margin-right: 10px; color: var(--sub); }
+.editBox { margin-top: 8px; padding: 14px; border: 2px solid var(--blue); border-radius: 12px; }
+.flow.flow.flow.flow .confirmDate { font-size: 1.625rem; font-weight: 800; line-height: 1.3; }
+.section { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--line); }
+
+/* Payment result */
+.flow.flow.flow.flow .account { margin-top: 6px; font-size: min(1.75rem, 7.2vw); font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.nextList { display: grid; gap: 12px; margin: 12px 0 0; padding: 0; list-style: none; counter-reset: next; }
+.nextList li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 0 12px; counter-increment: next; }
+.nextList li::before { content: counter(next); display: grid; grid-row: span 2; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--navy); color: #fff; font-weight: 800; }
+.nextList li span { grid-column: 2; color: var(--sub); font-size: 1rem; }
+.actions { display: grid; gap: 10px; margin-top: 18px; }
+
+@media (min-width: 51.25em) {
+  .flow { padding: 36px 0 60px; }
+  .card { padding: 26px; }
+  .steps { justify-content: start; gap: 28px; }
+  .flow.flow .steps li { font-size: 1rem; }
+  .flow.flow.flow h1 { font-size: 2.125rem; }
+  .orderGrid { grid-template-columns: minmax(0, 1fr) minmax(0, 420px); gap: 20px; align-items: start; }
+  .twoFields { grid-template-columns: 1fr 1fr; }
+  .flow.flow.flow.flow .fixedBar { position: static; padding: 0; border: 0; margin-top: 16px; }
+  .actions { grid-template-columns: 1fr 1fr; }
+}

@@ -155,9 +155,7 @@ test("255000 family product cards use the top-tier positioning without changing 
 test("family checkout remains clickable for validation and long premium names keep usable width", () => {
   assert.match(checkout, /const paymentButtonDisabled = !checkoutSelectionValid/);
   assert.doesNotMatch(checkout, /disabled=\{!canSubmit\}/);
-  assert.match(checkout, /!familyInfoReady \? "가족정보 확인 후 결제"/);
-  assert.match(checkout, /isFamilyCounselingProduct \? "flex min-w-0 flex-col gap-2"/);
-  assert.match(checkout, /selectedProduct\.planId === "family-counseling" \? selectedProduct\.title/);
+  assert.match(checkout, /if \(!familyInfoReady\) \{\s*setError\("교육을 들을 가족 정보를 모두 적어 주세요\."\);\s*document\.getElementById\("family-fields"\)/);
 });
 
 test("payment preflight reuses loaded identity, starts enrollment verification, and reuses the authenticated user", () => {
@@ -172,7 +170,7 @@ test("checkout agreements stay compact until the member opens their details", ()
   assert.match(checkout, /<summary[^>]*>내용 펼쳐보기<\/summary>/);
   assert.doesNotMatch(checkout, /rounded-xl border border-slate-200 bg-slate-50 px-4 py-4[^>]*md:flex/);
   assert.doesNotMatch(checkout, /rounded-xl border border-\[#d3b271\] bg-\[#fffaf0\] px-4 py-4[^>]*md:flex/);
-  assert.match(checkout, /title="\[필수\] 민감정보 수집·이용 동의"/);
+  assert.match(checkout, /id="mobile-sensitive-info"[\s\S]{0,200}\[필수\] 민감정보 수집·이용 동의/);
 });
 
 test("alcohol and drug family participation education is labeled explicitly", () => {
@@ -182,10 +180,10 @@ test("alcohol and drug family participation education is labeled explicitly", ()
   assert.match(worker, /courseTitle: '알코올·약물중독 가족참여형 재범방지교육'/);
 });
 
-test("checkout support and counseling notices are rendered after the payment button", () => {
-  const buttonIndex = checkout.indexOf('disabled={paymentButtonDisabled} className={buttonClass("primary", "lg"');
-  const supportIndex = checkout.indexOf("결제에 어려움이 있으신 경우");
-  const counselingIndex = checkout.indexOf("{counselingNoticeText}", supportIndex);
+test("checkout shows the counseling notice before the payment button and support after it", () => {
+  const buttonIndex = checkout.indexOf('disabled={paymentButtonDisabled} className={styles.yellowButton}');
+  const supportIndex = checkout.indexOf("결제가 어려우면");
+  const counselingIndex = checkout.indexOf("{counselingNoticeText}");
   assert.ok(buttonIndex >= 0 && supportIndex > buttonIndex);
-  assert.ok(counselingIndex > supportIndex);
+  assert.ok(counselingIndex > 0 && counselingIndex < buttonIndex);
 });

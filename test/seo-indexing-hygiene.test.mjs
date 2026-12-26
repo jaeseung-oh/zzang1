@@ -45,11 +45,14 @@ test("the two order pages no longer share a title and description", () => {
   assert.notEqual(apply.match(/description: "([^"]+)"/)[1], checkout.match(/description: "([^"]+)"/)[1]);
 });
 
-test("login and signup render one H1: only the PC intro copy is the heading", () => {
+test("login and signup render one H1 per state: account view, or login and signup view", () => {
   const auth = read("app/components/auth-page.tsx");
-  assert.match(auth, /function AuthPromotionIntro\(\{ heading: Heading = "h2" \}/);
-  assert.equal((auth.match(/<AuthPromotionIntro heading="h1" \/>/g) || []).length, 1);
-  assert.doesNotMatch(auth, /<h1\b/);
+  const split = auth.indexOf("{accountScreen && authUser ? (");
+  const other = auth.indexOf("selectedProductIntent ? <FlowSteps", split);
+  assert.ok(split > 0 && other > split);
+  assert.equal((auth.slice(split, other).match(/<h1\b/g) || []).length, 1);
+  assert.equal((auth.slice(other).match(/<h1\b/g) || []).length, 1);
+  assert.equal((auth.match(/<h1\b/g) || []).length, 2);
 });
 
 test("course application keeps the mobile course name as H2 under the single page H1", () => {
@@ -84,10 +87,8 @@ test("prepare-pages runs the SEO audit on the fresh build", () => {
   assert.match(audit, /errors\.push\(`\$\{url\}: \$\{h1\} <h1> elements`\)/);
 });
 
-test("signup/login '내 강의실 열기' button text is forced white over the global link colour", () => {
+test("account view main button is navy text on yellow over the global link colour", () => {
   const auth = read("app/components/auth-page.tsx");
-  const start = auth.indexOf('href="/course-room/?v=202607161010"');
-  const block = auth.slice(start, auth.indexOf("내 강의실 열기", start));
-  assert.match(block, /!text-white/);
-  assert.match(block, /hover:!text-white/);
+  assert.match(auth, /href="\/dashboard\/" className=\{styles\.yellowButton\}>내 강의실로 가기/);
+  assert.match(read("app/components/flow/flow.module.css"), /\.yellowButton \{[^}]*background: var\(--yellow\); color: var\(--navy\)/);
 });

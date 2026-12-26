@@ -40,11 +40,10 @@ test("checkout choices keep high-contrast text when they are not hovered", () =>
   const checkout = fs.readFileSync(new URL("../app/checkout/checkout-content.tsx", import.meta.url), "utf8");
   assert.match(checkout, /data-checkout-course-choice="true"/);
   assert.match(checkout, /data-checkout-product-choice="true"/);
-  assert.match(checkout, /checkout-choice-title/);
-  assert.match(css, /data-checkout-course-choice="true"\]\[aria-pressed="false"\]/);
-  assert.match(css, /data-checkout-product-choice="true"\]\[aria-pressed="false"\]/);
-  assert.match(css, /background-color: #ffffff !important;/);
-  assert.match(css, /color: #0f172a !important;/);
+  const flowCss = fs.readFileSync(new URL("../app/components/flow/flow.module.css", import.meta.url), "utf8");
+  assert.match(flowCss, /--navy: #0B1731;/);
+  assert.match(flowCss, /\.card \{[^}]*background: #fff;/);
+  assert.match(flowCss, /\.input \{[^}]*background: #fff; color: var\(--navy\)/);
 });
 
 test("course room preserves white headings on its navy surfaces", () => {

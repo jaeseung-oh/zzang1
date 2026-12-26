@@ -30,7 +30,7 @@ const visibleQuickLinks = process.env.RESETEDU_RELEASE_ASSET_PREFIX === "/__cour
 export default function LegalFooter() {
   return (
     <footer className="border-t border-[#d7dee8] bg-[linear-gradient(180deg,#0a1322_0%,#101a2c_100%)] text-white">
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+      <div className="[overflow-wrap:anywhere] mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)]">
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.28em] text-[#d7b56c]">리셋 재범방지교육센터</p>

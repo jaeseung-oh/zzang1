@@ -280,6 +280,34 @@ export async function upsertUserProfile(input: UpsertUserProfileInput) {
   await setDoc(userRef, payload, { merge: true });
 }
 
+/**
+ * Birth date correction by the member, or the missing name and birth date asked before payment.
+ * Touches only those fields. A stored name is never changed here (only an administrator changes it).
+ */
+export async function saveMemberIdentity(input: { uid: string; birthDate: string; name?: string; email?: string | null; provider?: string }) {
+  assertValidDateOfBirth(input.birthDate);
+  const { db } = getFirebaseServices();
+  const userRef = doc(db, "users", input.uid);
+  const snapshot = await getDoc(userRef);
+  const profile = snapshot.exists() ? (snapshot.data() as StoredUserProfile) : null;
+  const realName = getUserDisplayName(profile) || input.name?.trim() || "";
+  if (!realName) throw new Error("실명을 입력해 주세요.");
+
+  if (!profile) {
+    await upsertUserProfile({ uid: input.uid, fullName: realName, dateOfBirth: input.birthDate, email: input.email, provider: input.provider });
+    return { realName, phoneNumber: null };
+  }
+
+  const payload: Record<string, unknown> = { dateOfBirth: input.birthDate, birthDate: input.birthDate, updatedAt: serverTimestamp() };
+  if (!profile.fullName?.trim()) Object.assign(payload, { fullName: realName, realName });
+  // Older profiles can miss these two; the Firestore rule requires them to be present.
+  if (profile.email === undefined) payload.email = input.email ?? null;
+  if (profile.phoneNumber === undefined) payload.phoneNumber = null;
+  if (profile.certificateIdentity?.dateOfBirth) payload.certificateIdentity = { dateOfBirth: input.birthDate };
+  await setDoc(userRef, payload, { merge: true });
+  return { realName, phoneNumber: profile.phoneNumber || profile.phone || null };
+}
+
 export async function recordUserLoginSummary(uid: string) {
   const { db } = getFirebaseServices();
   const userRef = doc(db, "users", uid);

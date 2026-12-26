@@ -1,0 +1,320 @@
+import { expect, test, type Page } from "@playwright/test";
+import { loadEnvConfig } from "@next/env";
+import { readFileSync } from "node:fs";
+
+// Login, sign-up, order and payment result screens. The member, Firestore, the API and the payment window are all
+// local fakes: no account is made, no payment is requested and nothing reaches production.
+const uid = "order-flow-fixture";
+const email = "order-flow@example.invalid";
+const orderPath = "/checkout/order/?categoryId=dui&productId=dui-cbt-basic";
+const shots = process.env.RESETEDU_FLOW_SHOTS;
+
+type Fields = Record<string, unknown>;
+type Options = {
+  signedIn?: boolean;
+  profile?: Fields | null;
+  payment?: { code?: string; message?: string };
+  confirm?: Fields;
+  naverPrefill?: Fields;
+};
+const fullProfile = { fullName: "김시험", realName: "김시험", dateOfBirth: "1990-01-01", birthDate: "1990-01-01", phoneNumber: "010-1234-5678", email };
+
+const encodeFields = (value: Fields): Fields => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, item === null ? { nullValue: null } : typeof item === "object" ? { mapValue: { fields: encodeFields(item as Fields) } } : { stringValue: String(item) }]));
+
+async function setup(page: Page, options: Options = {}) {
+  loadEnvConfig(process.cwd());
+  const apiKey = process.env.NEXT_PUBLIC_FIREBASE_API_KEY || readFileSync("lib/firebase/client.ts", "utf8").match(/apiKey: "([^"]+)"/)?.[1];
+  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+  const seconds = Math.floor(Date.now() / 1000);
+  const token = [encode({ alg: "none", typ: "JWT" }), encode({ sub: uid, user_id: uid, email, email_verified: true, iat: seconds, exp: seconds + 3600, auth_time: seconds, firebase: { sign_in_provider: "password" } }), "fixture"].join(".");
+  if (options.signedIn) {
+    await page.addInitScript(({ apiKey, uid, email, token }) => {
+      localStorage.setItem(`firebase:authUser:${apiKey}:[DEFAULT]`, JSON.stringify({
+        uid, email, emailVerified: true, isAnonymous: false, providerData: [{ providerId: "password", uid: email, email }],
+        stsTokenManager: { refreshToken: "fixture", accessToken: token, expirationTime: Date.now() + 3600000 }, apiKey, appName: "[DEFAULT]",
+      }));
+    }, { apiKey, uid, email, token });
+  }
+
+  const log = { orders: [] as Fields[], ledger: [] as Fields[], writes: [] as Fields[], signUps: 0, payments: async () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture:payments") || "[]")) };
+  // Minimal Firestore: answers document reads from memory and accepts writes.
+  const documents: Record<string, Fields> = {};
+  type Session = { kind: string; queue: unknown[]; id: number; sid: string; wake?: () => void };
+  const sessions: Record<string, Session> = {};
+  let sessionCount = 0;
+  const push = (session: Session, message: unknown) => { session.queue.push([++session.id, [message]]); session.wake?.(); };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const handle = (session: Session, message: any) => {
+    const time = new Date().toISOString();
+    if (session.kind === "Listen") {
+      if (message.removeTarget) push(session, { targetChange: { targetChangeType: "REMOVE", targetIds: [message.removeTarget] } });
+      if (!message.addTarget) return;
+      const target = message.addTarget.targetId;
+      push(session, { targetChange: { targetChangeType: "ADD", targetIds: [target] } });
+      for (const name of message.addTarget.documents?.documents || []) {
+        if (!documents[name] && options.profile && name.endsWith("/users/" + uid)) documents[name] = encodeFields(options.profile);
+        push(session, documents[name]
+          ? { documentChange: { document: { name, fields: documents[name], createTime: time, updateTime: time }, targetIds: [target] } }
+          : { documentDelete: { document: name, readTime: time, removedTargetIds: [target] } });
+      }
+      push(session, { targetChange: { targetChangeType: "CURRENT", targetIds: [target], resumeToken: "AA==", readTime: time } });
+      push(session, { targetChange: { targetChangeType: "NO_CHANGE", targetIds: [], resumeToken: "AA==", readTime: time } });
+    } else if (!message.writes) push(session, { streamId: "1", streamToken: "AA==" });
+    else {
+      for (const write of message.writes) {
+        if (!write.update) continue;
+        documents[write.update.name] = { ...documents[write.update.name], ...write.update.fields };
+        if (write.update.name.endsWith("/users/" + uid)) log.writes.push(write.update.fields || {});
+      }
+      push(session, { streamId: "1", streamToken: "AA==", writeResults: message.writes.map((write: { updateTransforms?: unknown[] }) => ({ updateTime: time, transformResults: (write.updateTransforms || []).map(() => ({ timestampValue: time })) })), commitTime: time });
+    }
+  };
+
+  await page.route((url) => url.hostname !== "localhost", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const headers = { "access-control-allow-origin": request.headers().origin || "*", "access-control-allow-headers": request.headers()["access-control-request-headers"] || "*", "access-control-allow-credentials": "true", "access-control-expose-headers": "*", "access-control-allow-methods": "*" };
+    try {
+      if (request.method() === "OPTIONS") return await route.fulfill({ status: 204, headers });
+      if (url.hostname === "cdn.portone.io") {
+        return await route.fulfill({ headers, contentType: "text/javascript", body: `window.PortOne={requestPayment:async(o)=>{const k="fixture:payments";sessionStorage.setItem(k,JSON.stringify([...JSON.parse(sessionStorage.getItem(k)||"[]"),o]));return {paymentId:o.paymentId,...${JSON.stringify(options.payment || {})}}}};` });
+      }
+      if (url.hostname === "firestore.googleapis.com") {
+        const text = { ...headers, "content-type": "text/plain" };
+        const frame = (value: unknown) => { const body = JSON.stringify(value); return `${body.length}\n${body}`; };
+        if (request.method() === "POST") {
+          const messages = [...new URLSearchParams(request.postData() || "")].filter(([key]) => key.endsWith("___data__")).map(([, value]) => JSON.parse(value));
+          let session = sessions[url.searchParams.get("SID") || ""];
+          const fresh = !session;
+          if (fresh) { const sid = "s" + ++sessionCount; session = sessions[sid] = { kind: url.pathname.includes("/Listen/") ? "Listen" : "Write", queue: [], id: 0, sid }; }
+          if (url.searchParams.get("TYPE") === "terminate") return await route.fulfill({ headers: text, body: "" });
+          messages.forEach((message) => handle(session, message));
+          return await route.fulfill({ headers: text, body: fresh ? frame([[0, ["c", session.sid, "", 8, 12, 30000]]]) : frame([1, session.id, 0]) });
+        }
+        const session = sessions[url.searchParams.get("SID") || ""];
+        if (!session) return await route.fulfill({ headers: text, body: "" });
+        if (!session.queue.length) await Promise.race([new Promise<void>((resolve) => { session.wake = resolve; }), new Promise((resolve) => setTimeout(resolve, 15000))]);
+        const queued = session.queue.splice(0);
+        return await route.fulfill({ headers: text, body: frame(queued.length ? queued : [[++session.id, ["noop"]]]) });
+      }
+      if (url.pathname.endsWith("accounts:lookup")) return await route.fulfill({ headers, json: { users: [{ localId: uid, email, emailVerified: true, providerUserInfo: [{ providerId: "password", rawId: email }] }] } });
+      if (/accounts:(sign|update)/.test(url.pathname)) {
+        if (/signUp|CustomToken/.test(url.pathname)) log.signUps += 1;
+        return await route.fulfill({ headers, json: { idToken: token, refreshToken: "fixture", expiresIn: "3600", localId: uid, email } });
+      }
+      if (url.pathname === "/api/enrollments/me") return await route.fulfill({ headers, json: { enrollments: [], access: false } });
+      if (url.pathname.endsWith("/api/payments/portone-order")) { log.orders.push(request.postDataJSON()); return await route.fulfill({ headers, json: { ok: true } }); }
+      if (url.pathname.endsWith("/api/payments/confirm")) return await route.fulfill({ headers, json: { paymentId: request.postDataJSON().paymentId, courseId: "dui-cbt-basic", productId: "dui-cbt-basic", courseTitle: "음주운전 재범방지교육 기본 수료과정", totalAmount: 49000, paymentStatus: "paid", accessStatus: "active", method: "CARD", ...options.confirm } });
+      if (url.pathname.endsWith("/api/ledger/member-event")) { log.ledger.push(request.postDataJSON()); return await route.fulfill({ headers, json: { ok: true } }); }
+      if (/naver/i.test(url.pathname) && url.pathname.startsWith("/api/")) return await route.fulfill({ headers, json: { ok: true, complete: false, prefill: options.naverPrefill || {} } });
+      return await route.abort();
+    } catch { /* the page moved on while a long poll was open */ }
+  });
+  return log;
+}
+
+async function check(page: Page, name: string) {
+  const problems = await page.evaluate(() => {
+    const visible = (element: Element) => (element as HTMLElement).offsetParent !== null;
+    const main = document.querySelector("main")!;
+    const size = (element: Element) => parseFloat(getComputedStyle(element).fontSize);
+    return [
+      ...(document.documentElement.scrollWidth > innerWidth ? [`overflow ${document.documentElement.scrollWidth - innerWidth}`] : []),
+      ...[...main.querySelectorAll("*")].filter((element) => visible(element) && [...element.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim()) && size(element) < 14.95).map((element) => `small ${size(element)} ${element.textContent!.slice(0, 20)}`),
+      ...[...main.querySelectorAll("input:not([type=checkbox]):not([type=radio]), select")].filter((element) => visible(element) && (element.getBoundingClientRect().height < 57.5 || size(element) < 17.95)).map((element) => `input ${element.id} ${element.getBoundingClientRect().height} ${size(element)}`),
+      ...[...main.querySelectorAll("button")].filter((element) => visible(element) && element.getBoundingClientRect().height < 47.5).map((element) => `button ${element.textContent} ${element.getBoundingClientRect().height}`),
+      ...(main.querySelectorAll("h1").length === 1 ? [] : [`h1 ${main.querySelectorAll("h1").length}`]),
+    ];
+  });
+  if (shots) await page.screenshot({ path: `${shots}/${name}-${page.viewportSize()!.width}.png`, fullPage: true });
+  expect(problems).toEqual([]);
+}
+
+async function readyOrder(page: Page) {
+  await page.goto(orderPath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
+}
+/** The first press may offer the next course; the member keeps the chosen one. */
+async function pay(page: Page, label: string) {
+  const button = page.getByRole("button", { name: label });
+  await button.click();
+  const dialog = page.getByRole("dialog");
+  if (await dialog.count()) { await dialog.getByRole("button").last().click(); await button.click(); }
+}
+
+test("a visitor who chose a course signs up and lands on that order", async ({ page }) => {
+  const log = await setup(page);
+  await page.goto(orderPath, { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("이제 결제만 남았어요", { timeout: 30_000 });
+  await expect(page.getByLabel("선택하신 교육과정")).toContainText("49,000원");
+  await expect(page.getByRole("tab", { name: "처음이에요" })).toHaveAttribute("aria-selected", "true");
+  for (const box of await page.getByRole("checkbox").all()) await expect(box).not.toBeChecked();
+  await check(page, "signup");
+  await page.getByRole("button", { name: "가입하고 결제하러 가기" }).click();
+  for (const field of ["realName", "dateOfBirth", "phoneNumber", "email", "password", "agreements"]) await expect(page.locator(`#auth-${field}-error`)).toBeVisible();
+  await expect(page.locator("#auth-realName")).toBeFocused();
+  await check(page, "signup-errors");
+  await page.getByLabel("이름", { exact: true }).fill("김시험");
+  await page.getByLabel("생년월일 8자리").fill("19901332");
+  await page.getByLabel("휴대폰 번호").fill("01012345678");
+  await page.getByLabel("이메일", { exact: true }).fill(email);
+  await page.locator("#auth-password").fill("test-pass-123");
+  await page.getByRole("button", { name: "비밀번호 보기" }).click();
+  await expect(page.locator("#auth-password")).toHaveAttribute("type", "text");
+  await page.getByLabel("필수 약관 전체 동의").check();
+  await page.getByRole("button", { name: "가입하고 결제하러 가기" }).click();
+  await expect(page.locator("#auth-dateOfBirth-error")).toHaveText("숫자 8자리로 적어 주세요. 예: 19900101");
+  expect(log.signUps).toBe(0);
+  await page.getByLabel("생년월일 8자리").fill("19900101");
+  await page.getByRole("button", { name: "가입하고 결제하러 가기" }).click();
+  await expect(page).toHaveURL(/\/checkout\/order\/\?categoryId=dui&productId=dui-cbt-basic/, { timeout: 30_000 });
+  await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
+  expect(log.signUps).toBe(1);
+});
+
+test("an existing member logs in and lands on the chosen order", async ({ page }) => {
+  await setup(page, { profile: fullProfile });
+  await page.goto("/login/?next=" + encodeURIComponent(orderPath), { waitUntil: "domcontentloaded" });
+  await page.getByRole("tab", { name: "가입했어요" }).click();
+  await check(page, "login");
+  await page.getByLabel("이메일", { exact: true }).fill(email);
+  await page.locator("#auth-password").fill("test-pass-123");
+  await page.getByRole("button", { name: "로그인하고 결제하러 가기" }).click();
+  await expect(page).toHaveURL(/\/checkout\/order\//, { timeout: 30_000 });
+  await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
+});
+
+test("login without a chosen course shows only 로그인", async ({ page }) => {
+  await setup(page);
+  await page.goto("/login/", { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("로그인");
+  await expect(page.getByLabel("선택하신 교육과정")).toHaveCount(0);
+});
+
+test("Naver sign-up asks only for what Naver did not give, then opens the order", async ({ page }) => {
+  await setup(page, { naverPrefill: { name: "김시험", birthDate: "", phone: "010-1234-5678", email } });
+  await page.addInitScript((next) => {
+    if (location.pathname !== "/auth/naver/" || sessionStorage.getItem("seeded")) return;
+    sessionStorage.setItem("seeded", "1");
+    localStorage.setItem("resetedu:naver-login-nonce", JSON.stringify({ nonce: "n1", at: Date.now() }));
+    sessionStorage.setItem("resetedu:naver-login", "nonce=n1&token=t&profile=p&next=" + encodeURIComponent(next));
+  }, orderPath);
+  await page.goto("/auth/naver/", { waitUntil: "domcontentloaded" });
+  await expect(page.locator("#naver-birthDate")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#naver-name")).toHaveCount(0);
+  await expect(page.locator("#naver-phone")).toHaveCount(0);
+  await check(page, "naver");
+  await page.locator("#naver-birthDate").fill("19900101");
+  await page.getByLabel("필수 약관 전체 동의").check();
+  await page.getByRole("button", { name: "가입하고 결제하러 가기" }).click();
+  await expect(page).toHaveURL(/\/checkout\/order\/\?categoryId=dui&productId=dui-cbt-basic/, { timeout: 30_000 });
+});
+
+for (const [method, label, code] of [["신용/체크카드", "49,000원 결제하기", "CARD"], ["무통장 입금", "49,000원 입금 계좌 받기", "VIRTUAL_ACCOUNT"], ["실시간 계좌이체", "49,000원 결제하기", "TRANSFER"]]) {
+  test(`order by ${method}: one order, one payment window, the right result`, async ({ page }) => {
+    const deposit = code === "VIRTUAL_ACCOUNT";
+    const log = await setup(page, { signedIn: true, profile: fullProfile, confirm: deposit ? { paymentStatus: "awaiting_deposit", accessStatus: "pending", method: "VIRTUAL_ACCOUNT", virtualAccount: { bank: "SHINHAN", accountNumber: "56212345678901", remitteeName: "시험예금주", remitterName: "김시험", expiredAt: "2099-01-01T00:00:00.000Z" } } : {} });
+    await readyOrder(page);
+    await expect(page.getByRole("radio", { name: /신용\/체크카드/ })).toBeChecked();
+    await expect(page.locator("#checkout-agree-all")).not.toBeChecked();
+    await page.getByRole("radio", { name: new RegExp(method) }).check();
+    if (!deposit) await check(page, "order-" + code);
+    await pay(page, label);
+    await expect(page.getByText("필수 동의 항목을 체크해 주세요.")).toBeVisible();
+    expect(log.orders).toHaveLength(0);
+    await page.getByLabel("모두 확인하고 동의합니다").check();
+    await page.getByRole("button", { name: label }).dblclick();
+    await expect(page).toHaveURL(/\/payment\/success/, { timeout: 30_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(deposit ? "입금할 계좌가 나왔습니다" : "결제가 끝났습니다", { timeout: 30_000 });
+    expect(log.orders).toHaveLength(1);
+    expect(log.orders[0]).toMatchObject({ amount: 49000, productId: "dui-cbt-basic", certificateName: "김시험", certificateBirthDate: "1990-01-01", paymentMethod: code });
+    const payments = await log.payments();
+    expect(payments).toHaveLength(1);
+    expect(payments[0]).toMatchObject({ totalAmount: 49000, payMethod: code });
+    if (deposit) {
+      for (const text of ["신한은행", "56212345678901", "시험예금주", "49,000원"]) await expect(page.locator("main")).toContainText(text);
+      await expect(page.getByRole("button", { name: "계좌번호 복사하기" })).toBeVisible();
+      await expect(page.getByRole("link", { name: "첫 강의 듣기" })).toHaveCount(0);
+    } else {
+      await expect(page.getByRole("link", { name: "첫 강의 듣기" })).toHaveAttribute("href", /course-room/);
+      await expect(page.getByRole("link", { name: "내 강의실로 가기" })).toBeVisible();
+    }
+    await check(page, "result-" + code);
+  });
+}
+
+test("a cancelled payment shows the reason and returns to the same order and method", async ({ page }) => {
+  await setup(page, { signedIn: true, profile: fullProfile, payment: { code: "FAILURE_TYPE_PG", message: "사용자가 결제를 취소했습니다." } });
+  await readyOrder(page);
+  await page.getByRole("radio", { name: /무통장 입금/ }).check();
+  await page.getByLabel("모두 확인하고 동의합니다").check();
+  await pay(page, "49,000원 입금 계좌 받기");
+  await expect(page).toHaveURL(/\/payment\/fail/, { timeout: 30_000 });
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("결제가 되지 않았습니다");
+  await expect(page.locator("main")).toContainText("010-7727-8619");
+  await check(page, "fail");
+  await page.getByRole("link", { name: "다시 결제하기" }).click();
+  await expect(page).toHaveURL(/categoryId=dui&productId=dui-cbt-basic/);
+  await expect(page.getByRole("radio", { name: /무통장 입금/ })).toBeChecked({ timeout: 30_000 });
+});
+
+test("missing name and birth date are asked once and saved before the payment", async ({ page }) => {
+  const log = await setup(page, { signedIn: true, profile: { email, phoneNumber: null } });
+  await page.goto(orderPath, { waitUntil: "domcontentloaded" });
+  await page.locator("#checkout-name").fill("김시험", { timeout: 30_000 });
+  await page.getByLabel("모두 확인하고 동의합니다").check();
+  await pay(page, "49,000원 결제하기");
+  await expect(page.locator("#checkout-birth-date-error")).toBeVisible();
+  await page.locator("#checkout-birth-date").fill("19900101");
+  await check(page, "order-missing");
+  await page.getByRole("button", { name: "49,000원 결제하기" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("결제가 끝났습니다", { timeout: 30_000 });
+  expect(log.orders).toHaveLength(1);
+  expect(log.orders[0]).toMatchObject({ certificateName: "김시험", certificateBirthDate: "1990-01-01" });
+});
+
+test("birth date: shown large, asked again, and the name is never touched", async ({ page }) => {
+  const log = await setup(page, { signedIn: true, profile: { ...fullProfile, certificateIdentity: { realName: "김시험", dateOfBirth: "1990-01-01" } } });
+  await readyOrder(page);
+  await expect(page.getByRole("button", { name: /이름.*고치기/ })).toHaveCount(0);
+  await page.getByRole("button", { name: "생년월일 고치기" }).click();
+  await page.getByLabel("생년월일 8자리").fill("19910230");
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page.getByText("숫자 8자리로 적어 주세요. 예: 19900101")).toBeVisible();
+  await page.getByLabel("생년월일 8자리").fill("19910203");
+  await page.getByRole("button", { name: "다음", exact: true }).click();
+  await expect(page.getByText("1991년 2월 3일")).toBeVisible();
+  await check(page, "birth-confirm");
+  const before = log.writes.length;
+  await page.getByRole("button", { name: "맞아요, 저장하기" }).click();
+  await expect(page.getByRole("button", { name: "생년월일 고치기" })).toBeVisible({ timeout: 30_000 });
+  const saved = log.writes.slice(before).find((fields) => "dateOfBirth" in fields)!;
+  expect(Object.keys(saved).sort()).toEqual(["birthDate", "certificateIdentity", "dateOfBirth"]);
+  expect(JSON.stringify(saved)).toContain("1991-02-03");
+  expect(JSON.stringify(saved)).not.toContain("김시험");
+  await expect.poll(() => log.ledger.length).toBeGreaterThan(0);
+});
+
+test("family course lists every plan and asks for the family details", async ({ page }) => {
+  const log = await setup(page, { signedIn: true, profile: fullProfile });
+  await readyOrder(page);
+  await page.getByRole("radio", { name: /255,000원/ }).check();
+  await expect(page.locator("#family-fields")).toBeVisible();
+  await check(page, "order-family");
+  await page.getByLabel("모두 확인하고 동의합니다").check();
+  await page.getByRole("button", { name: "255,000원 결제하기" }).click();
+  await expect(page.getByText("교육을 들을 가족 정보를 모두 적어 주세요.")).toBeVisible();
+  expect(log.orders).toHaveLength(0);
+});
+
+test("the order screen fits every width, also with the text at 200%", async ({ page }) => {
+  await setup(page, { signedIn: true, profile: fullProfile });
+  await readyOrder(page);
+  for (const zoom of [100, 200]) {
+    await page.evaluate((size) => { document.documentElement.style.fontSize = size + "%"; }, zoom);
+    for (const width of [360, 390, 768, 1024, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px at ${zoom}%`).toBeLessThanOrEqual(0);
+    }
+  }
+});

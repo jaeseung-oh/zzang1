@@ -14,12 +14,12 @@ const banks = fs.readFileSync(
   new URL("../lib/payment/bank-names.ts", import.meta.url),
   "utf8",
 );
+const flowCss = fs.readFileSync(new URL("../app/components/flow/flow.module.css", import.meta.url), "utf8");
 const worker = fs.readFileSync(new URL("../worker.js", import.meta.url), "utf8");
 
 test("selected payment method is visibly highlighted before hover", () => {
-  assert.match(checkout, /isSelected \? "border-\[#10213f\] bg-\[#eef3f8\]/);
-  assert.match(checkout, /aria-pressed=\{isSelected\}/);
-  assert.match(checkout, /paymentMethodIndicatorClass\(isSelected\)/);
+  assert.match(checkout, /type="radio" name="checkout-method" value=\{option\.id\} checked=\{selectedPaymentMethod === option\.id\}/);
+  assert.match(flowCss, /\.choice:has\(input:checked\) \{ border-color: var\(--blue\); background: #EAF0FF; \}/);
 });
 
 test("mobile checkout becomes ready after identity load and avoids blocking on a duplicate client enrollment read", () => {
@@ -37,7 +37,7 @@ test("mobile payment button reveals and focuses the first missing required agree
   assert.match(checkout, /window\.setTimeout\(focusAndRevealAgreement, 250\)/);
   assert.match(checkout, /if \(revealMissingAgreement\(\)\) return;/);
   assert.ok(checkout.indexOf("setUpsellModalOpen(true)") < checkout.indexOf("if (revealMissingAgreement()) return;"));
-  assert.match(checkout, /disabled=\{mobilePaymentButtonDisabled\}/);
+  assert.match(checkout, /disabled=\{paymentButtonDisabled\}/);
   assert.match(checkout, /필수 동의 항목을 체크해 주세요\./);
 });
 
@@ -46,7 +46,7 @@ test("virtual-account success uses Korean bank names and a trustworthy deposit s
     assert.match(banks, new RegExp(label));
   assert.match(success, /formatKoreanBankName/);
   assert.match(success, /NHN KCP 안전결제/);
-  assert.match(success, /가상계좌 발급이 완료되었습니다/);
+  assert.match(success, /입금할 계좌가 나왔습니다/);
   assert.match(success, /입금 전 꼭 확인해 주세요/);
   assert.match(success, /계좌번호 복사/);
   assert.doesNotMatch(success, /result\.virtualAccount\?\.bank \|\|/);

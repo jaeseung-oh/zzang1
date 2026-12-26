@@ -15,7 +15,9 @@ import { paymentConfig } from "@/lib/payment/config";
 import { getPrisonConfirmUrl } from "@/lib/prison/api";
 import { ensureCertificateIdentityLock } from "@/lib/firebase/user-profile";
 import { invalidateEnrollmentLookupCache } from "@/lib/course/enrollment-service";
-import { buttonClass } from "@/app/components/ui/button-styles";
+import FlowSteps from "@/app/components/flow/flow-steps";
+import styles from "@/app/components/flow/flow.module.css";
+import { siteInfo } from "@/lib/site-info";
 import {
   trackEvent,
   trackGoogleAdsPurchaseConversionOnce,
@@ -60,12 +62,6 @@ type ConfirmResponse = {
     url?: string;
   };
 };
-
-const disclaimer =
-  "본 서비스는 법률 검토나 상담을 제공하지 않으며, 자발적인 교육 이수와 생활 실천 계획 정리를 돕는 민간 교육 서비스입니다.";
-
-const paymentSupportMessage =
-  "결제 실패 시 언제든 고객센터 010-7727-8619로 연락주시면 즉시 조치해드리겠습니다.";
 
 const CARD_APPROVAL_DELAY_MESSAGE =
   "안녕하세요. 리셋 재범방지교육센터입니다.\n\n결제 과정에서 카드 승인 후 수강권 반영이 지연된 것으로 확인됩니다.\n중복 결제는 하지 말아주시고, 승인 문자 또는 결제 시각을 보내주시면 확인 후 수강권을 즉시 반영해드리겠습니다.\n\n문제가 계속되면 고객센터 010-7727-8619로 연락주시면 즉시 조치해드리겠습니다.\n\n이용에 불편을 드려 죄송합니다.";
@@ -172,21 +168,6 @@ function readMatchingPendingPortOneOrder(paymentId: string) {
   } catch {
     return null;
   }
-}
-
-function CheckIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className="h-5 w-5 fill-none stroke-current"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="m5 12 4 4L19 6" />
-    </svg>
-  );
 }
 
 function formatDateTime(value?: string | null) {
@@ -514,217 +495,125 @@ function PortOnePaymentSuccessContent() {
     };
   }, [code, message, paymentId, recovery, router, searchParams]);
 
+  const orderHref = (() => {
+    const params = new URLSearchParams();
+    const categoryId = searchParams.get("categoryId") || searchParams.get("category");
+    const productId = searchParams.get("productId");
+    if (!categoryId || !productId || isPrisonResult || !getApplicationProduct(categoryId, productId)) return applicationHref;
+    params.set("categoryId", categoryId);
+    params.set("productId", productId);
+    return `/checkout/order/?${params}`;
+  })();
+
   if (code || message) {
     return (
-      <main className="min-h-screen bg-[#f3f6f9] px-4 py-8 text-slate-950 sm:px-6 sm:py-10 lg:px-8">
-        <div className="mx-auto max-w-3xl rounded-2xl border border-slate-200 bg-white p-5 text-center shadow-sm sm:p-6 lg:p-8">
-          <h1 className="text-[1.9rem] font-bold leading-tight text-slate-950 sm:text-3xl">
-            결제가 완료되지 않았습니다
-          </h1>
-          <p className="mt-4 text-sm leading-7 text-slate-600">
-            결제가 취소되었거나 처리 중 문제가 발생했습니다. 내용을 확인한 뒤
-            다시 시도해 주세요.
-          </p>
-          <div className="mt-6 rounded-xl border border-red-100 bg-red-50 p-4 text-sm leading-7 text-red-700">
-            {message || "결제 실패 사유를 확인하지 못했습니다."}
+      <main className={styles.flow}>
+        <div className={styles.narrow}>
+          <h1>결제가 되지 않았습니다</h1>
+          <p className={styles.errorBox}>{message || "결제 실패 사유를 확인하지 못했습니다."}</p>
+          <p className={styles.lead}>고른 교육은 그대로 있습니다. 다시 눌러 결제해 주세요.</p>
+          <div className={styles.actions}>
+            <Link href={orderHref} className={styles.yellowButton}>다시 결제하기</Link>
+            <a href={siteInfo.supportPhoneHref} className={styles.outlineButton}>전화 문의 {siteInfo.supportPhone}</a>
           </div>
-          <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold leading-7 text-amber-900">
-            {paymentSupportMessage}
-          </p>
-          <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-            <Link
-              href={applicationHref}
-              className={buttonClass(
-                "primary",
-                "md",
-                "rounded-full px-6 font-bold",
-              )}
-            >
-              결제 페이지로 돌아가기
-            </Link>
-            <Link
-              href="/refund-policy"
-              className={buttonClass(
-                "secondary",
-                "md",
-                "rounded-full px-6 font-bold",
-              )}
-            >
-              환불규정 보기
-            </Link>
-          </div>
+          <p><Link href="/refund-policy" className={styles.link}>환불규정 보기</Link></p>
+        </div>
+      </main>
+    );
+  }
+
+  const orderTitle = String(normalizeCourseDisplayText(result?.courseTitle || result?.productTitle || duiPreventionCourseProduct.courseTitle));
+  const amountText = typeof result?.totalAmount === "number" ? result.totalAmount.toLocaleString("ko-KR") + "원" : "확인 중";
+
+  if (loading || error || !result) {
+    return (
+      <main className={styles.flow}>
+        <div className={styles.narrow}>
+          <FlowSteps current={2} />
+          <h1>{loading ? "결제 확인 중입니다" : "결제를 아직 확인하지 못했습니다"}</h1>
+          {loading ? <p role="status" className={styles.lead}>결제 정보를 확인하는 중입니다. 화면을 닫지 말고 잠시만 기다려 주세요.</p> : null}
+          {error ? <p role="alert" className={styles.errorBox}>{error}</p> : null}
+          {!loading ? (
+            <div className={styles.actions}>
+              <a href={siteInfo.supportPhoneHref} className={styles.yellowButton}>전화 문의 {siteInfo.supportPhone}</a>
+              <Link href="/dashboard/" className={styles.outlineButton}>내 강의실 확인하기</Link>
+            </div>
+          ) : null}
+        </div>
+      </main>
+    );
+  }
+
+  if (isAwaitingDeposit) {
+    const account = result.virtualAccount;
+    return (
+      <main className={styles.flow}>
+        <div className={styles.narrow}>
+          <FlowSteps current={2} />
+          <h1>입금할 계좌가 나왔습니다</h1>
+          <p className={styles.lead}>{isPrisonResult ? "입금이 확인되면 서면교육 신청이 접수됩니다." : "입금이 확인되면 강의가 자동으로 열립니다."}</p>
+          <section className={styles.card} aria-label="입금할 계좌">
+            <p>{virtualAccountBankName}</p>
+            <p className={styles.account}>{account?.accountNumber || "계좌번호 확인 중"}</p>
+            {account?.accountNumber ? <div className={styles.actions} style={{ gridTemplateColumns: "1fr" }}><button type="button" onClick={() => void copyVirtualAccountNumber()} className={styles.yellowButton}>{accountCopied ? "복사했습니다" : "계좌번호 복사하기"}</button></div> : null}
+            <span role="status" className={styles.srOnly}>{accountCopied ? "계좌번호를 복사했습니다" : ""}</span>
+            <dl className={`${styles.facts} ${styles.section}`}>
+              <div><dt>입금할 금액</dt><dd>{amountText}</dd></div>
+              <div><dt>입금 기한</dt><dd>{formatDateTime(account?.expiredAt)}</dd></div>
+              <div><dt>예금주</dt><dd>{account?.remitteeName || "결제창 발급정보 참조"}</dd></div>
+              {account?.remitterName ? <div><dt>입금자</dt><dd>{account.remitterName}</dd></div> : null}
+              <div><dt>교육</dt><dd>{orderTitle}</dd></div>
+              <div><dt>주문번호</dt><dd>{result.orderId || result.paymentId || paymentId}</dd></div>
+              <div><dt>결제 서비스</dt><dd>NHN KCP 안전결제</dd></div>
+            </dl>
+          </section>
+          <section className={styles.card} aria-labelledby="deposit-notes">
+            <h2 id="deposit-notes">입금 전 꼭 확인해 주세요</h2>
+            <ol className={styles.nextList}>
+              <li><strong>금액과 계좌번호 확인하기</strong><span>위에 적힌 금액을 그대로 보내 주세요.</span></li>
+              <li><strong>기한 안에 보내기</strong><span>기한이 지나면 이 계좌를 쓸 수 없습니다.</span></li>
+              <li><strong>입금 확인 기다리기</strong><span>은행 사정에 따라 잠시 걸릴 수 있습니다.</span></li>
+            </ol>
+          </section>
+          <p><Link href="/dashboard/" className={styles.link}>내 강의실로 가기</Link></p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="min-h-screen bg-[#f3f6f9] px-4 py-10 text-slate-950 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-sm sm:p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-[#10213f] text-white">
-          <CheckIcon />
+    <main className={styles.flow}>
+      <div className={styles.narrow}>
+        <FlowSteps current={3} />
+        <h1>결제가 끝났습니다</h1>
+        {isPrisonResult ? <p className={styles.lead}>서면교육 신청이 접수됐습니다.</p> : isCounselingResult ? <p className={styles.lead}>심리상담 신청 화면으로 이동합니다. {counselingEvaluationNoticeText}</p> : <p className={styles.lead}>지금 바로 강의를 들을 수 있습니다.</p>}
+        <div className={styles.actions}>
+          {isPrisonResult
+            ? <Link href="/prison-education/" className={styles.yellowButton}>수용자교육 안내 보기</Link>
+            : <><Link href={courseRoomHref} className={styles.yellowButton}>첫 강의 듣기</Link><Link href="/dashboard/" className={styles.outlineButton}>내 강의실로 가기</Link></>}
         </div>
-        <h1 className="mt-5 text-3xl font-bold text-slate-950 sm:text-4xl">
-          {isAwaitingDeposit ? "무통장 입금대기" : "결제 완료 확인"}
-        </h1>
-        <p className="mt-4 text-sm leading-7 text-slate-600">
-          {loading
-            ? "서버에서 결제 상태와 금액을 검증하는 중입니다."
-            : error
-              ? "결제 검증을 완료하지 못했습니다."
-              : isAwaitingDeposit
-                ? "입금 확인 전이며, 입금이 확인되면 수강권이 자동으로 활성화됩니다."
-                : "결제 검증이 완료되어 수강권이 반영되었습니다."}
-        </p>
         {isCounselingResult && isVerifiedPaid ? (
-          <div className="mt-7 rounded-xl border-2 border-[#d3b271] bg-[#fffaf0] p-5 text-left text-sm font-bold leading-7 text-[#5f4514]">
-            <p className="text-base font-black text-slate-950">
-              결제가 정상적으로 완료되었습니다.
-            </p>
-            <p className="mt-2">
-              마이페이지의{" "}
-              <strong className="text-slate-950">심리상담 요청 및 현황</strong>
-              에서 서면 또는 유선 심리상담 중 원하는 방식을 반드시 신청해
-              주세요.
-            </p>
-            <p className="mt-2 text-slate-800">
-              {counselingEvaluationNoticeText}
-            </p>
-          </div>
+          <p className={styles.noticeBox}><Link href="/counseling/" className={styles.link}>심리상담 요청 및 현황</Link>에서 서면 또는 유선 심리상담 중 원하는 방식을 반드시 신청해 주세요.</p>
         ) : null}
-
-        <div className="mt-7 rounded-xl border border-slate-200 bg-slate-50 p-5 text-left">
-          {loading ? (
-            <p className="text-sm text-slate-600">
-              결제 정보를 확인하는 중입니다...
-            </p>
-          ) : null}
-          {error ? (
-            <p className="whitespace-pre-line text-sm leading-7 text-red-700">
-              {error}
-            </p>
-          ) : null}
-          {!loading && result && isAwaitingDeposit ? (
-            <div className="overflow-hidden rounded-2xl border border-[#C9D8E8] bg-white shadow-[0_18px_50px_rgba(15,23,42,.08)]">
-              <div className="border-b border-[#C9D8E8] bg-[linear-gradient(135deg,#10213F,#173968)] px-5 py-5 text-white sm:px-7">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="rounded-full border border-white/25 bg-white/10 px-3 py-1 text-xs font-black text-white">입금대기</span>
-                  <span className="text-xs font-bold text-blue-100">NHN KCP 안전결제</span>
-                </div>
-                <h2 className="mt-4 text-2xl font-black leading-tight text-white sm:text-3xl">가상계좌 발급이 완료되었습니다</h2>
-                <p className="mt-2 text-sm leading-6 text-blue-100">{isPrisonResult ? "입금 확인 후 서면교육 신청이 접수됩니다." : "입금 확인 후 수강권이 자동으로 활성화됩니다."}</p>
-              </div>
-
-              <div className="p-5 sm:p-7">
-                <div className="rounded-2xl border-2 border-[#173968] bg-[#F5F8FC] p-5 text-center sm:p-6">
-                  <p className="text-sm font-black text-[#475569]">입금할 계좌</p>
-                  <p className="mt-2 text-xl font-black text-[#173968] sm:text-2xl">{virtualAccountBankName}</p>
-                  <p className="mt-2 break-all text-[25px] font-black tracking-[.02em] text-slate-950 sm:text-3xl">
-                    {result.virtualAccount?.accountNumber || "계좌번호 확인 중"}
-                  </p>
-                  {result.virtualAccount?.accountNumber ? (
-                    <button type="button" onClick={() => void copyVirtualAccountNumber()} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-[#173968] px-5 text-sm font-black text-white shadow-sm transition hover:bg-[#10213F] focus:outline-none focus:ring-4 focus:ring-[#2563EB]/25">
-                      {accountCopied ? "복사되었습니다 ✓" : "계좌번호 복사"}
-                    </button>
-                  ) : null}
-                </div>
-
-                <dl className="mt-5 grid gap-3 sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-200 bg-white p-4">
-                    <dt className="text-xs font-bold text-slate-500">입금금액</dt>
-                    <dd className="mt-1 text-xl font-black text-[#10213F]">{typeof result.totalAmount === "number" ? result.totalAmount.toLocaleString("ko-KR") + "원" : "확인 중"}</dd>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-white p-4">
-                    <dt className="text-xs font-bold text-slate-500">입금기한</dt>
-                    <dd className="mt-1 text-sm font-black leading-6 text-slate-950">{formatDateTime(result.virtualAccount?.expiredAt)}</dd>
-                  </div>
-                  <div className="rounded-xl border border-slate-200 bg-white p-4">
-                    <dt className="text-xs font-bold text-slate-500">예금주</dt>
-                    <dd className="mt-1 text-sm font-black leading-6 text-slate-950">{result.virtualAccount?.remitteeName || "결제창 발급정보 참조"}</dd>
-                  </div>
-                </dl>
-
-                <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">
-                  <p className="font-black">입금 전 꼭 확인해 주세요</p>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">
-                    <li>입금금액과 계좌번호를 정확히 확인해 주세요.</li>
-                    <li>입금기한이 지나면 해당 가상계좌를 사용할 수 없습니다.</li>
-                    <li>입금 확인까지 금융기관 사정에 따라 잠시 시간이 걸릴 수 있습니다.</li>
-                  </ul>
-                </div>
-
-                <p className="mt-4 break-all text-center text-xs leading-5 text-slate-500">주문번호 {result.orderId || result.paymentId || paymentId}</p>
-              </div>
-            </div>
-          ) : null}
-          {!loading && result && !isAwaitingDeposit ? (
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div>
-                <dt className="text-xs font-semibold text-slate-500">상품명</dt>
-                <dd className="mt-1 text-base font-bold text-slate-950">
-                  {String(
-                    normalizeCourseDisplayText(
-                      result.courseTitle ||
-                        result.productTitle ||
-                        duiPreventionCourseProduct.courseTitle,
-                    ),
-                  )}{" "}
-                  수강권
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold text-slate-500">
-                  결제금액
-                </dt>
-                <dd className="mt-1 text-2xl font-bold text-[#10213f]">
-                  {typeof result.totalAmount === "number"
-                    ? result.totalAmount.toLocaleString("ko-KR") + "원"
-                    : "확인 완료"}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold text-slate-500">
-                  결제수단
-                </dt>
-                <dd className="mt-1 text-base font-bold text-slate-950">
-                  {formatPaymentMethod(result.method)}
-                </dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold text-slate-500">
-                  {isPrisonResult ? "신청 상태" : "수강권 상태"}
-                </dt>
-                <dd className="mt-1 text-base font-bold text-slate-950">
-                  {isPrisonResult ? "서면교육 신청 완료" : result.accessStatus || "active"}
-                </dd>
-              </div>
-            </dl>
-          ) : null}
-        </div>
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          {!isAwaitingDeposit && !isPrisonResult ? (
-            <Link
-              href={courseRoomHref}
-              className={buttonClass(
-                "primary",
-                "md",
-                "rounded-full px-6 font-bold",
-              )}
-            >
-              내 강의실로 이동
-            </Link>
-          ) : null}
-          <Link
-            href={applicationHref}
-            className={buttonClass(
-              "secondary",
-              "md",
-              "rounded-full px-6 font-bold",
-            )}
-          >
-            {isPrisonResult ? "수용자교육 안내 보기" : "결제 페이지로 이동"}
-          </Link>
-        </div>
+        <section className={styles.card} aria-labelledby="paid-order">
+          <h2 id="paid-order">주문 내용</h2>
+          <dl className={styles.facts}>
+            <div><dt>교육</dt><dd>{orderTitle}</dd></div>
+            <div><dt>결제 금액</dt><dd>{amountText}</dd></div>
+            <div><dt>결제 방법</dt><dd>{formatPaymentMethod(result.method)}</dd></div>
+            {!isPrisonResult ? <div><dt>수강기간</dt><dd>결제일부터 {duiPreventionCourseProduct.durationDays}일</dd></div> : null}
+          </dl>
+        </section>
+        {!isPrisonResult ? (
+          <section className={styles.card} aria-labelledby="next-steps">
+            <h2 id="next-steps">다음에 할 일</h2>
+            <ol className={styles.nextList}>
+              <li><strong>강의 듣기</strong><span>강의마다 영상의 80% 이상을 보면 완료로 기록됩니다.</span></li>
+              <li><strong>서류 쓰기</strong><span>계획서와 서약서 등은 지금 바로 쓰고 뽑을 수 있습니다.</span></li>
+              <li><strong>수료증 뽑기</strong><span>강의를 모두 들으면 수료증이 나옵니다.</span></li>
+            </ol>
+          </section>
+        ) : null}
       </div>
     </main>
   );
@@ -732,36 +621,13 @@ function PortOnePaymentSuccessContent() {
 
 function InvalidPaymentSuccessContent() {
   return (
-    <main className="min-h-screen bg-[#f3f6f9] px-4 py-10 text-slate-950 sm:px-6 lg:px-8">
-      <div className="mx-auto max-w-4xl rounded-[1.75rem] border border-[#d7e1ef] bg-white p-6 text-center shadow-[0_24px_60px_rgba(15,23,42,0.10)] sm:p-8">
-        <h1 className="text-3xl font-bold sm:text-4xl">
-          결제 정보가 없습니다.
-        </h1>
-        <p className="mt-4 text-sm leading-7 text-slate-600">
-          공식 결제 페이지에서 결제를 진행해 주세요. 이 화면에서는 수강권을
-          생성하거나 변경하지 않습니다.
-        </p>
-        <div className="mt-7 flex flex-col gap-3 sm:flex-row sm:justify-center">
-          <Link
-            href="/courses/apply/"
-            className={buttonClass(
-              "primary",
-              "md",
-              "rounded-full px-6 font-bold",
-            )}
-          >
-            결제 페이지로 이동
-          </Link>
-          <Link
-            href="/dashboard"
-            className={buttonClass(
-              "secondary",
-              "md",
-              "rounded-full px-6 font-bold",
-            )}
-          >
-            내 수강권 확인
-          </Link>
+    <main className={styles.flow}>
+      <div className={styles.narrow}>
+        <h1>결제 정보가 없습니다</h1>
+        <p className={styles.lead}>교육을 고른 뒤 결제해 주세요. 이 화면에서는 수강권을 만들거나 바꾸지 않습니다.</p>
+        <div className={styles.actions}>
+          <Link href="/courses/" className={styles.yellowButton}>교육 고르기</Link>
+          <Link href="/dashboard/" className={styles.outlineButton}>내 강의실 확인하기</Link>
         </div>
       </div>
     </main>
@@ -783,13 +649,7 @@ export default function PaymentSuccessPage() {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen bg-[linear-gradient(180deg,#07111f_0%,#09111d_45%,#050a12_100%)] px-4 py-10 text-white sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-4xl rounded-[2rem] border border-white/10 bg-white/[0.03] p-6 lg:p-8">
-            <p className="text-sm text-white/70">
-              결제 완료 정보를 불러오는 중입니다...
-            </p>
-          </div>
-        </main>
+        <main className={styles.flow}><div className={styles.narrow}><p role="status">결제 정보를 불러오는 중입니다.</p></div></main>
       }
     >
       <PaymentSuccessContent />

@@ -5,10 +5,11 @@ import PrisonApplicationFields, { usePrisonCourses, type PrisonApplicationFields
 import { normalizePrisonApplication } from "@/lib/prison/workflow";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { defaultCourse, getCourseDefinition, getCourseModules } from "@/lib/course/catalog";
+import { useEffect, useRef, useState } from "react";
+import type { User } from "firebase/auth";
+import { getCourseDefinition } from "@/lib/course/catalog";
 import { duiPreventionCourseProduct, formatKrw } from "@/lib/course/product";
-import { applicationCourseCategories, counselingEvaluationNoticeText, counselingNoticeText, duiDocumentsApplicationProduct, formatApplicationKrw, getApplicationCategory, getApplicationProduct, getUpsellProductForCheckout, isCounselingProductId, type ApplicationProduct } from "@/lib/course/application-products";
+import { applicationCourseCategories, counselingEvaluationNoticeText, counselingNoticeText, duiDocumentsApplicationProduct, getApplicationCategory, getApplicationProduct, getUpsellProductForCheckout, isCounselingProductId, type ApplicationProduct } from "@/lib/course/application-products";
 import { getCertificateIdentity, getUserProfile } from "@/lib/firebase/user-profile";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
 import { isNaverMemberUid } from "@/lib/auth/naver-login";
@@ -21,13 +22,17 @@ import { getStoredAttributionParams, readStoredAttribution } from "@/lib/marketi
 import { siteInfo } from "@/lib/site-info";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import { familyRelations } from "@/lib/course/family-education";
+import { getProductMaterials } from "@/lib/course/product-materials";
+import { BIRTH_DATE_ERROR, formatBirthDateInput, parseBirthDate } from "@/lib/birth-date";
+import { getUserBirthDate } from "@/lib/user-identity";
+import BirthDateEditor, { saveIdentity } from "@/app/components/flow/birth-date-editor";
+import { won } from "@/app/components/home/plan-parts";
+import FlowSteps from "@/app/components/flow/flow-steps";
+import styles from "@/app/components/flow/flow.module.css";
 
 const appOrigin = paymentConfig.siteUrl;
 const defaultCheckoutProduct = duiDocumentsApplicationProduct;
 const paymentSupportMessage = `결제 실패 시 언제든 고객센터 ${siteInfo.supportPhone}로 연락주시면 즉시 조치해드리겠습니다.`;
-
-const CARD_APPROVAL_DELAY_MESSAGE =
-  `안녕하세요. 리셋 재범방지교육센터입니다.\n\n결제 과정에서 카드 승인 후 수강권 반영이 지연된 것으로 확인됩니다.\n중복 결제는 하지 말아주시고, 승인 문자 또는 결제 시각을 보내주시면 확인 후 수강권을 즉시 반영해드리겠습니다.\n\n문제가 계속되면 고객센터 ${siteInfo.supportPhone}로 연락주시면 즉시 조치해드리겠습니다.\n\n이용에 불편을 드려 죄송합니다.`;
 
 type PortOnePaymentResponse = Awaited<ReturnType<typeof PortOne.requestPayment>>;
 type CheckoutPaymentMethod = "card" | "transfer" | "virtualAccount" | "kakaopay";
@@ -37,17 +42,10 @@ type PortOnePayMethod = "CARD" | "TRANSFER" | "VIRTUAL_ACCOUNT" | "EASY_PAY";
 type CheckoutPaymentTarget = { categoryId: string; product: ApplicationProduct };
 
 const paymentMethodOptions: Array<{ id: CheckoutPaymentMethod; label: string; description: string }> = [
-  { id: "card", label: "신용/체크카드", description: "카드로 바로 결제" },
-  { id: "virtualAccount", label: "무통장 입금", description: "입금계좌를 발급받아 송금\n입금 확인 후 수강권이 활성화됩니다" },
-  { id: "transfer", label: "실시간 계좌이체", description: "내 은행계좌에서 바로 결제" },
+  { id: "card", label: "신용/체크카드", description: "결제하면 바로 들을 수 있어요" },
+  { id: "virtualAccount", label: "무통장 입금", description: "입금할 계좌를 받아요. 입금이 확인되면 강의가 열려요" },
+  { id: "transfer", label: "실시간 계좌이체", description: "내 은행 계좌에서 바로 결제해요" },
 ];
-
-const paymentMethodLabels: Record<CheckoutPaymentMethod, string> = {
-  card: "신용/체크카드",
-  transfer: "실시간 계좌이체",
-  virtualAccount: "무통장 입금",
-  kakaopay: "카카오페이",
-};
 
 const portOnePayMethodByCheckoutMethod: Record<CheckoutPaymentMethod, PortOnePayMethod> = {
   card: "CARD",
@@ -56,72 +54,8 @@ const portOnePayMethodByCheckoutMethod: Record<CheckoutPaymentMethod, PortOnePay
   kakaopay: "EASY_PAY",
 };
 
-function paymentMethodButtonClass(isSelected: boolean, isUnavailable: boolean) {
-  const stateClass = isSelected ? "border-[#10213f] bg-[#eef3f8] shadow-[0_10px_22px_rgba(16,33,63,0.10)]" : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50";
-  const availabilityClass = isUnavailable ? "cursor-not-allowed opacity-50" : "";
-  return `flex min-h-14 items-center gap-2.5 rounded-lg border px-2.5 py-2 text-left transition sm:min-h-[5.75rem] sm:gap-4 sm:rounded-2xl sm:border-2 sm:px-4 sm:py-4 ${stateClass} ${availabilityClass}`;
-}
-
-function MobileAgreement({ id, checked, onChange, title, children, accent = false }: { id: string; checked: boolean; onChange: (checked: boolean) => void; title: string; children: ReactNode; accent?: boolean }) {
-  return (
-    <div className={`rounded-xl border px-3.5 py-3 ${accent ? "border-[#d3b271] bg-[#fffaf0]" : "border-slate-200 bg-slate-50"}`}>
-      <div className="flex min-h-8 items-center gap-2.5">
-        <input id={id} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#10213f]" />
-        <label htmlFor={id} className="min-w-0 flex-1 cursor-pointer text-sm font-black text-slate-950">{title}</label>
-      </div>
-      <details className="mt-1 pl-[30px]">
-        <summary className="cursor-pointer text-xs font-bold text-[#2457C5]">내용 펼쳐보기</summary>
-        <div className="mt-2 break-keep text-xs font-medium leading-5 text-slate-600">{children}</div>
-      </details>
-    </div>
-  );
-}
-
-function paymentMethodIcon(method: CheckoutPaymentMethod) {
-  if (method === "kakaopay") {
-    return (
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#FEE500] text-[11px] font-black lowercase tracking-tight text-[#111111] shadow-sm">
-        pay
-      </span>
-    );
-  }
-
-  if (method === "transfer") {
-    return (
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#173968] text-white shadow-sm">
-        <span className="text-lg font-black">₩</span>
-      </span>
-    );
-  }
-  if (method === "virtualAccount") {
-    return (
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#d3b271] text-[#10213f] shadow-sm">
-        <span className="text-xs font-black">계좌</span>
-      </span>
-    );
-  }
-
-  return (
-    <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#10213f] shadow-sm">
-      <span className="h-7 w-9 rounded-md bg-white shadow-sm">
-        <span className="mt-2 block h-1.5 w-full bg-[#d3b271]" />
-        <span className="ml-1 mt-1 block h-1 w-4 rounded bg-slate-300" />
-      </span>
-    </span>
-  );
-}
-
-function paymentMethodIndicatorClass(isSelected: boolean) {
-  return `ml-auto h-4 w-4 shrink-0 rounded-full border ${isSelected ? "border-[#10213f] bg-[#10213f] shadow-[inset_0_0_0_3px_white]" : "border-slate-300 bg-white"}`;
-}
-
-function getIncludeEmphasis(item: string, isAdvancedProduct: boolean, isCounselingProduct: boolean) {
-  const isCounselingExtra = isCounselingProduct && (item.includes("심리상담") || item.includes("상담기관") || item.includes("종합 평가") || item.includes("유선 상담"));
-  const isAdvancedExtra = isAdvancedProduct && !isCounselingExtra && (item.includes("심화이수과정 전체 포함") || item.includes("충실 준비과정 전체 포함") || item.includes("충실준비과정 전체 포함") || item.includes("인지행동") || item.includes("상세 내역서") || item.includes("소감문") || item.includes("반성문") || item.includes("준법의식") || item.includes("CBT"));
-  if (isCounselingExtra) return { label: "심리상담 종합과정", className: "font-black text-[#b91c1c]", badgeClassName: "bg-[#fff1f2] text-[#b91c1c] border-[#fecdd3]" };
-  if (isAdvancedExtra) return { label: "심화이수 추가", className: "font-black text-[#173968]", badgeClassName: "bg-[#eef3f8] text-[#173968] border-[#b9c8dc]" };
-  return { label: "기본 수료 포함", className: "font-semibold text-slate-700", badgeClassName: "bg-white text-slate-500 border-slate-200" };
-}
+// Kept in this tab so a failed payment comes back with the same choice.
+const PAY_METHOD_KEY = "resetedu:pay-method";
 
 function createPaymentId(seed: string) {
   const randomValue = crypto.getRandomValues(new Uint32Array(1))[0]?.toString(36) || "0";
@@ -129,8 +63,9 @@ function createPaymentId(seed: string) {
   return `pay${Date.now().toString(36)}${safeSeed}${randomValue}`.slice(0, 40);
 }
 
-function buildPaymentFailureUrl(courseId: string, code?: string, message?: string) {
-  const params = new URLSearchParams({ courseId });
+// The failure page uses categoryId and productId to go back to the same order.
+function buildPaymentFailureUrl(target: { courseId: string; categoryId: string; product: { id: string } }, code?: string, message?: string) {
+  const params = new URLSearchParams({ courseId: target.courseId, categoryId: target.categoryId, productId: target.product.id });
   if (code) params.set("code", code);
   if (message) params.set("message", message);
   return `/payment/fail?${params.toString()}`;
@@ -183,7 +118,11 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const [familyRelation, setFamilyRelation] = useState("");
   const [familyRelationOther, setFamilyRelationOther] = useState("");
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutPaymentMethod>("card");
-  const [courseChangeOpen, setCourseChangeOpen] = useState(false);
+  const [memberUser, setMemberUser] = useState<User | null>(null);
+  // Typed here only when the profile has none; saved to the profile before the payment opens.
+  const [typedName, setTypedName] = useState("");
+  const [typedBirthDate, setTypedBirthDate] = useState("");
+  const [identityErrors, setIdentityErrors] = useState<{ name?: string; birthDate?: string }>({});
   const [isMember, setIsMember] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
@@ -192,10 +131,9 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const [orderNoticeChecked, setOrderNoticeChecked] = useState(false);
   const [refundNoticeChecked, setRefundNoticeChecked] = useState(false);
   const [sensitiveInfoChecked, setSensitiveInfoChecked] = useState(false);
-  const agreementsRef = useRef<HTMLDivElement>(null);
   const [showAgreementAttention, setShowAgreementAttention] = useState(false);
   const [activeEnrollment, setActiveEnrollment] = useState<EnrollmentRecord | null>(null);
-  const [enrollmentCheckFailed, setEnrollmentCheckFailed] = useState(false);
+  const [, setEnrollmentCheckFailed] = useState(false);
   const [upsellModalOpen, setUpsellModalOpen] = useState(false);
   const upsellShownRef = useRef(false);
   const [error, setError] = useState("");
@@ -216,8 +154,6 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const familyInfo = selectedIsFamily ? { familyStudentName: familyStudentName.trim(), familyStudentBirthDate, educationTargetName: educationTargetName.trim(), familyRelation: familyRelation === "기타" ? familyRelationOther.trim() : familyRelation } : undefined;
   const selectedPaymentOrderName = selectedProduct.planId === "family-counseling" ? selectedProduct.title : selectedIsCounseling ? `${selectedCategory?.title || selectedCourseTitle} - ${selectedProduct.title}` : selectedProduct.id === "dui-cbt-advanced" ? "인지행동기반 재발방지교육 심화이수과정" : selectedCourseTitle;
   const selectedIsAdvanced = selectedIsCounseling || selectedProduct.id === "dui-cbt-advanced" || selectedProduct.id.endsWith("advanced") || selectedProduct.id.endsWith("premium") || selectedProduct.planId === "premium";
-  const selectedTotalLessons = getCourseModules(selectedEntitlementCourseId).length || (selectedIsAdvanced ? 5 : 3);
-  const selectedResourceLabel = selectedCourseDefinition?.outputs.join(" · ") || (selectedProduct.id === "dui-cbt-advanced" ? "수료증 · 재발방지계획서 · 음주예방실천계획서 · 음주운전 재발방지 서약서" : (selectedProduct.id === "dui-cbt-basic" || selectedProduct.id === "dui-documents") ? "수료증 · 재발방지계획서 · 음주예방실천계획서 · 음주운전 재발방지 서약서" : "수료증 · 기본 작성자료");
   const selectedChannelKey = selectedPaymentMethod === "kakaopay" ? paymentConfig.kakaoPayChannelKey : paymentConfig.kcpChannelKey;
   const selectedPaymentProvider = selectedPaymentMethod === "kakaopay" ? "portone-kakaopay-v2" : "portone-kcp-v2";
   const selectedPortOnePayMethod = portOnePayMethodByCheckoutMethod[selectedPaymentMethod];
@@ -225,20 +161,20 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const hasActiveEnrollment = !selectedIsPrison && isEnrollmentActive(activeEnrollment);
   const selectedCategoryAvailable = selectedCategory?.status === "available";
   const checkoutDisplayTitle = selectedIsCounseling ? selectedPaymentOrderName : selectedCourseTitle;
-  const checkoutButtonLabel = hasActiveEnrollment ? "이미 결제된 강의입니다" : isSubmitting ? "결제 진행 중..." : checkoutDisplayTitle + " " + formatKrw(selectedProduct.price) + " 결제하기";
+  const checkoutButtonLabel = hasActiveEnrollment ? "이미 결제한 교육입니다" : isSubmitting ? "결제창을 여는 중..." : `${won(selectedProduct.price)} ${selectedPaymentMethod === "virtualAccount" ? "입금 계좌 받기" : "결제하기"}`;
   const paymentButtonDisabled = !checkoutSelectionValid || !hasPaymentConfig || !selectedCategoryAvailable || !isMember || hasActiveEnrollment || isInitializing || isSubmitting;
-  const mobilePaymentButtonDisabled = hasActiveEnrollment || isInitializing || isSubmitting;
+  const materials = getProductMaterials(selectedCategoryId, selectedProduct);
+  const agreedToAll = orderNoticeChecked && refundNoticeChecked;
+  const productShortTitle = (product: ApplicationProduct) => (selectedCategory && product.title.replace(selectedCategory.title, "").trim()) || product.title;
   const upsellProduct = getUpsellProductForCheckout(selectedCategoryId, selectedProduct.id);
   const isCounselingUpsell = Boolean(upsellProduct && isCounselingProductId(upsellProduct.id));
 
   const revealMissingAgreement = (requiresSensitiveInfo = selectedIsCounseling) => {
-    const missingAgreementId = !orderNoticeChecked
-      ? "mobile-order-notice"
-      : !refundNoticeChecked
-        ? "mobile-refund-notice"
-        : requiresSensitiveInfo && !sensitiveInfoChecked
-          ? "mobile-sensitive-info"
-          : "";
+    const missingAgreementId = !orderNoticeChecked || !refundNoticeChecked
+      ? "checkout-agree-all"
+      : requiresSensitiveInfo && !sensitiveInfoChecked
+        ? "mobile-sensitive-info"
+        : "";
 
     if (!missingAgreementId) return false;
 
@@ -312,7 +248,6 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     setCheckoutSelectionValid(true);
     setActiveEnrollment(null);
     setEnrollmentCheckFailed(false);
-    setCourseChangeOpen(true);
     replaceCheckoutSelectionUrl(category.id, nextProductId);
   };
 
@@ -364,9 +299,11 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
 
         const identity = getCertificateIdentity(profile);
         const realName = identity.realName.trim();
-        const birthDate = identity.dateOfBirth.trim();
+        // The profile birth date first: a member may have corrected it after an earlier payment.
+        const birthDate = getUserBirthDate(profile) || identity.dateOfBirth.trim();
 
         setIsMember(true);
+        setMemberUser(user);
         setCustomerUid(user.uid);
         setBuyerName(realName);
         setEducationTargetName((current) => current.trim() ? current : realName);
@@ -411,6 +348,16 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     };
   }, [router, selectedCourseId, selectedEntitlementCourseId, selectedCategoryId, prisonOnly]);
 
+  useEffect(() => {
+    const saved = window.sessionStorage.getItem(PAY_METHOD_KEY);
+    const method = paymentMethodOptions.find((option) => option.id === saved)?.id;
+    if (method) setSelectedPaymentMethod(method);
+  }, []);
+  const choosePaymentMethod = (method: CheckoutPaymentMethod) => {
+    setSelectedPaymentMethod(method);
+    window.sessionStorage.setItem(PAY_METHOD_KEY, method);
+  };
+
   const handleRequestPayment = async (target?: CheckoutPaymentTarget) => {
     if (paymentSubmitLockRef.current) return;
     paymentSubmitLockRef.current = true;
@@ -454,7 +401,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       const enrollmentPromise = prisonOnly ? Promise.resolve([]) : getVerifiedUserEnrollments(user, paymentTarget.entitlementCourseId, { lookup: "direct" });
       const profile = await profilePromise;
       const identity = profile
-        ? getCertificateIdentity(profile)
+        ? { realName: getCertificateIdentity(profile).realName, dateOfBirth: getUserBirthDate(profile) || getCertificateIdentity(profile).dateOfBirth }
         : { realName: buyerName.trim(), dateOfBirth: buyerBirthDate.trim() };
       verifiedUid = user.uid;
       verifiedName = identity.realName.trim() || user.displayName?.trim() || buyerName.trim();
@@ -647,7 +594,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
 
       if (response?.code !== undefined) {
         const failureMessage = getCheckoutPaymentFailureMessage(selectedPaymentMethod, response.message);
-        window.location.href = buildPaymentFailureUrl(paymentTarget.courseId, response.code, failureMessage);
+        window.location.href = buildPaymentFailureUrl(paymentTarget, response.code, failureMessage);
         return;
       }
 
@@ -661,7 +608,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       setError(failureMessage);
       releasePaymentSubmitLock();
       if (paymentWindowRequested) {
-        window.location.href = buildPaymentFailureUrl(paymentTarget.courseId, "PAYMENT_WINDOW_FAILED", failureMessage);
+        window.location.href = buildPaymentFailureUrl(paymentTarget, "PAYMENT_WINDOW_FAILED", failureMessage);
       }
     }
   };
@@ -673,9 +620,58 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       return;
     }
 
+    if (revealMissingIdentity()) return;
+    if (!familyInfoReady) {
+      setError("교육을 들을 가족 정보를 모두 적어 주세요.");
+      document.getElementById("family-fields")?.scrollIntoView({ block: "start" });
+      return;
+    }
     if (revealMissingAgreement()) return;
 
-    void handleRequestPayment();
+    void (async () => {
+      if (!(await saveMissingIdentity())) return;
+      await handleRequestPayment();
+    })();
+  };
+
+  const needsName = isMember && !buyerName.trim();
+  const needsBirthDate = isMember && !buyerBirthDate.trim();
+
+  const revealMissingIdentity = () => {
+    const found = {
+      name: needsName && !typedName.trim() ? "이름을 적어 주세요." : undefined,
+      birthDate: needsBirthDate && !parseBirthDate(typedBirthDate) ? BIRTH_DATE_ERROR : undefined,
+    };
+    setIdentityErrors(found);
+    if (!found.name && !found.birthDate) return false;
+    document.getElementById(found.name ? "checkout-name" : "checkout-birth-date")?.focus();
+    return true;
+  };
+
+  // handleRequestPayment reads the profile again when a value was missing, so it uses what is saved here.
+  const identitySavingRef = useRef(false);
+  const saveMissingIdentity = async () => {
+    if (!needsName && !needsBirthDate) return true;
+    if (!memberUser || identitySavingRef.current) return false;
+    identitySavingRef.current = true;
+    const birthDate = buyerBirthDate.trim() || parseBirthDate(typedBirthDate);
+    try {
+      const saved = await saveIdentity(memberUser, { birthDate, name: typedName });
+      setBuyerName(saved.realName);
+      setBuyerBirthDate(birthDate);
+      return true;
+    } catch (saveError) {
+      console.error("[checkout:identity-save-failed]", saveError);
+      setError("이름과 생년월일을 저장하지 못했습니다. 잠시 후 다시 눌러 주세요.");
+      return false;
+    } finally {
+      identitySavingRef.current = false;
+    }
+  };
+
+  const chooseAll = (checked: boolean) => {
+    setOrderNoticeChecked(checked);
+    setRefundNoticeChecked(checked);
   };
 
   const handleContinueCurrentCheckout = () => {
@@ -703,322 +699,188 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     setError("");
   };
   return (
-    <main className="keep-korean min-h-screen bg-[#f3f6f9] pb-[calc(88px+env(safe-area-inset-bottom))] text-slate-950 lg:pb-0">
-      <section className="border-b border-slate-200 bg-white px-4 py-3 sm:px-6 sm:py-8 lg:px-8">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 lg:items-end">
-          <div>
-            <h1 className="text-xl font-bold leading-tight text-slate-950 sm:text-4xl">결제하기</h1>
-            <p className="mt-3 hidden max-w-3xl text-sm leading-7 text-slate-600 sm:block">결제 정보를 확인한 후 결제를 진행해 주세요.</p>
-          </div>
-          <Link href={selectedCourseDefinition?.categoryId ? `/courses/apply?category=${selectedCourseDefinition.categoryId}&productId=${selectedProduct.id}` : selectedProduct.id === "dui-cbt-advanced" ? "/courses/apply?category=dui&productId=dui-cbt-advanced" : "/courses/dui-prevention"} className={buttonClass("secondary", "sm", "min-h-9 shrink-0 rounded-lg px-3 text-xs font-semibold sm:min-h-11 sm:rounded-full sm:px-5 sm:text-sm")}>
-            상품 변경
-          </Link>
-        </div>
-      </section>
+    <main className={`${styles.flow} ${styles.withBar}`}>
+      <div className={styles.wide}>
+        <FlowSteps current={2} />
+        <h1>결제하기</h1>
 
-      <div className="mx-auto grid max-w-[1500px] gap-3 px-3 py-3 sm:gap-6 sm:px-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_360px] lg:px-8 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <section className="space-y-3 sm:space-y-6">
-          <article className="hidden rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6 lg:block">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-700">Step 1</p>
-                <h2 className="mt-1 text-2xl font-black text-slate-950">교육 확인</h2>
-                <p className="mt-2 break-keep text-sm font-semibold leading-6 text-slate-600">선택한 교육과 금액만 간단히 확인합니다.</p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setCourseChangeOpen((value) => !value)}
-                className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-black text-[#10213f] shadow-sm transition hover:border-[#10213f] hover:bg-slate-50"
-                aria-expanded={courseChangeOpen}
-              >
-                {courseChangeOpen ? "교육 목록 닫기" : "다른 교육 선택"}
-              </button>
-            </div>
-
-            <div className="mt-4 flex flex-col gap-3 rounded-2xl border-2 border-[#10213f] bg-[#eef3f8] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <p className="text-xs font-black text-[#10213f]">현재 선택한 교육</p>
-                <h3 className="mt-1 break-keep text-xl font-black leading-snug text-slate-950 sm:text-2xl">{checkoutDisplayTitle}</h3>
-              </div>
-              <span className="w-fit rounded-full bg-white px-3 py-1.5 text-sm font-black text-[#10213f] shadow-sm">{selectedProduct.title}</span>
-            </div>
-
-            {courseChangeOpen ? (
-              <div className="mt-4 rounded-2xl border border-slate-200 bg-slate-50 p-3 sm:p-4">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="text-sm font-black text-slate-950">교육 과정 선택</p>
-                  <p className="text-xs font-bold text-slate-600">선택 후 아래 상품을 고르세요</p>
-                </div>
-                <div className="mt-3 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {applicationCourseCategories.filter((category) => !prisonOnly || category.id === "prison-education").map((category) => {
-                    const isSelected = selectedCategory?.id === category.id;
-                    const isUnavailable = category.status !== "available";
-                    return (
-                      <button
-                        key={category.id}
-                        type="button"
-                        data-checkout-course-choice="true"
-                        onClick={() => handleCheckoutCategorySelect(category.id)}
-                        disabled={isSubmitting || isUnavailable}
-                        aria-pressed={isSelected}
-                        className={`min-h-[76px] rounded-xl border-2 p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-[#10213f] focus:ring-offset-2 ${isSelected ? "border-[#10213f] bg-[#10213f] text-white shadow-[0_14px_30px_rgba(16,33,63,0.18)]" : isUnavailable ? "cursor-not-allowed border-slate-200 bg-slate-100 text-slate-500 opacity-70" : "border-slate-200 bg-white text-slate-950 hover:border-[#10213f]/45 hover:bg-white"}`}
-                      >
-                        <div className="flex items-start justify-between gap-2">
-                          <span className={`checkout-choice-title ${isSelected ? "break-keep text-sm font-black leading-snug text-white" : "break-keep text-sm font-black leading-snug text-slate-950"}`}>{category.title}</span>
-                          <span className={isSelected ? "rounded-full bg-white px-2 py-0.5 text-[11px] font-black text-[#10213f]" : isUnavailable ? "rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-black text-slate-500" : "rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black text-slate-600"}>{isUnavailable ? "준비중" : isSelected ? "선택됨" : "선택"}</span>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-
-            {selectedCategory ? (
-              <div className="mt-5 border-t border-slate-200 pt-5">
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-                  <div>
-                    <p className="text-xs font-black uppercase tracking-[0.18em] text-indigo-700">Step 2</p>
-                    <h2 className="mt-1 text-xl font-black text-slate-950 sm:text-2xl">수강권 선택</h2>
-                  </div>
-                  <p className="break-keep text-sm font-bold text-slate-600">선택한 수강권만 최종 확인합니다.</p>
-                </div>
-                <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
-                  {selectedCategory.products.map((product) => {
-                    const isSelected = selectedProduct.id === product.id;
-                    const isCounselingProduct = isCounselingProductId(product.id) || product.planId === "counseling";
-                    const isAdvancedProduct = isCounselingProduct || product.id === "dui-cbt-advanced" || product.id.endsWith("advanced") || product.id.endsWith("premium") || product.planId === "premium";
-                    const isFamilyBasicProduct = product.planId === "family-basic";
-                    const isFamilyPracticeProduct = product.planId === "family-practice";
-                    const isFamilyCounselingProduct = product.planId === "family-counseling";
-                    const isFamilyChoiceProduct = isFamilyBasicProduct || isFamilyPracticeProduct;
-                    return (
-                      <button
-                        key={product.id}
-                        type="button"
-                        data-checkout-product-choice="true"
-                        onClick={() => handleCheckoutProductSelect(product.id)}
-                        disabled={isSubmitting}
-                        className={`${isFamilyChoiceProduct ? "min-h-[176px]" : "min-h-[86px]"} rounded-xl border-2 p-3 text-left transition focus:outline-none focus:ring-2 focus:ring-[#10213f] focus:ring-offset-2 ${isSelected ? "border-[#10213f] bg-[#eef3f8] text-[#10213f] shadow-[0_14px_30px_rgba(16,33,63,0.14)]" : isCounselingProduct ? "border-[#d3b271] bg-white text-slate-950 hover:border-[#10213f]" : "border-slate-200 bg-white text-slate-950 hover:border-[#10213f]/45"}`}
-                        aria-pressed={isSelected}
-                      >
-                        <span className={isFamilyCounselingProduct ? "flex min-w-0 flex-col gap-2" : "flex items-start justify-between gap-2"}>
-                          <span className="min-w-0">
-                            <span className="checkout-choice-title block break-keep text-sm font-black leading-snug text-slate-950">{product.title}</span>
-                            <span className="mt-1 block text-lg font-black text-[#10213f]">{formatApplicationKrw(product.price)}</span>
-                          </span>
-                          <span className={isFamilyCounselingProduct ? "flex min-w-0 flex-col items-start gap-1" : "flex shrink-0 flex-col items-end gap-1"}>
-                            {isFamilyPracticeProduct ? <span className={isSelected ? "rounded-full bg-[#d3b271] px-2 py-0.5 text-[11px] font-black text-[#10213f]" : "rounded-full bg-[#eef3f8] px-2 py-0.5 text-[11px] font-black text-[#173968]"}>추천</span> : null}
-                            <span className={isSelected ? "max-w-full rounded-full bg-white px-2 py-0.5 text-[11px] font-black leading-5 text-[#10213f]" : isAdvancedProduct ? "max-w-full rounded-full bg-[#eef3f8] px-2 py-0.5 text-[11px] font-black leading-5 text-[#173968]" : "max-w-full rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black leading-5 text-slate-600"}>{isSelected ? "선택됨" : selectedCategory.id === "prison-education" ? product.planId === "basic" ? "기본과정" : "심화솔루션과정" : isFamilyCounselingProduct ? product.badge : isCounselingProduct ? "심리상담 종합과정" : isAdvancedProduct ? "심화이수과정" : "기본 수료과정"}</span>
-                          </span>
-                        </span>
-                        {isFamilyCounselingProduct ? <span className="mt-3 block break-keep text-xs font-black leading-5 text-[#5f4514]">{product.subtitle}</span> : null}
-                        {isFamilyChoiceProduct ? <span className={isSelected ? "mt-3 block border-t border-white/20 pt-3 text-[13px] font-bold leading-5 text-white" : "mt-3 block border-t border-slate-200 pt-3 text-[13px] font-bold leading-5 text-slate-700"}>{isFamilyBasicProduct ? "가족참여형 재범방지교육 + 가족 명의 수료증" : "가족참여형 재범방지교육 + 가족 명의 수료증 + 가족 실천계획서 + 가족 탄원서 작성·예시자료"}{isFamilyPracticeProduct ? <span className={isSelected ? "mt-2 block text-xs font-semibold leading-5 text-blue-100" : "mt-2 block text-xs font-semibold leading-5 text-slate-500"}>가족의 교육 참여뿐 아니라 구체적인 재범방지 지원 노력까지 자료로 준비할 수 있습니다.</span> : null}</span> : null}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ) : null}
-          </article>
-
-          <article className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-2xl sm:p-6">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <p className="hidden text-sm font-semibold text-slate-500 sm:block">구매자 정보</p>
-                <h2 className="text-base font-bold text-slate-950 sm:mt-1 sm:text-2xl">결제자 정보</h2>
-              </div>
-              <span className="w-fit rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 sm:px-3 sm:py-1 sm:text-xs">
-                {isMember ? "회원 결제" : "로그인 필요"}
-              </span>
-            </div>
-
-            <div className="checkout-buyer-grid mt-3 grid gap-2 sm:mt-6 sm:grid-cols-3 sm:gap-4">
-              <label className="block text-xs font-semibold text-slate-600 sm:text-sm sm:text-slate-700">
-                수료증 성명
-                <input
-                  value={buyerName}
-                  readOnly
-                  placeholder="회원정보에 저장된 실명"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-base text-slate-950 outline-none sm:mt-2 sm:h-12 sm:rounded-xl sm:px-3 sm:text-sm"
-                />
-              </label>
-              <label className="block text-xs font-semibold text-slate-600 sm:text-sm sm:text-slate-700">
-                이메일
-                <input
-                  value={buyerEmail}
-                  onChange={(event) => setBuyerEmail(event.target.value)}
-                  placeholder="선택 입력"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-base text-slate-950 outline-none transition focus:border-[#10213f] focus:ring-2 focus:ring-[#10213f]/10 sm:mt-2 sm:h-12 sm:rounded-xl sm:px-3 sm:text-sm"
-                />
-              </label>
-              <label className="block text-xs font-semibold text-slate-600 sm:text-sm sm:text-slate-700">
-                생년월일
-                <input
-                  value={buyerBirthDate}
-                  readOnly
-                  placeholder="YYYY-MM-DD"
-                  className="mt-1 min-h-11 w-full rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-base text-slate-950 outline-none sm:mt-2 sm:h-12 sm:rounded-xl sm:px-3 sm:text-sm"
-                />
-              </label>
-            </div>
-            {!isInitializing && !isMember ? <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-7 text-amber-900"><p className="font-bold">로그인 후 결제할 수 있습니다.</p><Link href={`/login?next=${encodeURIComponent(checkoutLoginReturnHref)}`} className="mt-2 inline-flex font-bold text-[#10213f] underline underline-offset-4">로그인 또는 회원가입하기</Link></div> : null}
-          </article>
-          {selectedIsPrison ? <article id="prison-application-fields" className="scroll-mt-24 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-            <h2 className="text-2xl font-black text-[#173968]">수용자교육 신청 정보</h2>
-            <p className="mb-5 mt-2 break-keep text-sm leading-6 text-slate-700">신청자와 실제 교육생을 구분해서 입력해 주세요. 교정시설에 직접 발송하는 경우 수용시설과 수용번호가 필요합니다.</p>
-            <PrisonApplicationFields value={prisonFields} onChange={(info) => {
-              if (prisonFields.studyCourseId !== info.studyCourseId) {
-                const url = new URL(window.location.href);
-                if (info.studyCourseId) url.searchParams.set("studyCourseId", String(info.studyCourseId));
-                else url.searchParams.delete("studyCourseId");
-                window.history.replaceState(null, "", url.pathname + url.search);
-              }
-              setPrisonFields(info);
-            }} courses={prisonCourses} plan={selectedProduct.planId === "advanced" ? "advanced" : "basic"} />
-          </article> : null}
-          {selectedIsFamily ? <article className="rounded-2xl border-2 border-[#B7C9E5] bg-white p-5 shadow-sm sm:p-6">
-            <p className="text-sm font-black text-[#2457C5]">가족교육 필수정보</p><h2 className="mt-1 text-2xl font-black">실제 가족 수강자 정보</h2><p className="mt-2 break-keep text-sm font-medium leading-6 text-slate-600">결제회원과 실제 가족 수강자, 교육대상자를 구분해 입력합니다. 수료 후에는 명의 보호를 위해 회원이 직접 변경할 수 없습니다.</p>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
-              <label className="text-sm font-bold">가족 수강자 성명<input value={familyStudentName} onChange={e=>setFamilyStudentName(e.target.value)} className="mt-2 h-12 w-full rounded-xl border px-3" placeholder="실명 입력"/></label>
-              <label className="text-sm font-bold">가족 수강자 생년월일<input type="text" inputMode="numeric" autoComplete="bday" maxLength={10} value={familyStudentBirthDate} onChange={e=>setFamilyStudentBirthDate(formatFamilyBirthDateInput(e.target.value))} className="mt-2 h-12 w-full rounded-xl border px-3" placeholder="예: 19900101"/><span className="mt-1.5 block text-xs font-medium text-slate-500">숫자 8자리만 입력하면 날짜 형식으로 자동 변환됩니다.</span></label>
-              <label className="text-sm font-bold">교육대상자 성명<input value={educationTargetName} onChange={e=>setEducationTargetName(e.target.value)} className="mt-2 h-12 w-full rounded-xl border px-3" placeholder="마스킹하지 않은 실명"/><span className="mt-1.5 block text-xs font-medium leading-5 text-slate-500">회원가입 시 등록한 성명이 기본으로 표시됩니다. 실제 교육대상자가 다른 경우 수정할 수 있습니다.</span></label>
-              <label className="text-sm font-bold">교육대상자와의 관계<select value={familyRelation} onChange={e=>setFamilyRelation(e.target.value)} className="mt-2 h-12 w-full rounded-xl border bg-white px-3"><option value="">선택</option>{familyRelations.map(item=><option key={item}>{item}</option>)}</select></label>
-              {familyRelation === "기타" ? <label className="text-sm font-bold sm:col-span-2">관계 직접입력<input value={familyRelationOther} onChange={e=>setFamilyRelationOther(e.target.value)} className="mt-2 h-12 w-full rounded-xl border px-3"/></label> : null}
-            </div>
-          </article> : null}
-        </section>
-
-        <aside className="lg:sticky lg:top-6 lg:self-start">
-          <section className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:rounded-2xl sm:p-6">
-            <h2 className="hidden text-xl font-black leading-snug text-slate-950 sm:block sm:text-2xl">결제하기</h2>
-            <div className="mt-3 rounded-lg border border-[#B7C9E5] bg-[#F5F8FC] px-3 py-2.5 sm:mt-4 sm:rounded-xl sm:px-4 sm:py-3">
-              <p className="text-[11px] font-black text-[#2457C5] sm:text-xs">선택한 수강권</p>
-              <div className="mt-1 flex items-center justify-between gap-3">
-                <p className="min-w-0 break-keep text-sm font-black leading-5 text-slate-950 sm:text-base">{selectedProduct.title}</p>
-                <strong className="shrink-0 text-base font-black text-[#10213f] sm:text-lg">{formatKrw(selectedProduct.price)}</strong>
-              </div>
-            </div>
-
-            <div className="mt-4 sm:mt-5">
-              <div>
-                <p className="hidden text-sm font-semibold text-slate-500 sm:block">결제수단</p>
-                <h3 className="text-base font-black leading-tight text-slate-950 sm:mt-1 sm:text-xl">결제수단 선택</h3>
-              </div>
-              <div className="mt-2 grid gap-2 sm:mt-4 sm:grid-cols-2 sm:gap-3 lg:grid-cols-1">
-                {paymentMethodOptions.map((option) => {
-                  const isSelected = selectedPaymentMethod === option.id;
-                  const isUnavailable = option.id === "kakaopay" && !paymentConfig.kakaoPayChannelKey;
-                  return (
-                    <button
-                      key={option.id}
-                      type="button"
-                      onClick={() => { if (!isUnavailable) setSelectedPaymentMethod(option.id); }}
-                      disabled={isUnavailable || isSubmitting}
-                      className={paymentMethodButtonClass(isSelected, isUnavailable)}
-                      aria-pressed={isSelected}
-                    >
-                      {paymentMethodIcon(option.id)}
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-black text-slate-950 sm:text-lg">{option.label}</span>
-                        <span className="mt-0.5 block whitespace-pre-line text-[11px] font-semibold leading-4 text-slate-500 sm:mt-1.5 sm:text-sm sm:leading-5">{isUnavailable ? "채널키 설정 필요" : option.description}</span>
+        <div className={styles.orderGrid}>
+          <div className={styles.stack}>
+            <section className={styles.card} aria-labelledby="order-course">
+              <h2 id="order-course">신청할 교육</h2>
+              <p>{selectedCategory?.title}</p>
+              <fieldset disabled={isSubmitting}>
+                <legend className={styles.srOnly}>과정 고르기</legend>
+                <div className={styles.choices}>
+                  {selectedCategory?.products.map((product) => (
+                    <label key={product.id} className={styles.choice} data-checkout-product-choice="true">
+                      <input type="radio" name="checkout-product" value={product.id} checked={selectedProduct.id === product.id} onChange={() => handleCheckoutProductSelect(product.id)} />
+                      <span className={styles.choiceBody}>
+                        <span className={styles.choiceHead}><span>{productShortTitle(product)}</span> <span>{won(product.price)}</span></span>
+                        {product.planId === "family-counseling" && product.subtitle ? <span className={styles.choiceNote}>{product.subtitle}</span> : null}
+                        {product.planId === "family-basic" ? <span className={styles.choiceNote}>가족참여형 재범방지교육, 가족 명의 수료증</span> : null}
+                        {product.planId === "family-practice" ? <span className={styles.choiceNote}>가족참여형 재범방지교육, 가족 명의 수료증, 가족 실천계획서, 가족 탄원서 작성·예시자료</span> : null}
                       </span>
-                      <span className={paymentMethodIndicatorClass(isSelected)} />
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+              {!prisonOnly ? (
+                <label className={styles.section} style={{ display: "block" }}>
+                  <span className={styles.label}>다른 사건 교육으로 바꾸기</span>
+                  <select className={styles.input} value={selectedCategoryId} disabled={isSubmitting} data-checkout-course-choice="true" onChange={(event) => handleCheckoutCategorySelect(event.target.value)}>
+                    {applicationCourseCategories.map((category) => <option key={category.id} value={category.id} disabled={category.status !== "available"}>{category.title}{category.status !== "available" ? " (준비중)" : ""}</option>)}
+                  </select>
+                </label>
+              ) : null}
+            </section>
 
-            <dl className="mt-5 hidden space-y-4 border-b border-slate-200 pb-5 sm:block">
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-sm font-semibold text-slate-500">상품명</dt>
-                <dd className="text-right text-sm font-bold text-slate-950">{selectedPaymentOrderName}</dd>
+            {selectedIsPrison ? <section id="prison-application-fields" className={styles.card}>
+              <h2>수용자교육 신청 정보</h2>
+              <p className={styles.lead}>신청자와 실제 교육생을 구분해서 입력해 주세요. 교정시설에 직접 발송하는 경우 수용시설과 수용번호가 필요합니다.</p>
+              <PrisonApplicationFields value={prisonFields} onChange={(info) => {
+                if (prisonFields.studyCourseId !== info.studyCourseId) {
+                  const url = new URL(window.location.href);
+                  if (info.studyCourseId) url.searchParams.set("studyCourseId", String(info.studyCourseId));
+                  else url.searchParams.delete("studyCourseId");
+                  window.history.replaceState(null, "", url.pathname + url.search);
+                }
+                setPrisonFields(info);
+              }} courses={prisonCourses} plan={selectedProduct.planId === "advanced" ? "advanced" : "basic"} />
+            </section> : null}
+
+            {selectedIsFamily ? <section className={styles.card} id="family-fields" aria-labelledby="family-title">
+              <h2 id="family-title">교육을 들을 가족 정보</h2>
+              <p className={styles.lead}>수료 후에는 명의 보호를 위해 회원이 직접 바꿀 수 없습니다.</p>
+              <div className={styles.fields}>
+                <label><span className={styles.label}>가족 수강자 이름</span><input className={styles.input} value={familyStudentName} onChange={(event) => setFamilyStudentName(event.target.value)} placeholder="홍길동" /></label>
+                <label><span className={styles.label}>가족 수강자 생년월일 8자리</span><input className={styles.input} type="text" inputMode="numeric" maxLength={10} value={familyStudentBirthDate} onChange={(event) => setFamilyStudentBirthDate(formatFamilyBirthDateInput(event.target.value))} placeholder="19900101" /></label>
+                <label><span className={styles.label}>교육대상자 이름</span><input className={styles.input} value={educationTargetName} onChange={(event) => setEducationTargetName(event.target.value)} placeholder="홍길동" /><span className={styles.hint} style={{ display: "block" }}>회원 이름이 먼저 들어가 있습니다. 실제 교육대상자가 다르면 고쳐 주세요.</span></label>
+                <label><span className={styles.label}>교육대상자와의 관계</span><select className={styles.input} value={familyRelation} onChange={(event) => setFamilyRelation(event.target.value)}><option value="">선택</option>{familyRelations.map((item) => <option key={item}>{item}</option>)}</select></label>
+                {familyRelation === "기타" ? <label><span className={styles.label}>관계를 직접 적어 주세요</span><input className={styles.input} value={familyRelationOther} onChange={(event) => setFamilyRelationOther(event.target.value)} /></label> : null}
               </div>
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-sm font-semibold text-slate-500">결제수단</dt>
-                <dd className="text-sm font-bold text-slate-950">{paymentMethodLabels[selectedPaymentMethod]}</dd>
-              </div>
-              <div className="flex items-start justify-between gap-4">
-                <dt className="text-sm font-semibold text-slate-500">{selectedIsPrison ? "교육 방식" : "수강기간"}</dt>
-                <dd className="text-sm font-bold text-slate-950">{selectedIsPrison ? "전문교재 기반 서면교육" : `결제일로부터 ${duiPreventionCourseProduct.durationDays}일`}</dd>
-              </div>
+            </section> : null}
+
+            <section className={styles.card} aria-labelledby="order-method">
+              <h2 id="order-method">결제 방법</h2>
+              <fieldset disabled={isSubmitting}>
+                <legend className={styles.srOnly}>결제 방법 고르기</legend>
+                <div className={styles.choices}>
+                  {paymentMethodOptions.map((option) => (
+                    <label key={option.id} className={styles.choice}>
+                      <input type="radio" name="checkout-method" value={option.id} checked={selectedPaymentMethod === option.id} onChange={() => choosePaymentMethod(option.id)} />
+                      <span className={styles.choiceBody}>
+                        <span className={styles.choiceHead}>{option.label}</span>
+                        <span className={styles.choiceNote}>{option.description}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              </fieldset>
+            </section>
+          </div>
+
+          <section className={styles.card} aria-labelledby="order-summary">
+            <h2 id="order-summary">주문 내용</h2>
+            <dl className={styles.facts}>
+              <div><dt>교육</dt><dd>{selectedCategory?.title}</dd></div>
+              <div><dt>과정</dt><dd>{productShortTitle(selectedProduct)}</dd></div>
+              <div><dt>{selectedIsPrison ? "교육 방식" : "수강기간"}</dt><dd>{selectedIsPrison ? "전문교재 기반 서면교육" : `결제일부터 ${duiPreventionCourseProduct.durationDays}일`}</dd></div>
             </dl>
 
-            <div className="mt-5 hidden items-end justify-between gap-3 sm:flex">
-              <span className="text-base font-bold text-slate-700">결제금액</span>
-              <div className="text-right"><strong className="block text-2xl font-bold text-[#10213f] sm:text-3xl">{formatKrw(selectedProduct.price)}</strong></div>
+            <div className={styles.section}>
+              <h3>받는 자료</h3>
+              <ul className={styles.materials}>
+                {materials.map((item) => <li key={item.label}><span>{item.label}</span>{item.written ? <span className={styles.tag}>직접 쓰는 서류</span> : null}</li>)}
+              </ul>
+              {!selectedIsPrison ? <p className={styles.hint}>계획서와 서약서 등 직접 쓰는 서류는 결제 후 바로 쓰고 뽑을 수 있습니다. 수료증은 강의를 모두 들으면 나옵니다.</p> : null}
+              {selectedIsCounseling ? <><p className={styles.hint}>{counselingNoticeText}</p><p className={styles.hint}>{counselingEvaluationNoticeText}</p></> : null}
             </div>
-            <div
-              ref={agreementsRef}
-              data-required-agreements="true"
-              aria-label="필수 동의 항목"
-              aria-live="polite"
-              className={`mt-4 scroll-m-28 space-y-2 rounded-2xl transition sm:mt-6 sm:space-y-3 ${showAgreementAttention ? "-mx-2 border-2 border-red-400 bg-red-50/70 p-2 shadow-[0_0_0_4px_rgba(248,113,113,0.14)]" : ""}`}
-            >
-              {showAgreementAttention ? <p className="px-1 pb-1 text-sm font-black text-red-700">필수 동의 항목을 체크해 주세요.</p> : null}
-              <MobileAgreement id="mobile-order-notice" checked={orderNoticeChecked} onChange={setOrderNoticeChecked} title={selectedIsPrison ? "[필수] 상품·금액·서면교육 방식 확인" : "[필수] 상품·금액·수강기간 확인"}>
-                {checkoutDisplayTitle}, 결제금액, {selectedIsPrison ? "서면교육 방식" : "수강기간"}을 확인했습니다.
-              </MobileAgreement>
-              <MobileAgreement id="mobile-refund-notice" checked={refundNoticeChecked} onChange={setRefundNoticeChecked} title="[필수] 환불 및 서비스 제공기준 확인">
-                {selectedIsPrison ? "교재 발송 및 반송 여부와 실제 제공된 서비스에 따라 환불금액이 달라질 수 있습니다." : "강의 수강을 시작한 이후에는 실제 제공된 교육서비스 부분을 반영하여 환불금액이 산정됩니다. 교육과정을 모두 수료하고 수료증·이수증 또는 과정에 포함된 제공서류를 발급·다운로드·출력한 경우 해당 교육서비스 및 결과물이 모두 제공된 것으로 보아 해당 교육서비스 부분은 환불되지 않는 것을 원칙으로 합니다. 상담 또는 맞춤형 자료가 포함된 과정은 각 서비스의 실제 제공 여부에 따라 환불범위가 달라질 수 있습니다."} 자세한 내용은 <Link href="/refund-policy" target="_blank" className="font-bold text-[#10213f] underline underline-offset-4">환불규정 보기</Link>에서 확인해 주세요.
-              </MobileAgreement>
-              {selectedIsCounseling ? <MobileAgreement id="mobile-sensitive-info" checked={sensitiveInfoChecked} onChange={setSensitiveInfoChecked} title="[필수] 민감정보 수집·이용 동의" accent>상담서비스 제공 과정에서 건강상태, 정신건강 관련 정보, 성생활 등 민감정보가 포함될 수 있습니다. 상담서비스 제공, 상담내용 확인 및 신청한 상담 관련 자료 작성을 위해 상담 과정에서 제공하는 서비스상 필요한 민감정보를 수집·이용하며, 서비스 완료 후 3년 또는 관계 법령상 보존기간까지 보유합니다. 동의를 거부할 수 있으나 해당 정보가 반드시 필요한 상담 또는 관련 자료 작성 서비스 이용이 제한될 수 있습니다.<span className="mt-2 block font-bold">위 민감정보의 수집·이용에 동의합니다.</span></MobileAgreement> : null}
-              <div className="checkout-policy-links grid grid-cols-3 gap-1.5 sm:gap-2">
-                <Link href="/terms" className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold leading-5 text-[#10213f] shadow-sm transition hover:border-[#10213f] hover:bg-slate-50 md:min-h-11 md:rounded-xl md:px-3 md:py-2 md:text-sm md:leading-6">이용약관 보기</Link>
-                <Link href="/privacy-policy" className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold leading-5 text-[#10213f] shadow-sm transition hover:border-[#10213f] hover:bg-slate-50 md:min-h-11 md:rounded-xl md:px-3 md:py-2 md:text-sm md:leading-6">개인정보처리방침 보기</Link>
-                <Link href="/refund-policy" className="min-h-9 rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-center text-xs font-bold leading-5 text-[#10213f] shadow-sm transition hover:border-[#10213f] hover:bg-slate-50 md:min-h-11 md:rounded-xl md:px-3 md:py-2 md:text-sm md:leading-6">환불규정 보기</Link>
+
+            <div className={styles.section}>
+              <h3>{selectedIsPrison ? "회원 정보" : "수료증에 들어가는 정보"}</h3>
+              {isInitializing ? <p role="status" className={styles.small}>회원정보를 불러오는 중입니다.</p> : null}
+              {isMember && !needsName ? (
+                <>
+                  <div className={styles.identityRow}><span><span className={styles.identityLabel}>이름</span> <strong>{buyerName}</strong></span></div>
+                  <p className={styles.small}>이름이 틀리면 <a className={styles.link} href={siteInfo.supportPhoneHref}>{siteInfo.supportPhone}</a>로 알려 주세요.</p>
+                </>
+              ) : null}
+              {needsName ? (
+                <div className={styles.fields}>
+                  <div>
+                    <label htmlFor="checkout-name" className={styles.label}>이름</label>
+                    <input id="checkout-name" className={styles.input} value={typedName} autoComplete="name" placeholder="홍길동" aria-invalid={Boolean(identityErrors.name)} aria-describedby={identityErrors.name ? "checkout-name-error" : undefined} onChange={(event) => { setTypedName(event.target.value); setIdentityErrors((current) => ({ ...current, name: undefined })); }} />
+                    {identityErrors.name ? <p id="checkout-name-error" role="alert" className={styles.fieldError}>{identityErrors.name}</p> : null}
+                  </div>
+                </div>
+              ) : null}
+              {needsBirthDate ? (
+                <div className={styles.fields}>
+                  <div>
+                    <label htmlFor="checkout-birth-date" className={styles.label}>생년월일 8자리</label>
+                    <input id="checkout-birth-date" className={styles.input} value={typedBirthDate} inputMode="numeric" maxLength={10} autoComplete="bday" placeholder="19900101" aria-invalid={Boolean(identityErrors.birthDate)} aria-describedby={identityErrors.birthDate ? "checkout-birth-date-error" : undefined} onChange={(event) => { setTypedBirthDate(formatBirthDateInput(event.target.value)); setIdentityErrors((current) => ({ ...current, birthDate: undefined })); }} />
+                    {identityErrors.birthDate ? <p id="checkout-birth-date-error" role="alert" className={styles.fieldError}>{identityErrors.birthDate}</p> : null}
+                  </div>
+                </div>
+              ) : null}
+              {isMember && !needsBirthDate && memberUser ? <BirthDateEditor user={memberUser} value={buyerBirthDate} disabled={isSubmitting} onSaved={setBuyerBirthDate} /> : null}
+              {!isInitializing && !isMember ? <p>로그인 후 결제할 수 있습니다. <Link href={`/login?next=${encodeURIComponent(checkoutLoginReturnHref)}`} className={styles.link}>로그인 또는 회원가입하기</Link></p> : null}
+            </div>
+
+            <p className={styles.total} aria-live="polite"><span>결제 금액</span> <strong className={styles.price}>{won(selectedProduct.price)}</strong></p>
+
+            <div data-required-agreements="true" className={styles.section}>
+              <div className={styles.agreements} data-invalid={showAgreementAttention}>
+                <label className={`${styles.checkRow} ${styles.checkAll}`}>
+                  <input id="checkout-agree-all" type="checkbox" checked={agreedToAll} onChange={(event) => chooseAll(event.target.checked)} />
+                  <span>모두 확인하고 동의합니다</span>
+                </label>
+                <details>
+                  <summary>동의 내용 보기 (필수 2가지)</summary>
+                  <p><strong>[필수] {selectedIsPrison ? "상품·금액·서면교육 방식 확인" : "상품·금액·수강기간 확인"}</strong><br />{checkoutDisplayTitle}, 결제금액, {selectedIsPrison ? "서면교육 방식" : "수강기간"}을 확인했습니다.</p>
+                  <p><strong>[필수] 환불 및 서비스 제공기준 확인</strong><br />{selectedIsPrison ? "교재 발송 및 반송 여부와 실제 제공된 서비스에 따라 환불금액이 달라질 수 있습니다." : "강의 수강을 시작한 이후에는 실제 제공된 교육서비스 부분을 반영하여 환불금액이 산정됩니다. 교육과정을 모두 수료하고 수료증·이수증 또는 과정에 포함된 제공서류를 발급·다운로드·출력한 경우 해당 교육서비스 및 결과물이 모두 제공된 것으로 보아 해당 교육서비스 부분은 환불되지 않는 것을 원칙으로 합니다. 상담 또는 맞춤형 자료가 포함된 과정은 각 서비스의 실제 제공 여부에 따라 환불범위가 달라질 수 있습니다."}</p>
+                  <p><Link href="/refund-policy" target="_blank" className={styles.link}>환불규정</Link>, <Link href="/terms" target="_blank" className={styles.link}>이용약관</Link>, <Link href="/privacy-policy" target="_blank" className={styles.link}>개인정보처리방침</Link></p>
+                </details>
+                {selectedIsCounseling ? <>
+                  <label className={styles.checkRow}>
+                    <input id="mobile-sensitive-info" type="checkbox" checked={sensitiveInfoChecked} onChange={(event) => setSensitiveInfoChecked(event.target.checked)} />
+                    <span>[필수] 민감정보 수집·이용 동의</span>
+                  </label>
+                  <details><summary>내용 펼쳐보기</summary><p>상담서비스 제공 과정에서 건강상태, 정신건강 관련 정보, 성생활 등 민감정보가 포함될 수 있습니다. 상담서비스 제공, 상담내용 확인 및 신청한 상담 관련 자료 작성을 위해 상담 과정에서 제공하는 서비스상 필요한 민감정보를 수집·이용하며, 서비스 완료 후 3년 또는 관계 법령상 보존기간까지 보유합니다. 동의를 거부할 수 있으나 해당 정보가 반드시 필요한 상담 또는 관련 자료 작성 서비스 이용이 제한될 수 있습니다.</p><p><strong>위 민감정보의 수집·이용에 동의합니다.</strong></p></details>
+                </> : null}
               </div>
+              {showAgreementAttention ? <p role="alert" className={styles.fieldError}>필수 동의 항목을 체크해 주세요.</p> : null}
             </div>
 
-            {error ? <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700">{error}</p> : null}
-            {isInitializing ? <p className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm text-slate-500">주문서를 준비하는 중입니다...</p> : null}
-            {!isInitializing && !isMember ? <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">로그인 및 회원가입 후 결제를 진행할 수 있습니다.</p> : null}
-            {!isInitializing && !selectedCategoryAvailable ? <p className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900">준비중인 과정은 아직 결제할 수 없습니다.</p> : null}
-            {!isInitializing && !hasPaymentConfig ? <p className="mt-4 rounded-xl border border-red-200 bg-red-50 p-4 text-sm leading-6 text-red-700">결제 설정 확인이 필요합니다. 잠시 후 다시 시도해 주세요.</p> : null}
-            {hasActiveEnrollment ? <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm leading-7 text-emerald-900"><p className="font-bold">이미 결제 완료된 수강권이 있습니다.</p><p>중복 결제를 막기 위해 결제 버튼을 비활성화했습니다.</p><div className="mt-3 flex flex-wrap gap-2"><Link href="/course-room/?v=202607161010" className={buttonClass("primary", "sm", "rounded-full px-4 font-bold")}>강의실로 이동</Link><Link href="/certificate" className={buttonClass("secondary", "sm", "rounded-full px-4 font-bold")}>수료증 출력</Link></div></div> : null}
+            {error && !showAgreementAttention ? <p role="alert" className={styles.errorBox}>{error}</p> : null}
+            {!isInitializing && !selectedCategoryAvailable ? <p className={styles.noticeBox}>준비중인 과정은 아직 결제할 수 없습니다.</p> : null}
+            {!isInitializing && !hasPaymentConfig ? <p role="alert" className={styles.errorBox}>결제 설정 확인이 필요합니다. 잠시 후 다시 시도해 주세요.</p> : null}
+            {hasActiveEnrollment ? <div className={styles.noticeBox}><strong>이미 결제한 교육입니다.</strong> 두 번 결제되지 않게 버튼을 막아 두었습니다.<div className={styles.buttonPair}><Link href="/course-room/?v=202607161010" className={styles.blueButton}>강의실로 가기</Link><Link href="/certificate" className={styles.smallButton}>수료증 출력</Link></div></div> : null}
 
-            <button type="button" onClick={handleCheckoutPaymentClick} disabled={paymentButtonDisabled} className={buttonClass("primary", "lg", "mt-5 hidden w-full rounded-xl font-bold disabled:opacity-100 lg:flex")}>
-              {checkoutButtonLabel}
-            </button>
-
-            <div className="mt-4 rounded-xl border border-[#d3b271] bg-[#fffaf0] p-4 text-xs font-semibold leading-6 text-slate-700 sm:text-sm sm:leading-7">
-              <p className="break-keep font-black text-[#5f4514]">결제에 어려움이 있으신 경우 고객센터({siteInfo.supportPhone}, {siteInfo.supportHours.replace(/\s*\(.*\)$/, "")})로 문의해 주세요.</p>
-              {selectedIsCounseling ? <><p className="mt-2 break-keep">{counselingNoticeText}</p><p className="mt-1 break-keep">{counselingEvaluationNoticeText}</p></> : null}
+            <div className={styles.fixedBar}>
+              <button type="button" onClick={handleCheckoutPaymentClick} disabled={paymentButtonDisabled} className={styles.yellowButton}>{checkoutButtonLabel}</button>
+              {isSubmitting ? <p role="status" className={styles.hint}>결제창이 열리기까지 10초쯤 걸릴 수 있어요. 화면을 닫지 말고 기다려 주세요.</p> : null}
             </div>
-
-            {isSubmitting ? (
-              <div className="mt-4 rounded-xl border border-[#d3b271]/60 bg-[#fffaf0] p-4 text-sm leading-6 text-[#5f4514]">
-                <p className="font-extrabold text-[#10213f]">결제창을 불러오고 있습니다.</p>
-                <p className="mt-1">
-                  결제창이 열리기까지 약 10초 정도 소요될 수 있습니다. 현재 화면을 닫거나 결제 버튼을 다시 누르지 말고 잠시만 기다려 주세요.
-                </p>
-              </div>
-            ) : null}
-
-            <div className="mt-4 space-y-1 text-center text-xs font-medium leading-5 text-slate-500">
-              <p>결제 완료 후 즉시 수강을 시작할 수 있습니다.</p>
-              <p>결제 후 강의 수강 여부와 관계없이 과정에 포함된 출력서류를 이용할 수 있습니다.</p>
-            </div>
+            <p className={styles.hint}>결제가 어려우면 <a className={styles.link} href={siteInfo.supportPhoneHref}>{siteInfo.supportPhone}</a>로 전화해 주세요.<br />{siteInfo.supportHours}</p>
           </section>
-        </aside>
+        </div>
       </div>
-
 
       {upsellModalOpen && upsellProduct ? (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 sm:items-center sm:px-6 sm:py-6" role="dialog" aria-modal="true" aria-labelledby="checkout-upsell-title">
           <div className="flex max-h-[85dvh] w-full max-w-3xl flex-col overflow-hidden rounded-t-2xl border border-slate-200 bg-white shadow-[0_24px_80px_rgba(15,23,42,0.30)] sm:max-h-[min(820px,calc(100vh-3rem))] sm:rounded-2xl">
             <div className="flex items-start gap-4 border-b border-slate-200 px-4 py-4 sm:px-7 sm:py-5">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-black tracking-wide text-[#2457C5]">결제 전 과정 안내</p>
+                <p className="text-[15px] font-black tracking-wide text-[#2457C5]">결제 전 과정 안내</p>
                 <h2 id="checkout-upsell-title" className="mt-1 break-keep text-xl font-black leading-[1.35] text-slate-950 sm:text-2xl">
                   {isCounselingUpsell ? "교육 이수를 넘어, 진지한 반성과 변화의 노력을 더욱 깊이 있게 전달하세요." : "반성과 재범방지를 위한 노력, 더욱 충실한 양형자료로 준비하세요."}
                 </h2>
               </div>
-              <button type="button" onClick={handleContinueCurrentCheckout} disabled={isSubmitting} aria-label="추천 안내를 닫고 기존 과정으로 결제하기" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 disabled:opacity-60">×</button>
+              <button type="button" onClick={handleContinueCurrentCheckout} disabled={isSubmitting} aria-label="추천 안내를 닫고 기존 과정으로 결제하기" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 disabled:opacity-60">×</button>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-sm leading-6 text-slate-700 sm:px-7 sm:py-6 sm:text-base sm:leading-7">
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-base leading-6 text-slate-700 sm:px-7 sm:py-6 sm:text-base sm:leading-7">
               <div className="sm:hidden">
                 <p className="break-keep">{isCounselingUpsell ? "수사기관·공소청·법원 등에 자신의 반성과 재범방지 노력을 전달할 때에는 교육 이수뿐만 아니라, 행동을 돌아보고 변화를 실천하는 과정도 중요합니다." : "수사기관·공소청·법원 등에 진지한 반성과 재범방지 의지를 전달하려면, 실제로 어떤 노력을 했는지 구체적인 자료로 보여주는 것이 중요합니다."}</p>
                 <h3 className="mt-4 font-black text-slate-950">{isCounselingUpsell ? "심리상담 종합과정 추가 구성" : "심화이수과정 추가 구성"}</h3>
@@ -1036,33 +898,20 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
               </div>
 
               <div className="mt-5 flex items-center justify-between gap-3 rounded-xl border border-[#d3b271] bg-[#fffaf0] px-4 py-3">
-                <div><p className="text-xs font-bold text-slate-500">추천 과정 결제금액</p><p className="font-black text-[#10213f]">{upsellProduct.title}</p></div>
-                <div className="text-right"><strong className="block text-xl font-black text-[#10213f]">{formatKrw(upsellProduct.price)}</strong><span className="text-xs font-bold text-[#7a5b1b]">기존 대비 +{formatKrw(upsellProduct.price - selectedProduct.price)}</span></div>
+                <div><p className="text-[15px] font-bold text-slate-500">추천 과정 결제금액</p><p className="font-black text-[#10213f]">{upsellProduct.title}</p></div>
+                <div className="text-right"><strong className="block text-xl font-black text-[#10213f]">{formatKrw(upsellProduct.price)}</strong><span className="text-[15px] font-bold text-[#7a5b1b]">기존 대비 +{formatKrw(upsellProduct.price - selectedProduct.price)}</span></div>
               </div>
-              <p className="mt-4 break-keep text-[11px] leading-5 text-slate-500 sm:text-xs">※ 교육 및 상담 관련 자료는 특정한 수사·재판 결과나 양형상 유리한 판단을 보장하지 않습니다. 심리상담의견서와 기관탄원서는 상담 및 내용 검토 완료 후 제공됩니다.</p>
+              <p className="mt-4 break-keep text-[15px] leading-5 text-slate-500 sm:text-[15px]">※ 교육 및 상담 관련 자료는 특정한 수사·재판 결과나 양형상 유리한 판단을 보장하지 않습니다. 심리상담의견서와 기관탄원서는 상담 및 내용 검토 완료 후 제공됩니다.</p>
             </div>
 
             <div className="grid shrink-0 gap-2 border-t border-slate-200 bg-slate-50 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3 sm:grid-cols-2 sm:px-7 sm:py-5">
-              <button type="button" onClick={handleSelectUpsellCheckout} disabled={isSubmitting} className={buttonClass("primary", "md", "min-h-12 rounded-xl px-3 text-sm font-black disabled:opacity-60 sm:order-2")}>{upsellProduct.title}으로 변경 · {formatKrw(upsellProduct.price)}</button>
-              <button type="button" onClick={handleContinueCurrentCheckout} disabled={isSubmitting} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-sm font-black text-[#10213f] shadow-sm transition hover:border-[#10213f] disabled:opacity-60 sm:order-1">{selectedProduct.title} 유지 · {formatKrw(selectedProduct.price)}</button>
+              <button type="button" onClick={handleSelectUpsellCheckout} disabled={isSubmitting} className={buttonClass("primary", "md", "min-h-12 rounded-xl px-3 text-base font-black disabled:opacity-60 sm:order-2")}>{upsellProduct.title}으로 변경 · {formatKrw(upsellProduct.price)}</button>
+              <button type="button" onClick={handleContinueCurrentCheckout} disabled={isSubmitting} className="inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-base font-black text-[#10213f] shadow-sm transition hover:border-[#10213f] disabled:opacity-60 sm:order-1">{selectedProduct.title} 유지 · {formatKrw(selectedProduct.price)}</button>
             </div>
           </div>
         </div>
       ) : null}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200 bg-white/95 px-4 pb-[calc(0.75rem+env(safe-area-inset-bottom))] pt-3 shadow-[0_-12px_30px_rgba(15,23,42,0.14)] backdrop-blur lg:hidden">
-        <div className="mx-auto max-w-md">
-          <div className="flex items-center gap-3">
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-black text-slate-600">{selectedProduct.title}</p>
-              <p className="mt-0.5 text-lg font-black text-[#10213f]">{formatKrw(selectedProduct.price)}</p>
-            </div>
-            <button type="button" onClick={handleCheckoutPaymentClick} disabled={mobilePaymentButtonDisabled} className={buttonClass("primary", "md", "min-h-12 shrink-0 rounded-xl px-4 font-black disabled:opacity-100")}>
-              {hasActiveEnrollment ? "결제완료" : isSubmitting ? "진행 중" : !familyInfoReady ? "가족정보 확인 후 결제" : !orderNoticeChecked || !refundNoticeChecked || (selectedIsCounseling && !sensitiveInfoChecked) ? "필수동의 확인 후 결제" : "바로 결제"}
-            </button>
-          </div>
-        </div>
-      </div>
     </main>
   );
 }

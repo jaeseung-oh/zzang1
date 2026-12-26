@@ -1,9 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { buttonClass } from "@/app/components/ui/button-styles";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type ReactNode } from "react";
 import {
   createUserWithEmailAndPassword,
   EmailAuthProvider,
@@ -29,6 +28,11 @@ import { trackNaverSignup } from "@/lib/analytics/naver";
 import { policyVersions } from "@/lib/legal/policy-versions";
 import NaverLoginButton from "@/app/components/naver-login-button";
 import AccountWithdrawal from "@/app/components/account-withdrawal";
+import BirthDateEditor from "@/app/components/flow/birth-date-editor";
+import FlowSteps from "@/app/components/flow/flow-steps";
+import styles from "@/app/components/flow/flow.module.css";
+import { BIRTH_DATE_ERROR } from "@/lib/birth-date";
+import { siteInfo } from "@/lib/site-info";
 import {
   formatApplicationKrw,
   getApplicationCategory,
@@ -36,103 +40,12 @@ import {
 } from "@/lib/course/application-products";
 
 type AuthMode = "signup" | "login";
-const modeCopy = {
-  signup: {
-    eyebrow: "Member Registration",
-    title: "수강 시작 전, 출력문서에 들어갈 정보를 정확히 등록해 주세요",
-    intro:
-      "실명과 생년월일은 수료증과 제공 자료 등 출력문서에 들어가는 정보입니다. 가입 후 결제와 발급 과정에서는 이 정보가 그대로 사용됩니다.",
-    benefits: [
-      "등록 정보는 출력문서에 그대로 사용됩니다.",
-      "회원가입 후 바로 강의실 이용이 가능합니다.",
-      "이름과 생년월일은 정확하게 입력해 주세요.",
-    ],
-    submitLabel: "회원가입",
-    helperTitle: "등록 안내",
-    helperBody: "출력문서에 들어갈 이름과 생년월일을 정확히 입력하면 결제와 발급 흐름으로 이어집니다.",
-  },
-  login: {
-    eyebrow: "Member Login",
-    title: "로그인 후 바로 강의실과 수료증 발급 흐름을 이용할 수 있습니다",
-    intro:
-      "이미 가입한 회원은 로그인 후 강의실, 내 수강현황, 수료증 발급 화면으로 이동할 수 있습니다.",
-    benefits: [
-      "로그인 후 즉시 수강을 시작할 수 있습니다.",
-      "저장된 정보로 수료증 발급 흐름이 연결됩니다.",
-      "이름과 생년월일은 정확하게 입력해 주세요.",
-    ],
-    submitLabel: "로그인",
-    helperTitle: "이용 안내",
-    helperBody: "로그인한 계정은 강의실 입장과 수료증 발급 흐름을 바로 이용할 수 있습니다.",
-  },
-} as const;
-
+type Field = "realName" | "dateOfBirth" | "phoneNumber" | "email" | "password" | "agreements";
+type FieldErrors = Partial<Record<Field, string>>;
+class FieldError extends Error {
+  constructor(public field: Field, message: string) { super(message); }
+}
 const mainPath = "/";
-const signupDefaultMessage = "필수 정보 등록 후 바로 회원가입을 진행할 수 있습니다.";
-
-// The intro renders in the PC column and again in the mobile column (one is hidden by CSS),
-// so only the PC copy is the page's H1; the others use H2 with identical styling.
-function AuthPromotionIntro({ heading: Heading = "h2" }: { heading?: "h1" | "h2" }) {
-  return (
-    <div>
-      <Link href="/" className="text-xs font-extrabold uppercase tracking-[0.12em] text-[#173968]">RESET EDU CENTER</Link>
-      <Heading className="mt-4 break-keep tracking-[-0.035em] text-[#102A43]">
-        <span className="block text-[27px] font-extrabold leading-[1.3] lg:text-[37px] lg:leading-[1.24]">수료증은 한 장.</span>
-        <span className="mt-1 block text-[27px] font-extrabold leading-[1.3] text-[#173968] lg:text-[37px] lg:leading-[1.24]">재범방지 노력은 그 이상.</span>
-      </Heading>
-      <p className="mt-5 break-keep text-[15px] font-bold leading-6 text-[#334155] lg:text-[18px] lg:leading-[1.5]">
-        <strong className="font-extrabold text-[#173968]">양형자료</strong>, 단순한 교육이수 기록에서 끝내지 마세요.
-      </p>
-      <p className="mt-3 max-w-[500px] break-keep text-sm font-medium leading-[1.65] text-[#475569] lg:text-[15px] lg:leading-[1.7]">
-        리셋재범방지교육센터는 사건유형별 재범방지교육부터 <strong className="font-bold text-[#173968]">재발방지계획서</strong>, <strong className="font-bold text-[#173968]">실천계획서</strong>, <strong className="font-bold text-[#173968]">서약서</strong>까지 제공합니다. 실제 교육이수 사실과 재범방지를 위한 구체적인 계획을 <strong className="font-bold text-[#173968]">양형자료</strong>로 준비할 수 있습니다.
-      </p>
-    </div>
-  );
-}
-
-const promotionPoints = [
-  {
-    number: "01",
-    title: "수료증만 제공하지 않습니다.",
-    body: <><strong className="font-bold text-[#173968]">교육 수료증에 더해 재발방지계획서·실천계획서·재범방지 서약서</strong>까지. 작성 예시문과 참고자료를 제공하여 본인의 상황에 맞는 양형자료를 준비할 수 있습니다.</>,
-  },
-  {
-    number: "02",
-    title: "교육이수의 깊이가 다릅니다.",
-    body: <>심화이수과정에서는 <strong className="font-bold text-[#173968]">인지행동기반 재범방지교육 이수증·준법의식교육 수료증</strong>과 <strong className="font-bold text-[#173968]">교육이수 상세내역서</strong>까지 추가로 제공합니다.</>,
-  },
-  {
-    number: "03",
-    title: "필요한 경우, 전문가의 의견까지 담습니다.",
-    body: <>심리상담 종합과정에서는 실제 개별 상담을 진행하고, 상담내용을 토대로 <strong className="font-bold text-[#173968]">맞춤형 심리상담의견서와 기관탄원서</strong>를 작성합니다.</>,
-  },
-] as const;
-
-function AuthPromotionDetails({ documentHref }: { documentHref: string }) {
-  return (
-    <div>
-      <ol className="divide-y divide-[#E2E8F0] border-y border-[#E2E8F0]">
-        {promotionPoints.map((point) => (
-          <li key={point.number} className="grid grid-cols-[32px_minmax(0,1fr)] gap-3 py-4 lg:grid-cols-[36px_minmax(0,1fr)] lg:gap-4 lg:py-[18px]">
-            <span className="pt-0.5 text-xs font-extrabold text-[#176B68] lg:text-[13px]">{point.number}</span>
-            <div>
-              <h2 className="break-keep text-[15px] font-extrabold leading-6 text-[#102A43] lg:text-[17px]">{point.title}</h2>
-              <p className="mt-1.5 break-keep text-[13px] leading-[1.6] text-[#475569] lg:text-sm lg:leading-[1.65]">{point.body}</p>
-            </div>
-          </li>
-        ))}
-      </ol>
-
-      <aside className="mt-5 rounded-lg border-l-[3px] border-[#173968] bg-[#EEF4FB] px-4 py-3.5">
-        <p className="break-keep text-sm font-extrabold leading-6 text-[#173968] lg:text-[15px]">어떤 양형자료를 받는지, 결제 전에 직접 확인하세요.</p>
-        <p className="mt-1 break-keep text-[13px] leading-[1.6] text-[#475569]">리셋재범방지교육센터는 실제 제공서류의 예시를 홈페이지에 공개하고 있습니다.</p>
-        <Link href={documentHref} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex text-[13px] font-bold text-[#A87937] underline decoration-[#A87937]/40 underline-offset-4">실제 제공자료 보기 →</Link>
-      </aside>
-
-      <p className="mt-4 break-keep text-xs font-semibold leading-[1.5] text-[#64748B] lg:text-[13px]">온라인 즉시 수강 · 과정별 양형자료 제공 · 기본 49,000원부터</p>
-    </div>
-  );
-}
 
 function isValidEmailAddress(value: string) {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -259,7 +172,7 @@ function getAuthApiBaseUrl() {
 // account with the same address. The API Worker looks the address up in the member profiles.
 // A failed check never blocks sign-up (fail open); the Worker also refuses the reverse case.
 const NAVER_MEMBER_EMAIL_MESSAGE =
-  "이 이메일은 네이버 간편로그인으로 이미 가입되어 있습니다. 같은 아이디로 계정이 두 개 생기지 않도록 아래 '네이버로 로그인' 버튼으로 로그인해 주세요.";
+  "이 이메일은 네이버 간편로그인으로 이미 가입되어 있습니다. 같은 아이디로 계정이 두 개 생기지 않도록 위의 '네이버로 시작하기' 버튼으로 로그인해 주세요.";
 
 async function isNaverMemberEmail(email: string) {
   const baseUrl = getAuthApiBaseUrl();
@@ -323,16 +236,6 @@ function resolveAuthNextPath(value: string | null) {
   return safePath;
 }
 
-function getSelectedProductSummary(product: { planId?: string; id: string }) {
-  if (product.planId === "counseling" || product.id.includes("counseling")) {
-    return "심화이수과정 전체 포함 + 개별 상담 및 상담 관련 제공자료";
-  }
-  if (product.planId === "advanced" || product.planId === "premium" || product.id.includes("advanced") || product.id.includes("premium")) {
-    return "기본 수료과정 전체 포함 + 추가 교육이수 자료";
-  }
-  return "온라인 교육 + 수료증 및 기본 제공자료";
-}
-
 function getAuthErrorCode(error: unknown) {
   return typeof error === "object" && error !== null && "code" in error ? String((error as { code?: unknown }).code) : "";
 }
@@ -342,16 +245,16 @@ function getAuthErrorMessage(error: unknown, fallback = "요청 처리 중 문�
 
   switch (code) {
     case "auth/too-many-requests":
-      return "Firebase 보안 제한으로 요청이 잠시 차단되었습니다. 10~30분 후 다시 시도하고, 계속 반복되면 다른 네트워크에서 시도하거나 고객센터에 문의해 주세요.";
+      return "여러 번 시도해 잠시 막혔습니다. 10~30분 뒤에 다시 하거나 010-7727-8619로 전화해 주세요.";
     case "auth/email-already-in-use":
-      return "이미 가입된 이메일입니다. 로그인하거나 비밀번호 찾기를 이용해 주세요.";
+      return '이미 가입된 이메일입니다. 위의 "가입했어요"를 눌러 로그인해 주세요.';
     case "auth/invalid-email":
       return "이메일 형식이 올바르지 않습니다.";
     case "auth/weak-password":
       return "비밀번호는 8자 이상으로 입력해 주세요.";
     case "auth/wrong-password":
     case "auth/invalid-credential":
-      return "비밀번호가 올바르지 않습니다.";
+      return "이메일이나 비밀번호가 맞지 않습니다. 다시 확인해 주세요.";
     case "auth/user-not-found":
       return "가입된 계정을 찾을 수 없습니다.";
     case "auth/network-request-failed":
@@ -370,10 +273,6 @@ function getAuthErrorMessage(error: unknown, fallback = "요청 처리 중 문�
       }
       return error instanceof Error && error.message ? error.message : fallback;
   }
-}
-
-function isAuthError(error: unknown, expectedCode: string) {
-  return getAuthErrorCode(error) === expectedCode;
 }
 
 
@@ -401,26 +300,29 @@ async function getPostLoginPath(user: User, nextPath: string | null) {
 
 export default function AuthPage({ mode, nextPath: nextPathProp = null, notice = null }: { mode: AuthMode; nextPath?: string | null; notice?: string | null }) {
   const router = useRouter();
-  const copy = modeCopy[mode];
-  const isSignup = mode === "signup";
   const nextPath = resolveAuthNextPath(nextPathProp);
   const selectedProductIntent = useMemo(() => getSelectedProductIntent(nextPath), [nextPath]);
-  const loginHref = nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : "/login";
-  const signupHref = nextPath ? `/signup?next=${encodeURIComponent(nextPath)}` : "/signup";
+  // Coming from an order: "처음이에요" opens first, unless a notice (e.g. a failed Naver login) asks to log in.
+  const [tab, setTab] = useState<AuthMode>(selectedProductIntent && !notice ? "signup" : mode);
+  const isSignup = tab === "signup";
+  // From pressing 가입 until the profile is saved: Firebase already reports the new user, but the page
+  // must neither leave nor switch to the account screen before the save has finished.
+  const signupStarted = useRef(false);
+  const [signingUp, setSigningUp] = useState(false);
+  const [profileLoaded, setProfileLoaded] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
+  const [showPassword, setShowPassword] = useState(false);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<StoredUserProfile | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [passwordConfirm, setPasswordConfirm] = useState("");
   const [realName, setRealName] = useState("");
   const [dateOfBirth, setDateOfBirth] = useState("");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
-  const [message, setMessage] = useState("회원 계정 화면을 준비하는 중입니다.");
+  const [message, setMessage] = useState("");
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
   const [isSubmitting, startSubmitTransition] = useTransition();
   const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [isRefreshingVerification, startVerificationTransition] = useTransition();
@@ -447,20 +349,21 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
       const { auth } = getFirebaseServices();
 
       unsubscribe = onAuthStateChanged(auth, async (user) => {
-        setLoading(true);
         setAuthUser(user);
         setError("");
 
         if (!user) {
           setProfile(null);
-          setLoading(false);
-          setMessage(mode === "signup" ? signupDefaultMessage : "로그인 후 바로 강의실과 수료증 발급 흐름을 이용할 수 있습니다.");
+          setMessage("");
+          setProfileLoaded(false);
           return;
         }
+        if (signupStarted.current) return; // the sign-up handler saves and loads this profile itself
 
         try {
           const storedProfile = await getUserProfile(user.uid);
           setProfile(storedProfile);
+          setProfileLoaded(true);
           setEmail(user.email ?? storedProfile?.email ?? "");
           setRealName(storedProfile?.realName ?? storedProfile?.fullName ?? user.displayName ?? "");
           setDateOfBirth(storedProfile?.dateOfBirth ?? storedProfile?.birthDate ?? "");
@@ -468,21 +371,18 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           const certificateIdentity = getCertificateIdentity(storedProfile);
           setMessage(
             certificateIdentity.isLocked
-              ? "저장된 회원정보를 수정하면 생년월일과 연락처는 발급 문서에 최신 정보로 반영됩니다."
-              : "수강을 시작할 준비가 되었습니다. 강의실과 발급 기능을 바로 이용할 수 있습니다."
+              ? "생년월일과 연락처를 고치면 발급 문서에 새 정보가 들어갑니다."
+              : ""
           );
         } catch (loadError) {
           console.error(loadError);
           setProfile(null);
           setMessage("회원 정보를 불러오지 못했습니다.");
           setError(loadError instanceof Error ? loadError.message : "회원 정보를 불러오는 중 오류가 발생했습니다.");
-        } finally {
-          setLoading(false);
         }
       });
     } catch (initError) {
       console.error(initError);
-      setLoading(false);
       setAuthUser(null);
       setProfile(null);
       setMessage("인증 서비스를 초기화하지 못했습니다.");
@@ -493,7 +393,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
   }, [mode]);
 
   useEffect(() => {
-    if (mode !== "login" || !nextPath || !authUser) {
+    if (mode !== "login" || !nextPath || !authUser || signupStarted.current) {
       return;
     }
 
@@ -518,38 +418,24 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
     }
 
     setError("");
+    const normalizedDateOfBirth = normalizeDateOfBirthInput(dateOfBirth);
+    const normalizedPhoneNumber = normalizePhoneNumberInput(phoneNumber);
+    const found: FieldErrors = {};
+    if (!realName.trim()) found.realName = "이름을 적어 주세요.";
+    if (!isValidDateOfBirth(normalizedDateOfBirth)) found.dateOfBirth = BIRTH_DATE_ERROR;
+    if (!isValidPhoneNumberInput(normalizedPhoneNumber)) found.phoneNumber = "휴대폰 번호를 끝까지 적어 주세요. 예: 010-1234-5678";
+    if (!isValidEmailAddress(email)) found.email = email.trim() ? "이메일 주소를 다시 확인해 주세요. 예: name@example.com" : "이메일을 적어 주세요.";
+    if (password.length < 8) found.password = "비밀번호는 8자 이상으로 적어 주세요.";
+    if (!isSignupConsentComplete) found.agreements = "필수 약관 두 가지에 모두 동의해 주세요.";
+    if (showFieldErrors(found)) return;
+
     startSubmitTransition(async () => {
       try {
-        if (!email.trim()) {
-          throw new Error("이메일을 입력해 주세요.");
-        }
-        if (password.length < 8) {
-          throw new Error("비밀번호는 8자 이상이어야 합니다.");
-        }
-        if (password !== passwordConfirm) {
-          throw new Error("비밀번호 확인이 일치하지 않습니다.");
-        }
-        if (!realName.trim()) {
-          throw new Error("출력문서에 들어갈 실명을 입력해 주세요.");
-        }
-        const normalizedDateOfBirth = normalizeDateOfBirthInput(dateOfBirth);
-        const normalizedPhoneNumber = normalizePhoneNumberInput(phoneNumber);
-        if (!isValidDateOfBirth(normalizedDateOfBirth)) {
-          throw new Error("생년월일을 19900101 또는 1990-01-01 형식으로 정확히 입력해 주세요.");
-        }
-        if (!isValidPhoneNumberInput(normalizedPhoneNumber)) {
-          throw new Error("연락처를 01000000000 또는 010-0000-0000 형식으로 정확히 입력해 주세요.");
-        }
         setDateOfBirth(normalizedDateOfBirth);
         setPhoneNumber(normalizedPhoneNumber);
-        if (!isSignupConsentComplete) {
-          throw new Error("필수 약관과 개인정보 수집·이용 동의에 모두 체크해 주세요.");
-        }
 
-        if (!isValidEmailAddress(email)) {
-          throw new Error("올바른 이메일 주소를 입력해 주세요.");
-        }
-
+        signupStarted.current = true;
+        setSigningUp(true);
         if (await isNaverMemberEmail(email)) {
           throw new Error(NAVER_MEMBER_EMAIL_MESSAGE);
         }
@@ -595,26 +481,39 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
         trackNaverSignup();
         setProfile(storedProfile ?? fallbackProfile);
         setPassword("");
-        setPasswordConfirm("");
         setTermsAccepted(false);
         setPrivacyAccepted(false);
         setMessage(nextPath ? "회원가입이 완료되었습니다. 선택한 상품으로 돌아갑니다." : "회원가입이 완료되었습니다. 메인 화면으로 이동합니다.");
         router.replace(nextPath || mainPath);
       } catch (submitError) {
         console.error(submitError);
-        setError(getAuthErrorMessage(submitError));
+        // The account was not created: a later login in this tab must still continue to the order.
+        if (!getFirebaseServices().auth.currentUser) signupStarted.current = false;
+        setSigningUp(false);
+        setProfileLoaded(true);
+        const code = getAuthErrorCode(submitError);
+        const field: Field | undefined = code === "auth/weak-password" ? "password" : ["auth/email-already-in-use", "auth/invalid-email"].includes(code) ? "email" : undefined;
+        if (field) showFieldErrors({ [field]: getAuthErrorMessage(submitError) });
+        else setError(getAuthErrorMessage(submitError));
       }
     });
   };
 
+  const showFieldErrors = (found: FieldErrors) => {
+    setFieldErrors(found);
+    const first = (["realName", "dateOfBirth", "phoneNumber", "email", "password", "agreements"] as const).find((field) => found[field]);
+    if (first) window.requestAnimationFrame(() => document.getElementById("auth-" + first)?.focus());
+    return Boolean(first);
+  };
+
   const handleLogin = () => {
     setError("");
+    const found: FieldErrors = {};
+    if (!email.trim()) found.email = "이메일을 적어 주세요.";
+    if (!password) found.password = "비밀번호를 적어 주세요.";
+    if (showFieldErrors(found)) return;
     startSubmitTransition(async () => {
       try {
-        if (!email.trim() || !password) {
-          throw new Error("이메일과 비밀번호를 입력해 주세요.");
-        }
-
         const { auth } = getFirebaseServices();
         const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
         const storedProfile = await getUserProfile(credential.user.uid);
@@ -722,7 +621,6 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
         await signOut(auth);
         setProfile(null);
         setPassword("");
-        setPasswordConfirm("");
         setTermsAccepted(false);
         setPrivacyAccepted(false);
         setPhoneNumber("");
@@ -742,13 +640,17 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
     startResetTransition(async () => {
       try {
         if (!email.trim()) {
-          throw new Error("비밀번호 재설정을 위해 이메일을 먼저 입력해 주세요.");
+          throw new FieldError("email", "이메일을 먼저 적은 뒤 다시 눌러 주세요.");
         }
 
         const { auth } = getFirebaseServices();
         await sendPasswordResetEmail(auth, email.trim(), { url: `${getAppOrigin()}/login` });
         setMessage("비밀번호 재설정 메일을 보냈습니다. 메일함을 확인해 주세요.");
       } catch (resetError) {
+        if (resetError instanceof FieldError) {
+          showFieldErrors({ [resetError.field]: resetError.message });
+          return;
+        }
         console.error(resetError);
         setError(getAuthErrorMessage(resetError));
       }
@@ -854,463 +756,204 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
   };
 
   const displayName = getProfileName(profile, authUser);
-  const certificateIdentity = getCertificateIdentity(profile);
-  const profileReady = Boolean(certificateIdentity.realName) && Boolean(certificateIdentity.dateOfBirth);
-  const isVerified = true;
+  const nameIsSet = Boolean(profile?.realName?.trim() || profile?.fullName?.trim());
+
+  const accountScreen = Boolean(authUser) && !signingUp;
+  const movingOn = accountScreen && mode === "login" && Boolean(nextPath) && !signupStarted.current;
+
+  const chooseTab = (next: AuthMode) => {
+    setTab(next);
+    setFieldErrors({});
+    setError("");
+    setMessage("");
+  };
+  const clearFieldError = (field: Field) => setFieldErrors((current) => (current[field] ? { ...current, [field]: undefined } : current));
+  const fieldProps = (field: Field) => ({
+    id: "auth-" + field,
+    className: styles.input,
+    "aria-invalid": Boolean(fieldErrors[field]),
+    "aria-describedby": fieldErrors[field] ? `auth-${field}-error` : undefined,
+  });
+
+  if (movingOn) {
+    return (
+      <main className={styles.flow}>
+        <div className={styles.narrow}><p role="status">로그인되어 있습니다. {selectedProductIntent ? "결제 화면으로" : "다음 화면으로"} 이동합니다.</p></div>
+      </main>
+    );
+  }
 
   return (
-    <main className="min-h-screen bg-[#eef2f7] text-[#10213f]">
-      <div className="mx-auto grid min-h-screen max-w-[1440px] lg:grid-cols-[minmax(0,1.08fr)_minmax(0,0.92fr)]">
-        <section className="hidden bg-[#F7F9FC] px-9 py-10 lg:block xl:px-11 xl:py-11">
-          <div className="mx-auto flex min-h-full max-w-[540px] flex-col justify-center">
-            <AuthPromotionIntro heading="h1" />
-            <div className="mt-7">
-              <AuthPromotionDetails documentHref="/#docs" />
-            </div>
-          </div>
-        </section>
+    <main className={styles.flow}>
+      <div className={styles.narrow}>
+        {accountScreen && authUser ? (
+          <>
+            <h1>{displayName} 님 회원정보</h1>
+            {notice ? <p className={styles.noticeBox}>{notice}</p> : null}
+            {message ? <p className={styles.noticeBox} role="status">{message}</p> : null}
+            {error ? <p className={styles.errorBox} role="alert">{error}</p> : null}
 
-        <section className={`flex min-w-0 flex-col items-center px-[18px] sm:px-6 lg:min-h-screen lg:px-6 xl:px-8 ${isSignup ? "py-4 lg:justify-start lg:py-5" : "py-6 lg:justify-center lg:py-6"}`}>
-          {!isSignup ? (
-            <div className="w-full max-w-[680px] lg:hidden">
-              <AuthPromotionIntro />
-            </div>
-          ) : null}
-          {/* Signup: no inner scroll box on PC, so the whole form and its button are on the page. */}
-          <div className={`w-full max-w-[680px] rounded-[1.5rem] border border-[#dbe3ef] bg-white shadow-[0_28px_80px_rgba(15,23,42,0.1)] sm:rounded-[2rem] xl:max-w-[760px] ${isSignup ? "px-4 py-4 sm:px-7 sm:py-6" : "px-4 py-5 sm:px-7 sm:py-7 lg:max-h-[calc(100vh-36px)] lg:overflow-y-auto"}`}>
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div>
-                <p className={`text-[11px] font-semibold uppercase tracking-[0.26em] text-[#8b6a33] ${isSignup ? "hidden" : ""}`}>{copy.eyebrow}</p>
-                <h2 className="mt-1 text-2xl font-semibold tracking-[-0.03em] text-[#0f172a] sm:text-[1.85rem] sm:tracking-[-0.04em]">
-                  {authUser ? `${displayName} 님` : mode === "signup" ? "회원가입" : "로그인"}
-                </h2>
+            {profileLoaded ? <section className={styles.card} aria-labelledby="account-identity">
+              <h2 id="account-identity">수료증에 들어가는 정보</h2>
+              {nameIsSet ? (
+                <>
+                  <div className={styles.identityRow}><span><span className={styles.identityLabel}>이름</span> <strong>{displayName}</strong></span></div>
+                  <p className={styles.small}>이름이 틀리면 <a className={styles.link} href={siteInfo.supportPhoneHref}>{siteInfo.supportPhone}</a>로 알려 주세요.</p>
+                  <BirthDateEditor user={authUser} value={dateOfBirth} onSaved={(birthDate) => { setDateOfBirth(birthDate); setProfile((current) => (current ? { ...current, dateOfBirth: birthDate, birthDate } : current)); setMessage("생년월일을 저장했습니다. 발급 문서에 새 정보가 들어갑니다."); }} />
+                </>
+              ) : (
+                <div className={styles.fields}>
+                  <AuthField field="realName" label="이름" error={fieldErrors.realName}><input {...fieldProps("realName")} value={realName} onChange={(event) => setRealName(event.target.value)} placeholder="홍길동" autoComplete="name" /></AuthField>
+                  <AuthField field="dateOfBirth" label="생년월일 8자리" error={fieldErrors.dateOfBirth}><input {...fieldProps("dateOfBirth")} value={dateOfBirth} onChange={(event) => handleDateOfBirthChange(event.target.value)} inputMode="numeric" maxLength={10} placeholder="19900101" autoComplete="bday" /></AuthField>
+                </div>
+              )}
+              <div className={styles.section}>
+                <AuthField field="phoneNumber" label="휴대폰 번호" error={fieldErrors.phoneNumber}><input {...fieldProps("phoneNumber")} type="tel" value={phoneNumber} onChange={(event) => setPhoneNumber(event.target.value)} placeholder="010-0000-0000" inputMode="tel" autoComplete="tel" /></AuthField>
+                <p className={styles.hint}>이메일: {authUser.email || profile?.email || "없음"}</p>
+                <div className={styles.buttonPair}><button type="button" className={styles.blueButton} onClick={handleProfileSave} disabled={isSavingProfile}>{isSavingProfile ? "저장 중..." : "정보 저장"}</button></div>
               </div>
-              <Link href="/" className={buttonClass("primary", "sm", "rounded-full px-4 text-xs font-bold !text-white hover:!text-white")}>
-                홈으로
-              </Link>
-            </div>
-            {notice ? (
-              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold leading-7 text-amber-950">{notice}</div>
-            ) : null}
+            </section> : error ? null : <p className={styles.lead} role="status">회원정보를 불러오는 중입니다.</p>}
 
-            {!authUser && selectedProductIntent ? (
-              <aside className="mt-4 rounded-xl border border-[#DCE5EF] bg-[#F5F8FC] px-4 py-4 sm:px-[18px]" aria-label="선택하신 교육과정">
-                <p className="text-xs font-semibold text-slate-500">선택하신 교육과정</p>
-                <div className="mt-2 flex items-end justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="break-keep text-base font-bold text-slate-950">{selectedProductIntent.category.title}</p>
-                    <p className="mt-1 break-keep text-[15px] font-bold text-[#173968]">{selectedProductIntent.product.title}</p>
-                  </div>
-                  <p className="shrink-0 text-[22px] font-extrabold leading-none text-[#173968]">{formatApplicationKrw(selectedProductIntent.product.price)}</p>
+            <div className={styles.actions}>
+              {selectedProductIntent && nextPath
+                ? <Link href={nextPath} className={styles.yellowButton}>고른 교육 결제하러 가기</Link>
+                : <Link href="/dashboard/" className={styles.yellowButton}>내 강의실로 가기</Link>}
+              <button type="button" className={styles.outlineButton} onClick={handleLogout} disabled={isRefreshingVerification}>로그아웃</button>
+            </div>
+
+            <section className={styles.card} aria-labelledby="account-password">
+              <h2 id="account-password">비밀번호 변경</h2>
+              <p className={styles.small}>이메일로 가입한 회원만 여기서 바꿀 수 있습니다.</p>
+              <div className={styles.fields}>
+                {([["현재 비밀번호", currentPassword, setCurrentPassword, "current-password"], ["새 비밀번호 (8자 이상)", newPassword, setNewPassword, "new-password"], ["새 비밀번호 한 번 더", newPasswordConfirm, setNewPasswordConfirm, "new-password"]] as const).map(([label, value, change, autoComplete]) => (
+                  <label key={label}><span className={styles.label}>{label}</span><input className={styles.input} type="password" value={value} autoComplete={autoComplete} onChange={(event) => change(event.target.value)} /></label>
+                ))}
+                <button type="button" className={styles.smallButton} onClick={handlePasswordChange} disabled={isUpdatingPassword}>{isUpdatingPassword ? "변경 중..." : "비밀번호 변경"}</button>
+              </div>
+            </section>
+            <AccountWithdrawal user={authUser} />
+          </>
+        ) : (
+          <>
+            {selectedProductIntent ? <FlowSteps current={1} /> : null}
+            <h1>{selectedProductIntent ? "이제 결제만 남았어요" : isSignup ? "회원가입" : "로그인"}</h1>
+            {selectedProductIntent ? <p className={styles.lead}>고른 교육은 그대로 있습니다.</p> : null}
+            {notice ? <p className={styles.noticeBox} role="status">{notice}</p> : null}
+
+            {selectedProductIntent ? (
+              <aside className={`${styles.card} ${styles.picked}`} aria-label="선택하신 교육과정">
+                <div>
+                  <strong>{selectedProductIntent.category.title}</strong>
+                  {selectedProductIntent.product.title.replace(selectedProductIntent.category.title, "").trim()}
                 </div>
-                <p className="mt-3 break-keep text-[13px] leading-5 text-slate-600">{getSelectedProductSummary(selectedProductIntent.product)}</p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#DCE5EF] pt-3 text-xs">
-                  <p className="font-semibold text-slate-600">{mode === "signup" ? "가입" : "로그인"} 후 선택한 과정의 결제 단계로 이동합니다.</p>
-                  <Link href="/courses" className="font-semibold text-[#173968] underline underline-offset-4">다른 교육과정 선택하기</Link>
-                </div>
+                <p className={styles.price}>{formatApplicationKrw(selectedProductIntent.product.price)}</p>
               </aside>
             ) : null}
 
-
-            {loading ? (
-              <p className="mt-3 text-sm leading-7 text-slate-500">회원 상태를 확인하는 중입니다.</p>
-            ) : isSignup && !authUser && message === signupDefaultMessage ? null : (
-              <div className="keep-korean mt-4 rounded-2xl border border-blue-100 bg-blue-50 px-4 py-3 text-sm leading-7 text-blue-900 sm:text-[15px]">
-                {message}
+            <section className={styles.card} aria-label={isSignup ? "회원가입" : "로그인"}>
+              <NaverLoginButton nextPath={nextPath} mode={isSignup ? "signup" : "login"} />
+              <div className={styles.tabs} role="tablist" aria-label="이메일로 시작하기">
+                <button type="button" role="tab" aria-selected={isSignup} onClick={() => chooseTab("signup")}>처음이에요</button>
+                <button type="button" role="tab" aria-selected={!isSignup} onClick={() => chooseTab("login")}>가입했어요</button>
               </div>
-            )}
 
-            {!authUser ? (
-              <div className={isSignup ? "mt-4 space-y-3" : "mt-6 space-y-4"}>
-                <div className={`grid-cols-2 rounded-full bg-[#eef3fa] p-1 text-sm font-semibold text-slate-600 ${isSignup ? "hidden" : "grid"}`}>
-                  <Link href={loginHref} className={`rounded-full px-4 py-2 text-center transition ${mode === "login" ? "bg-white text-slate-950 shadow-sm" : "text-slate-700 hover:bg-white hover:text-slate-950"}`}>
-                    로그인
-                  </Link>
-                  <Link href={signupHref} className={`rounded-full px-4 py-2 text-center transition ${mode === "signup" ? "bg-white text-slate-950 shadow-sm" : "text-slate-700 hover:bg-white hover:text-slate-950"}`}>
-                    회원가입
-                  </Link>
-                </div>
-
-                <NaverLoginButton nextPath={nextPath} mode={isSignup ? "signup" : "login"} />
-
+              <form className={styles.fields} noValidate onSubmit={(event) => { event.preventDefault(); if (isSignup) handleSignup(); else handleLogin(); }}>
                 {isSignup ? (
-                  <div className="grid grid-cols-2 gap-x-3 gap-y-3 sm:gap-x-4">
-                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
-                      <span className="font-semibold">실명</span>
-                      <input
-                        value={realName}
-                        onChange={(event) => setRealName(event.target.value)}
-                        placeholder="홍길동"
-                        autoComplete="name"
-                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </label>
-                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
-                      <span className="font-semibold">생년월일 <span className="font-normal text-slate-500">(숫자 8자리)</span></span>
-                      <input
-                        type="text"
-                        value={dateOfBirth}
-                        onChange={(event) => handleDateOfBirthChange(event.target.value)}
-                        inputMode="numeric"
-                        maxLength={10}
-                        placeholder="19900101"
-                        autoComplete="bday"
-                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </label>
-                    <label className="block min-w-0 space-y-1 text-sm text-slate-700 col-span-2 sm:col-span-1">
-                      <span className="font-semibold">연락처</span>
-                      <input
-                        type="tel"
-                        value={phoneNumber}
-                        onChange={(event) => setPhoneNumber(event.target.value)}
-                        placeholder="010-0000-0000"
-                        inputMode="tel"
-                        autoComplete="tel"
-                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </label>
-                    <label className="block min-w-0 space-y-1 text-sm text-slate-700 col-span-2 sm:col-span-1">
-                      <span className="font-semibold">이메일 <span className="font-normal text-slate-500">(아이디)</span></span>
-                      <input
-                        type="email"
-                        value={email}
-                        onChange={(event) => setEmail(event.target.value)}
-                        placeholder="name@example.com"
-                        inputMode="email"
-                        autoComplete="email"
-                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </label>
-                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
-                      <span className="font-semibold">비밀번호</span>
-                      <input
-                        type="password"
-                        value={password}
-                        onChange={(event) => setPassword(event.target.value)}
-                        placeholder="8자 이상"
-                        autoComplete="new-password"
-                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </label>
-                    <label className="block min-w-0 space-y-1 text-sm text-slate-700">
-                      <span className="font-semibold">비밀번호 확인</span>
-                      <input
-                        type="password"
-                        value={passwordConfirm}
-                        onChange={(event) => setPasswordConfirm(event.target.value)}
-                        placeholder="한 번 더 입력"
-                        autoComplete="new-password"
-                        className="w-full scroll-mb-32 rounded-xl border border-slate-300 bg-white px-3.5 py-3 text-base text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </label>
-                    <p className="col-span-2 break-keep text-xs leading-5 text-slate-500">실명과 생년월일은 수료증 등 출력문서에 그대로 들어갑니다.</p>
-                  </div>
-                ) : (
                   <>
-                <label className="block space-y-2 text-sm text-slate-700">
-                  <span className="font-medium">이메일</span>
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="name@example.com"
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                  />
-                </label>
-                <label className="block space-y-2 text-sm text-slate-700">
-                  <span className="font-medium">비밀번호</span>
-                  <input
-                    type="password"
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    placeholder="비밀번호 입력"
-                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                  />
-                </label>
+                    <AuthField field="realName" label="이름" hint="수료증에 그대로 들어갑니다." error={fieldErrors.realName}>
+                      <input {...fieldProps("realName")} value={realName} onChange={(event) => { setRealName(event.target.value); clearFieldError("realName"); }} placeholder="홍길동" autoComplete="name" />
+                    </AuthField>
+                    <AuthField field="dateOfBirth" label="생년월일 8자리" error={fieldErrors.dateOfBirth}>
+                      <input {...fieldProps("dateOfBirth")} type="text" value={dateOfBirth} onChange={(event) => { handleDateOfBirthChange(event.target.value); clearFieldError("dateOfBirth"); }} inputMode="numeric" maxLength={10} placeholder="19900101" autoComplete="bday" />
+                    </AuthField>
+                    <AuthField field="phoneNumber" label="휴대폰 번호" error={fieldErrors.phoneNumber}>
+                      <input {...fieldProps("phoneNumber")} type="tel" value={phoneNumber} onChange={(event) => { setPhoneNumber(event.target.value); clearFieldError("phoneNumber"); }} placeholder="010-0000-0000" inputMode="tel" autoComplete="tel" />
+                    </AuthField>
                   </>
-                )}
-
-                {mode === "login" ? (
-                  <div className="space-y-4">
-                    <div className="flex flex-col items-start justify-between gap-3 text-sm sm:flex-row sm:items-center">
-                      <label className="flex items-center gap-2 text-slate-600">
-                        <input
-                          type="checkbox"
-                          checked={rememberMe}
-                          onChange={(event) => setRememberMe(event.target.checked)}
-                          className="h-4 w-4 rounded border-slate-300 accent-[#1f4b8f]"
-                        />
-                        <span>자동 로그인</span>
-                      </label>
-                      <div className="flex flex-wrap items-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsFindAccountOpen((value) => !value);
-                            setError("");
-                          }}
-                          className="font-semibold text-indigo-700 transition hover:text-slate-950"
-                        >
-                          아이디 찾기
-                        </button>
-                        <button
-                          type="button"
-                          onClick={handlePasswordReset}
-                          disabled={isResettingPassword}
-                          className="font-semibold text-indigo-700 transition hover:text-slate-950 disabled:cursor-not-allowed disabled:text-gray-800 disabled:opacity-100"
-                        >
-                          {isResettingPassword ? "발송 중..." : "비밀번호 찾기"}
-                        </button>
-                      </div>
-                    </div>
-
-                    {isFindAccountOpen ? (
-                      <div className="rounded-[1.5rem] border border-slate-200 bg-[#f8fafc] p-5">
-                        <p className="text-sm font-semibold text-slate-900">아이디 찾기</p>
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                          <input
-                            value={findAccountName}
-                            onChange={(event) => setFindAccountName(event.target.value)}
-                            placeholder="가입 시 입력한 실명"
-                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                          />
-                          <input
-                            type="tel"
-                            value={findAccountPhone}
-                            onChange={(event) => setFindAccountPhone(event.target.value)}
-                            placeholder="가입 시 입력한 연락처"
-                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={handleAccountFind}
-                          disabled={isFindingAccount}
-                          className={buttonClass("secondary", "sm", "mt-3 w-full rounded-2xl px-4 disabled:opacity-100")}
-                        >
-                          {isFindingAccount ? "확인 중..." : "아이디 확인"}
-                        </button>
-                        {findAccountMaskedEmails.length > 0 ? (
-                          <div className="mt-4 rounded-2xl border border-indigo-100 bg-white px-4 py-3 text-sm text-slate-700">
-                            <p className="font-semibold text-slate-900">가입된 아이디</p>
-                            <ul className="mt-2 space-y-1">
-                              {findAccountMaskedEmails.map((maskedEmail) => (
-                                <li key={maskedEmail}>{maskedEmail}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        ) : null}
-                      </div>
-                    ) : null}
-                  </div>
                 ) : null}
+                <AuthField field="email" label="이메일" hint={isSignup ? "로그인할 때 쓰는 아이디입니다." : undefined} error={fieldErrors.email}>
+                  <input {...fieldProps("email")} type="email" value={email} onChange={(event) => { setEmail(event.target.value); clearFieldError("email"); }} placeholder="name@example.com" inputMode="email" autoComplete="email" />
+                </AuthField>
+                <AuthField field="password" label="비밀번호" error={fieldErrors.password}>
+                  <span className={styles.passwordRow} style={{ display: "block" }}>
+                    <input {...fieldProps("password")} type={showPassword ? "text" : "password"} value={password} onChange={(event) => { setPassword(event.target.value); clearFieldError("password"); }} placeholder={isSignup ? "8자 이상" : "비밀번호"} autoComplete={isSignup ? "new-password" : "current-password"} />
+                    <button type="button" aria-pressed={showPassword} aria-label={showPassword ? "비밀번호 숨기기" : "비밀번호 보기"} onClick={() => setShowPassword((value) => !value)}>{showPassword ? "숨기기" : "보기"}</button>
+                  </span>
+                </AuthField>
 
                 {isSignup ? (
-                  <div className="rounded-xl border border-slate-200 bg-[#f8fafc] px-4 py-3">
-                    <label className="flex cursor-pointer items-center gap-3 border-b border-slate-200 pb-2.5 text-[15px] font-bold text-slate-900">
-                      <input
-                        type="checkbox"
-                        checked={isSignupConsentComplete}
-                        onChange={(event) => {
-                          setTermsAccepted(event.target.checked);
-                          setPrivacyAccepted(event.target.checked);
-                        }}
-                        className="h-5 w-5 shrink-0 accent-[#1f4b8f]"
-                      />
-                      <span>필수 약관 전체 동의</span>
-                    </label>
-                    <div className="mt-2 grid gap-1 sm:grid-cols-2 sm:gap-3">
-                      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm text-slate-600">
-                        <input type="checkbox" checked={termsAccepted} onChange={(event) => setTermsAccepted(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#1f4b8f]" />
-                        <span>[필수] <Link href="/terms" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-4">이용약관 동의</Link></span>
+                  <div>
+                    <div className={styles.agreements} data-invalid={Boolean(fieldErrors.agreements)}>
+                      <label className={`${styles.checkRow} ${styles.checkAll}`}>
+                        <input
+                          id="auth-agreements"
+                          type="checkbox"
+                          checked={isSignupConsentComplete}
+                          aria-describedby={fieldErrors.agreements ? "auth-agreements-error" : undefined}
+                          onChange={(event) => {
+                            setTermsAccepted(event.target.checked);
+                            setPrivacyAccepted(event.target.checked);
+                            clearFieldError("agreements");
+                          }}
+                        />
+                        <span>필수 약관 전체 동의</span>
                       </label>
-                      <label className="flex min-h-9 cursor-pointer items-center gap-3 text-sm text-slate-600">
-                        <input type="checkbox" checked={privacyAccepted} onChange={(event) => setPrivacyAccepted(event.target.checked)} className="h-5 w-5 shrink-0 accent-[#1f4b8f]" />
-                        <span>[필수] <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-semibold text-slate-900 underline underline-offset-4">개인정보 수집 및 이용 동의</Link></span>
+                      <label className={styles.checkRow}>
+                        <input type="checkbox" checked={termsAccepted} onChange={(event) => { setTermsAccepted(event.target.checked); clearFieldError("agreements"); }} />
+                        <span>[필수] <Link href="/terms" target="_blank" rel="noopener noreferrer" className={styles.link}>이용약관 동의</Link></span>
+                      </label>
+                      <label className={styles.checkRow}>
+                        <input type="checkbox" checked={privacyAccepted} onChange={(event) => { setPrivacyAccepted(event.target.checked); clearFieldError("agreements"); }} />
+                        <span>[필수] <Link href="/privacy-policy" target="_blank" rel="noopener noreferrer" className={styles.link}>개인정보 수집 및 이용 동의</Link></span>
                       </label>
                     </div>
+                    {fieldErrors.agreements ? <p id="auth-agreements-error" role="alert" className={styles.fieldError}>{fieldErrors.agreements}</p> : null}
                   </div>
                 ) : null}
 
-                <div className={isSignup ? "sticky bottom-0 z-10 -mx-4 bg-white/95 px-4 pb-[calc(10px+env(safe-area-inset-bottom))] pt-2 backdrop-blur sm:static sm:mx-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none" : ""}>
-                  <button
-                    type="button"
-                    onClick={mode === "signup" ? handleSignup : handleLogin}
-                    disabled={loading || isSubmitting || (mode === "signup" && !isSignupConsentComplete)}
-                    className={buttonClass("primary", "md", `w-full rounded-2xl px-5 font-semibold !text-white hover:!text-white disabled:opacity-100 ${isSignup ? "min-h-[54px] text-[17px] font-bold" : ""}`)}
-                  >
-                    {isSubmitting ? "처리 중..." : isSignup ? "회원가입하고 바로 시작하기" : copy.submitLabel}
-                  </button>
-                  {isSignup && !isSignupConsentComplete ? <p className="mt-1.5 text-center text-xs font-semibold text-slate-500">필수 약관에 동의하면 가입 버튼이 활성화됩니다.</p> : null}
-                </div>
+                {error ? <p className={styles.errorBox} role="alert">{error}</p> : null}
+                {message ? <p className={styles.noticeBox} role="status">{message}</p> : null}
+                <button type="submit" className={styles.yellowButton} disabled={isSubmitting || signingUp}>
+                  {isSubmitting || signingUp ? "처리 중..." : isSignup ? (selectedProductIntent ? "가입하고 결제하러 가기" : "가입하기") : (selectedProductIntent ? "로그인하고 결제하러 가기" : "로그인")}
+                </button>
+              </form>
 
-                <p className="text-center text-sm text-slate-500">
-                  {mode === "login" ? "아직 회원이 아니신가요? " : "이미 회원이신가요? "}
-                  <Link href={mode === "login" ? signupHref : loginHref} className="font-semibold text-indigo-700 hover:text-slate-950">
-                    {mode === "login" ? "회원가입" : "로그인"}
-                  </Link>
-                </p>
-              </div>
-            ) : (
-              <div className="mt-6 space-y-4">
-                <div className="rounded-[1.5rem] border border-slate-200 bg-[#f8fafc] p-5">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-semibold text-slate-900">계정 상태</p>
-                      <p className="mt-2 text-sm leading-7 text-slate-600">
-                        이메일: {authUser.email || "없음"}
-                        <br />
-                        인증 상태: {isVerified ? "인증 완료" : "인증 대기"}
-                      </p>
+              {!isSignup ? (
+                <>
+                  <div className={styles.buttonPair}>
+                    <button type="button" className={styles.smallButton} aria-expanded={isFindAccountOpen} onClick={() => { setIsFindAccountOpen((value) => !value); setError(""); }}>아이디 찾기</button>
+                    <button type="button" className={styles.smallButton} onClick={handlePasswordReset} disabled={isResettingPassword}>{isResettingPassword ? "발송 중..." : "비밀번호 찾기"}</button>
+                  </div>
+                  {isFindAccountOpen ? (
+                    <div className={styles.editBox}>
+                      <h2>아이디 찾기</h2>
+                      <div className={styles.fields}>
+                        <label><span className={styles.label}>가입할 때 적은 이름</span><input className={styles.input} value={findAccountName} onChange={(event) => setFindAccountName(event.target.value)} autoComplete="name" /></label>
+                        <label><span className={styles.label}>가입할 때 적은 휴대폰 번호</span><input className={styles.input} type="tel" value={findAccountPhone} onChange={(event) => setFindAccountPhone(event.target.value)} autoComplete="tel" /></label>
+                        <button type="button" className={styles.blueButton} onClick={handleAccountFind} disabled={isFindingAccount}>{isFindingAccount ? "확인 중..." : "아이디 확인"}</button>
+                      </div>
+                      {findAccountMaskedEmails.length > 0 ? (
+                        <div className={styles.noticeBox}><strong>가입된 아이디</strong><ul>{findAccountMaskedEmails.map((maskedEmail) => <li key={maskedEmail}>{maskedEmail}</li>)}</ul></div>
+                      ) : null}
                     </div>
-                    <span className={`rounded-full px-4 py-2 text-xs font-semibold ${isVerified ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                      {isVerified ? "ACTIVE" : "VERIFY EMAIL"}
-                    </span>
-                  </div>
-                </div>
-
-                {certificateIdentity.isLocked ? (
-                  <div className="rounded-[1.5rem] border border-slate-200 bg-white p-5 text-sm text-slate-600">
-                    <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8b6a33]">수료증 기준 정보 잠금</p>
-                    <p className="mt-3 leading-7">아래 정보가 저장되어 있어도 생년월일과 연락처를 수정 저장하면 발급 문서에는 최신 회원정보가 우선 적용됩니다.</p>
-                    <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3">발급 기준 실명: {certificateIdentity.realName}</div>
-                      <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3">발급 기준 생년월일: {certificateIdentity.dateOfBirth}</div>
-                    </div>
-                  </div>
-                ) : null}
-
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <label className="space-y-2 text-sm text-slate-700">
-                    <span className="font-medium">실명</span>
-                    <input
-                      value={realName}
-                      onChange={(event) => setRealName(event.target.value)}
-                      placeholder="홍길동"
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                    />
-                  </label>
-                  <label className="space-y-2 text-sm text-slate-700">
-                    <span className="font-medium">생년월일</span>
-                    <input
-                      type="text"
-                      value={dateOfBirth}
-                      onChange={(event) => handleDateOfBirthChange(event.target.value)}
-                      inputMode="numeric"
-                      maxLength={10}
-                      placeholder="19900101"
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                    />
-                  </label>
-                  <label className="space-y-2 text-sm text-slate-700 sm:col-span-2">
-                    <span className="font-medium">연락처</span>
-                    <input
-                      type="tel"
-                      value={phoneNumber}
-                      onChange={(event) => setPhoneNumber(event.target.value)}
-                      placeholder="010-0000-0000"
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3.5 text-slate-900 outline-none transition focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                    />
-                  </label>
-                </div>
-
-                <div className="grid gap-3 text-sm text-slate-600 sm:grid-cols-2">
-                  <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3">저장된 실명: {profile?.realName || profile?.fullName || "아직 없음"}</div>
-                  <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3">저장된 생년월일: {profile?.dateOfBirth || profile?.birthDate || "아직 없음"}</div>
-                  <div className="rounded-2xl border border-slate-200 bg-[#f8fafc] px-4 py-3 sm:col-span-2">저장된 연락처: {profile?.phoneNumber || profile?.phone || "아직 없음"}</div>
-                </div>
-
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={handleProfileSave}
-                    disabled={isSavingProfile}
-                    className={buttonClass("primary", "md", "rounded-2xl px-5 disabled:opacity-100")}
-                  >
-                    {isSavingProfile ? "저장 중..." : "정보 저장"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    disabled={isRefreshingVerification}
-                    className={buttonClass("secondary", "md", "rounded-2xl px-5 disabled:opacity-100")}
-                  >
-                    로그아웃
-                  </button>
-                </div>
-
-                <div className="rounded-[1.5rem] border border-slate-200 bg-[#f8fafc] p-5">
-                  <p className="text-sm font-semibold text-slate-900">비밀번호 변경</p>
-                  <p className="mt-2 text-xs leading-6 text-slate-500">이메일 비밀번호 계정은 현재 비밀번호 확인 후 즉시 변경됩니다. 소셜 로그인 계정은 재설정 메일로 안내됩니다.</p>
-                  <div className="mt-4 grid gap-3">
-                    <input
-                      type="password"
-                      value={currentPassword}
-                      onChange={(event) => setCurrentPassword(event.target.value)}
-                      placeholder="현재 비밀번호"
-                      className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                    />
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <input
-                        type="password"
-                        value={newPassword}
-                        onChange={(event) => setNewPassword(event.target.value)}
-                        placeholder="새 비밀번호 8자 이상"
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                      <input
-                        type="password"
-                        value={newPasswordConfirm}
-                        onChange={(event) => setNewPasswordConfirm(event.target.value)}
-                        placeholder="새 비밀번호 확인"
-                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-slate-900 outline-none transition focus:border-[#1f4b8f] focus:ring-4 focus:ring-[#1f4b8f]/12"
-                      />
-                    </div>
-                    <button
-                      type="button"
-                      onClick={handlePasswordChange}
-                      disabled={isUpdatingPassword}
-                      className={buttonClass("secondary", "md", "rounded-2xl px-5 disabled:opacity-100")}
-                    >
-                      {isUpdatingPassword ? "변경 중..." : "비밀번호 변경"}
-                    </button>
-                  </div>
-                </div>
-
-                {profileReady && isVerified ? (
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <Link
-                      href="/dashboard"
-                      className="inline-flex min-h-11 items-center justify-center rounded-2xl bg-[linear-gradient(135deg,#d3ad62_0%,#f0cb85_100%)] px-5 py-3 text-sm font-bold text-black shadow-[0_12px_24px_rgba(164,126,54,0.18)] transition hover:-translate-y-0.5 hover:brightness-105"
-                    >
-                      내 수강현황 보기
-                    </Link>
-                    <Link
-                      href="/course-room/?v=202607161010"
-                      className="inline-flex min-h-11 items-center justify-center rounded-2xl border border-[#10213f] bg-[linear-gradient(135deg,#10213f_0%,#284b84_100%)] px-5 py-3 text-sm font-bold !text-white shadow-[0_12px_24px_rgba(16,33,63,0.18)] transition hover:-translate-y-0.5 hover:!text-white hover:brightness-105"
-                    >
-                      내 강의실 열기
-                    </Link>
-                  </div>
-                ) : null}
-
-                <AccountWithdrawal user={authUser} />
-              </div>
-            )}
-
-            {error ? <div className="keep-korean mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold leading-7 text-red-800 sm:text-[15px]">{error}</div> : null}
-          </div>
-          <div className="mt-7 w-full max-w-[680px] lg:hidden">
-            {isSignup ? <div className="mb-6"><AuthPromotionIntro /></div> : null}
-            <AuthPromotionDetails documentHref="/#docs" />
-          </div>
-        </section>
+                  ) : null}
+                </>
+              ) : null}
+            </section>
+            {selectedProductIntent ? <p><Link href="/courses/" className={styles.link}>다른 교육 고르기</Link></p> : null}
+          </>
+        )}
       </div>
     </main>
   );
 }
 
-function certificateIdentityForMemo(profile: StoredUserProfile | null) {
-  return getCertificateIdentity(profile);
+function AuthField({ field, label, hint, error, children }: { field: Field; label: string; hint?: string; error?: string; children: ReactNode }) {
+  return (
+    <div>
+      <label htmlFor={"auth-" + field} className={styles.label}>{label}</label>
+      {children}
+      {error ? <p id={`auth-${field}-error`} role="alert" className={styles.fieldError}>{error}</p> : hint ? <p className={styles.hint}>{hint}</p> : null}
+    </div>
+  );
 }

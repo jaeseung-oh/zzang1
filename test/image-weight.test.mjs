@@ -10,7 +10,7 @@ test("site header loads the 96px logo copy, documents keep the full watermark", 
   const seal = read("app/components/SealStamp.tsx");
   assert.match(seal, /export const centerLogoPath = "\/images\/resetedu-document-watermark\.png";/);
   assert.match(seal, /export const headerLogoPath = "\/images\/thumbs\/resetedu-logo-96\.png";/);
-  assert.equal((header.match(/src=\{headerLogoPath\}/g) || []).length, 1);
+  assert.equal((header.match(/src=\{headerLogoPath\}/g) || []).length, 2); // full header, and the logo-and-phone header of login and payment
   assert.doesNotMatch(header, /centerLogoPath/);
   assert.match(header, /alt="리셋 재범방지교육센터 로고" width=\{44\} height=\{44\}/);
   // The header style that keeps the logo's blend mode must cover the new file too.

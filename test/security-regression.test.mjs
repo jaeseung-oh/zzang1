@@ -77,7 +77,9 @@ test("auth preserves only catalog-backed checkout selections and shows their ser
   assert.match(source, /category\.status !== "available"/);
   assert.match(authPage, /formatApplicationKrw\(selectedProductIntent\.product\.price\)/);
   assert.match(authPage, /선택하신 교육과정/);
-  assert.match(authPage, /가입.*로그인.*후 선택한 과정의 결제 단계로 이동합니다/);
+  assert.match(authPage, /이제 결제만 남았어요/);
+  assert.match(authPage, /고른 교육은 그대로 있습니다\./);
+  assert.match(authPage, /가입하고 결제하러 가기/);
 });
 
 test("checkout rejects mismatched category and product ids before payment", () => {
@@ -85,26 +87,22 @@ test("checkout rejects mismatched category and product ids before payment", () =
   assert.match(checkoutPage, /explicitlyRequestedCategory\.products\.some/);
 });
 
-test("auth promotion explains concrete sentencing materials without changing the form flow", () => {
-  for (const copy of [
-    "수료증은 한 장.",
-    "재범방지 노력은 그 이상.",
-    "수료증만 제공하지 않습니다.",
-    "교육이수의 깊이가 다릅니다.",
-    "필요한 경우, 전문가의 의견까지 담습니다.",
-    "어떤 양형자료를 받는지, 결제 전에 직접 확인하세요.",
-    "온라인 즉시 수강 · 과정별 양형자료 제공 · 기본 49,000원부터",
-  ]) assert.ok(authPage.includes(copy), copy);
-  assert.match(authPage, /양형자료<\/strong>, 단순한 교육이수 기록에서 끝내지 마세요\./);
-
-  assert.doesNotMatch(authPage, /필요한 교육을 선택하고 바로 수강하세요/);
-  assert.doesNotMatch(authPage, /교육 선택 후 결제/);
+test("login and signup carry only the form: no promotion, no password confirmation, a show button", () => {
+  assert.doesNotMatch(authPage, /AuthPromotion|양형자료/);
+  assert.doesNotMatch(authPage, /passwordConfirm\b|한 번 더 입력/);
+  assert.match(authPage, /type=\{showPassword \? "text" : "password"\}/);
+  assert.match(authPage, /처음이에요[\s\S]*가입했어요/);
   assert.match(authPage, /target="_blank" rel="noopener noreferrer"/);
+});
 
-  const mobileIntro = authPage.indexOf('<AuthPromotionIntro />', authPage.indexOf('lg:hidden'));
-  const authForm = authPage.indexOf('max-w-\[680px\] rounded', mobileIntro);
-  const mobileDetails = authPage.indexOf('<AuthPromotionDetails documentHref="\/#docs" />', authForm);
-  assert.ok(mobileIntro >= 0 && authForm > mobileIntro && mobileDetails > authForm);
+test("members cannot change a stored name themselves", () => {
+  assert.match(authPage, /nameIsSet \? \(/);
+  assert.match(authPage, /이름이 틀리면/);
+  const profile = readFileSync(new URL("../lib/firebase/user-profile.ts", import.meta.url), "utf8");
+  const save = profile.slice(profile.indexOf("export async function saveMemberIdentity"), profile.indexOf("export async function recordUserLoginSummary"));
+  assert.match(save, /if \(!profile\.fullName\?\.trim\(\)\) Object\.assign\(payload, \{ fullName: realName, realName \}\);/);
+  assert.match(save, /assertValidDateOfBirth\(input\.birthDate\)/);
+  assert.match(save, /\{ merge: true \}/);
 });
 
 test("certificate storage and audit logs are server-write only", () => {
@@ -114,16 +112,12 @@ test("certificate storage and audit logs are server-write only", () => {
   assert.match(firestoreRules.slice(start, end), /allow create, update, delete: if false/);
 });
 
-test("signup shows the form first and keeps the submit button reachable", () => {
-  // Mobile signup: promotion intro after the form, not above it.
-  assert.match(authPage, /\{!isSignup \? \(\s*<div className="w-full max-w-\[680px\] lg:hidden">\s*<AuthPromotionIntro \/>/);
-  assert.match(authPage, /\{isSignup \? <div className="mb-6"><AuthPromotionIntro \/><\/div> : null\}/);
-  // PC signup: no inner scroll box hiding the button.
-  assert.match(authPage, /isSignup \? "px-4 py-4 sm:px-7 sm:py-6" : "px-4 py-5 sm:px-7 sm:py-7 lg:max-h-\[calc\(100vh-36px\)\] lg:overflow-y-auto"/);
-  // Mobile signup: sticky submit, all-agree only toggles the two existing consents.
-  assert.match(authPage, /sticky bottom-0 z-10/);
+test("signup keeps both consents unticked and explains each mistake under its field", () => {
+  assert.match(authPage, /\[termsAccepted, setTermsAccepted\] = useState\(false\)/);
+  assert.match(authPage, /\[privacyAccepted, setPrivacyAccepted\] = useState\(false\)/);
   assert.match(authPage, /필수 약관 전체 동의/);
   assert.match(authPage, /setTermsAccepted\(event\.target\.checked\);\s*setPrivacyAccepted\(event\.target\.checked\);/);
-  assert.match(authPage, /disabled=\{loading \|\| isSubmitting \|\| \(mode === "signup" && !isSignupConsentComplete\)\}/);
-  for (const field of ['autoComplete="name"', 'autoComplete="bday"', 'autoComplete="tel"', 'autoComplete="email"', 'autoComplete="new-password"']) assert.ok(authPage.includes(field), field);
+  assert.match(authPage, /if \(!isSignupConsentComplete\) found\.agreements =/);
+  assert.match(authPage, /id=\{`auth-\$\{field\}-error`\} role="alert"/);
+  for (const field of ['autoComplete="name"', 'autoComplete="bday"', 'autoComplete="tel"', 'autoComplete="email"', '"new-password"']) assert.ok(authPage.includes(field), field);
 });

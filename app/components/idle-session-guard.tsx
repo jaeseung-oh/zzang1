@@ -146,7 +146,8 @@ export default function IdleSessionGuard() {
     }
   }, [pathname, router]);
 
-  if (!displayUser || pathname.startsWith("/print/")) {
+  // Login and payment screens: the timer keeps running, only the badge is hidden (it covered the progress steps on phones).
+  if (!displayUser || pathname.startsWith("/print/") || /^\/(?:login|signup|checkout|payment|auth)(?:\/|$)/.test(pathname)) {
     return null;
   }
 

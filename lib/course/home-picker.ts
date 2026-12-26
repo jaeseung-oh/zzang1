@@ -5,19 +5,14 @@ import type { ApplicationProduct } from "@/lib/course/application-products";
 import { homeCourseRank } from "@/lib/course/home-course-order";
 import { getPlatformCourseProducts, platformCourseCategories, type CourseCategory } from "@/lib/course/platform-courses";
 import { homePickerFirst, type HomePickCourse, type HomePickMaterial, type HomePickPlan, type HomePlanTier } from "@/lib/course/home-picker-types";
+import { getProductMaterials } from "@/lib/course/product-materials";
 import { publicCourseGuide } from "@/lib/course/public-course-guide";
 
-const WRITTEN = /계획서|서약서|소감문|반성문|일일기록지/;
 const COUNSELING_MATERIAL = /전체 포함|일일기록지|심리상담 진행|의견서|탄원서/;
 
 function planMaterials(course: CourseCategory, tier: HomePlanTier, product: ApplicationProduct): HomePickMaterial[] {
-  return product.includes
-    .filter((item) => item !== "온라인 재범방지교육" && item !== "인쇄 및 PDF 저장")
-    // The base course is already the 준법의식 education, so no second one is issued
-    // (same rule as the course page, components/course-detail-redesign.tsx).
-    .filter((item) => !(course.id === "legal-compliance-awareness" && item === "준법의식교육 및 수료증"))
-    .filter((item) => tier !== "counseling" || COUNSELING_MATERIAL.test(item))
-    .map((item) => ({ label: item.replace(/ (?:PDF )?발급$/, ""), written: WRITTEN.test(item) }));
+  return getProductMaterials(course.id, product)
+    .filter(({ label }) => tier !== "counseling" || COUNSELING_MATERIAL.test(label));
 }
 
 function planSummary(tier: HomePlanTier, materials: HomePickMaterial[]) {

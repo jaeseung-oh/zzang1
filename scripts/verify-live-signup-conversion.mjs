@@ -65,7 +65,7 @@ async function run(profile, kind, tick) {
   } else {
     await p.goto("https://resetedu.kr/signup/",{waitUntil:"domcontentloaded"});
     await p.getByPlaceholder("홍길동").fill("시험회원"); await p.getByPlaceholder("19900101").fill("19900101"); await p.getByPlaceholder("010-0000-0000").fill("01012345678");
-    await p.getByPlaceholder("name@example.com").fill(mail); await p.getByPlaceholder("8자 이상").fill("test-pass-123"); await p.getByPlaceholder("한 번 더 입력").fill("test-pass-123");
+    await p.getByPlaceholder("name@example.com").fill(mail); await p.getByPlaceholder("8자 이상").fill("test-pass-123");
   }
   // Measurement is on by default; the sign-up forms no longer carry a Naver checkbox.
   const all=p.getByLabel("필수 약관 전체 동의"); await all.waitFor({timeout:20000});
@@ -73,7 +73,7 @@ async function run(profile, kind, tick) {
   await p.waitForTimeout(2500);
   if (SHOT) await p.screenshot({path:`${SHOT}/${profile}-${kind}.png`});
   const overflow=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth);
-  await p.getByRole("button",{name:kind==="naver"?"동의하고 바로 시작하기":"회원가입하고 바로 시작하기"}).click();
+  await p.getByRole("button",{name:"가입하기"}).click();
   await p.waitForURL(x=>x.pathname==="/",{timeout:30000}).catch(()=>errors.push("no redirect: "+p.url()));
   await p.waitForTimeout(5000);
   const su=beacons.filter(x=>x.includes("sign_up")); 
