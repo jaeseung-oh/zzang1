@@ -55,11 +55,13 @@ test("existing member: 마이페이지 shows every paid course", async ({ page }
   await expect(main.getByText("사기 재범방지교육").first()).toBeVisible();
 });
 
-test("existing member: 강의실 opens a paid course with its lessons", async ({ page }) => {
-  await openAsMember(page, "/course-room/?courseId=fraud-advanced");
-  await expect(page.locator("main")).toContainText("사기", { timeout: 30_000 });
+// Firestore is unreachable here, so the lesson record cannot be read. The course opening with its record is in classroom.spec.ts.
+test("existing member: without a connection to the record, 강의실 says so and saves nothing over it", async ({ page }) => {
+  const writes = await openAsMember(page, "/course-room/?courseId=fraud-advanced");
+  await expect(page.locator("main").getByRole("alert")).toContainText("기록은 그대로 있으니", { timeout: 30_000 });
+  await expect(page.locator("main").getByRole("button", { name: "다시 열기" })).toBeVisible();
   await expect(page).toHaveURL(/\/course-room\//);
-  await expect(page.locator("main")).toContainText(/1강/);
+  expect(writes.filter((path) => !/visit|analytics/.test(path))).toEqual([]);
 });
 
 test("existing member: visiting the new pages keeps the login and changes nothing", async ({ page }) => {
