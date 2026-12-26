@@ -6170,7 +6170,9 @@ async function handleCertificateIssue(request, env, corsHeaders) {
     }
     const canonicalCourseId = resolveCanonicalCourseId({ courseId: body.courseId || DUI_COURSE_PRODUCT.courseId, productId: body.productId }) || courseId;
     const requestedCourseProduct = getApplicationProductForPayment(String(body.courseId || ''));
-    const enrollmentProduct = body.productId ? getApplicationProductForPayment(String(body.productId)) : requestedCourseProduct;
+    // The product only names the certificate; one of another course must not be printed on this course's record.
+    const isSameCourseProduct = Boolean(body.productId) && resolveCanonicalCourseId({ courseId: body.productId }) === canonicalCourseId;
+    const enrollmentProduct = isSameCourseProduct ? getApplicationProductForPayment(String(body.productId)) : requestedCourseProduct;
     const product = enrollmentProduct || getCourseProduct(canonicalCourseId);
     if (!product) {
         return json({ message: '지원하지 않는 교육과정입니다.', code: 'INVALID_COURSE' }, 400, corsHeaders);

@@ -168,7 +168,7 @@ service cloud.firestore {
       allow update: if (isOwner(userId)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedUserProfileKeys())
         && keepsStoredName(resource.data, request.resource.data)
-        && isNonEmptyString(request.resource.data.fullName)
+        && (isNonEmptyString(request.resource.data.get("fullName", "")) || isNonEmptyString(request.resource.data.get("realName", "")))
         && isNullableString(request.resource.data.email)
         && isNullableString(request.resource.data.phoneNumber))
         || isAdminMemoOnlyUpdate();

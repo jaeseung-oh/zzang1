@@ -424,8 +424,10 @@ function CourseRoomPageContent() {
   const [accessBlockedMessage, setAccessBlockedMessage] = useState("");
   const [accessChecking, setAccessChecking] = useState(true);
   // Nothing is saved, here or on the server, until the member's record has been read: the empty starting state must never replace it.
-  const [recordLoaded, setRecordLoaded] = useState(false);
-  const recordLoadedRef = useRef(false);
+  // Holds the course it was read for, so one course's record is never written under another.
+  const [recordLoadedFor, setRecordLoadedFor] = useState("");
+  const recordLoadedForRef = useRef("");
+  const recordLoaded = recordLoadedFor === effectiveCourseId;
   const [adminPreview, setAdminPreview] = useState(false);
   const [resumePromptVisible, setResumePromptVisible] = useState(false);
   const [resumeToast, setResumeToast] = useState("");
@@ -539,8 +541,8 @@ function CourseRoomPageContent() {
     const load = async () => {
       try {
         setAccessChecking(true);
-        setRecordLoaded(false);
-        recordLoadedRef.current = false;
+        setRecordLoadedFor("");
+        recordLoadedForRef.current = "";
         setAccessBlockedMessage("");
         setPlayerError("");
         setVideoUrl("");
@@ -686,8 +688,8 @@ function CourseRoomPageContent() {
             ? "이전 학습 기록을 불러왔습니다. 원하는 강의를 선택해 이어서 수강할 수 있습니다."
             : "강의실 준비가 완료되었습니다. 온라인 교육실에서 진도와 전체 누적 수강률을 저장할 수 있습니다."
         );
-        setRecordLoaded(true);
-        recordLoadedRef.current = true;
+        setRecordLoadedFor(effectiveCourseId);
+        recordLoadedForRef.current = effectiveCourseId;
         setAccessChecking(false);
       } catch (sessionError) {
         console.error(sessionError);
@@ -777,7 +779,7 @@ function CourseRoomPageContent() {
     const lessonId = selectedModuleIdRef.current;
     const item = moduleProgressRef.current[lessonId];
 
-    if (!recordLoadedRef.current || !userId || !lessonId || !item) {
+    if (recordLoadedForRef.current !== effectiveCourseId || !userId || !lessonId || !item) {
       return null;
     }
 
@@ -1243,7 +1245,7 @@ function CourseRoomPageContent() {
   }, [videoExpiresAt, selectedModule, selectedProgress.lastPlaybackPositionSeconds]);
 
   async function persistProgress(mode: "auto" | "pause" | "ended" | "manual") {
-    if (!recordLoadedRef.current || !uidRef.current || !fullNameRef.current.trim()) {
+    if (recordLoadedForRef.current !== effectiveCourseId || !uidRef.current || !fullNameRef.current.trim()) {
       return;
     }
 

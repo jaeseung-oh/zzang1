@@ -46,17 +46,20 @@ export default function DocumentOutput({ documentKey, notice, disabled, busy, on
       setCanShare("share" in navigator && "canShare" in navigator && navigator.canShare({ files: [sample] }));
     } catch { setCanShare(false); }
   }, []);
-  useEffect(() => { setFile(null); setMessage(""); }, [documentKey]);
+  const documentKeyRef = useRef(documentKey);
+  useEffect(() => { documentKeyRef.current = documentKey; setFile(null); setMessage(""); }, [documentKey]);
   useEffect(() => { if (notice.pending) confirmRef.current?.focus(); }, [notice.pending]);
 
   const share = async () => {
     setMessage("");
     const ready = file || await makeFile();
-    if (!ready) return;
+    // The document was changed while its file was being made: that file is no longer the one on the screen.
+    if (!ready || documentKeyRef.current !== documentKey) return;
     try {
       await navigator.share({ files: [ready], title: ready.name });
       setFile(null);
     } catch (error) {
+      if (documentKeyRef.current !== documentKey) return;
       if (error instanceof DOMException && error.name === "AbortError") return;
       // Some phones open the share window only right after a tap, so the finished file waits for one more tap.
       setFile(ready);

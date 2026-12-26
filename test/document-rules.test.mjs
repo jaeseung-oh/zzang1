@@ -54,6 +54,7 @@ test("the server refuses a certificate before the last lesson and opens it after
 test("an unknown document type cannot pass around the rule, and a course marked completed is accepted", async () => {
   const handler = slice("async function handleCertificateIssue", "\n}\n");
   assert.match(handler, /\['completion', 'course-certificate', 'cbt-completion', 'cbt-detail', 'attendance'\]\.includes\(requestedDocumentType\)/);
+  assert.match(handler, /resolveCanonicalCourseId\(\{ courseId: body\.productId \}\) === canonicalCourseId/);
   assert.equal((await issue({ course: "fraud-advanced", policy: "progress-60-v1", enrollment: { ...bought("fraud-advanced"), completionStatus: "completed" } })).status, 200);
 });
 
