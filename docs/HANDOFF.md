@@ -4,6 +4,22 @@
 
 ---
 
+## 로그인·가입·결제·결제 완료 개편 dec27order (2026-12-26, Claude Code) — 2차 완료, 3차 진행
+
+| 항목 | 현재 상태 |
+|---|---|
+| 운영 | 라우터 `56a8b470` 100%. 일반 `aeafd213`(dec27order). 되돌리기 `--promote-version 2c7cbf9c-7788-48a8-95ca-125711eb5889` |
+| 최신 커밋 | 이 문서와 같은 커밋(main). 빌드 `1f83e8c`, 라우터 설정 `ee33815` |
+| 테스트 | 정적 520·0 실패(빌드 있을 때), 브라우저 142·0 실패, 운영 모의 34/34·가입 4/4·63개 금액·네이버·구글 통과 |
+
+### 완료한 작업
+- 화면만 바꿈(`app/components/flow/*`). 결제 요청·확인·전환 코드는 그대로. 모의 결제 검사 `tests/browser/order-flow.spec.ts`.
+- 회원 화면에서 저장된 이름은 읽기 전용, 생년월일은 두 번 확인 후 저장(`saveMemberIdentity`).
+### 미완료 (사용자 승인된 다음 단계: 3차 강의실·강의·서류)
+- 이름 변경의 서버 차단이 아직 없다. `firestore.rules`의 users 수정 규칙과 `worker.js` member-event가 이름을 받는다. 규칙은 Firebase 콘솔/CLI로 따로 게시해야 한다(SECURITY_LOG.md).
+- 수료증 기준: 지금은 신규 회원 60%. 제안: 배포일 이후 구매분부터 "모든 강의", 이전 구매는 지금 기준 유지.
+- 운영 전환 점검 `verify-live-ads-conversion.mjs`는 `FIREBASE_API_KEY`(공개 키) 없이 돌리면 모두 실패로 나온다.
+
 ## 메인·교육 상세 21개·교육 목록 개편 dec26detail2 (2026-12-26, Claude Code) — 1차 완료
 
 | 항목 | 현재 상태 |

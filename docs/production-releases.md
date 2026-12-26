@@ -16,6 +16,20 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-26 Login, order and payment result screens, main page case order (general dec27order)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-26 15:41 UTC. Claude Code, user requests ("응 다 이어서 바로바로 배포해"; new order of the eight cases on the main page). |
+| Source | General Pages `1f83e8c202775b76f2314dde9049411ec3cfbf0f`, router config `ee33815`, clean clones. |
+| Scope | `/login`, `/signup`, `/auth/naver`, `/checkout`, `/payment` screens, their simple header, home picker order. Payment request, server confirmation, conversion code, API Worker, Firestore rules, prison pages and product data unchanged. |
+| Build | `prepare-pages --general-release-id dec27order`, Node 22.21.1, browser 142 of 142 passed. Artifact SHA-256 `6b1f77b07c04f6b1caae8f033bd6837b3458dd92a64cdd50fba9667d85d5f51d`. |
+| Pages | `aeafd213-5641-4744-80b3-ca49037a6eb1` (branch `general-dec27order`). Production alias `4c92e156` unchanged. |
+| Workers | Router `56a8b470-5f55-4e79-a7e5-40026e8d02ec` 100%. API Worker unchanged. The router preview was not checked before promotion (wrong preview address); the live pages were checked right after. |
+| Review | Codex: five findings. Four fixed (interrupted sign-up, `next` control characters, choices locked while saving, prison retry link). One rejected: `lastLoginAt` is already in the allowed profile keys. |
+| Tests | Live, everything external mocked: order flow and member access 34/34, sign-up 4/4, 63 plans match, Naver and Google conversions passed (none for a waiting deposit), route audit passed. No real payment. Slow-phone LCP: main unchanged (2.90 vs 2.92 s), login 4.05 to 3.95 s, sign-up 4.03 to 4.00 s. |
+| Rollback | Router `--promote-version 2c7cbf9c-7788-48a8-95ca-125711eb5889` (dec26detail2). |
+
 ## 2026-12-26 Main page and 21 course pages redesign (general dec26detail2)
 
 | Field | Record |
