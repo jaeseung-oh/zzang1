@@ -202,8 +202,8 @@ function resolveNextPath(value: string | null) {
   }
 
   // Only allow an application-local absolute path. Network-path references
-  // such as //example.com can become an external redirect in browser APIs.
-  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : null;
+  // such as //example.com (also written with a tab or line break inside) can become an external redirect in browser APIs.
+  return value.startsWith("/") && !value.startsWith("//") && !/[\u0000-\u001f\\]/.test(value) ? value : null;
 }
 
 function getSelectedProductIntent(nextPath: string | null) {
@@ -309,6 +309,8 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
   // must neither leave nor switch to the account screen before the save has finished.
   const signupStarted = useRef(false);
   const [signingUp, setSigningUp] = useState(false);
+  // The login account exists but saving the profile and consents failed: the form stays, and pressing 가입 again finishes the same account.
+  const [signupIncomplete, setSignupIncomplete] = useState(false);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [showPassword, setShowPassword] = useState(false);
@@ -436,12 +438,14 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
 
         signupStarted.current = true;
         setSigningUp(true);
-        if (await isNaverMemberEmail(email)) {
+        const { auth } = getFirebaseServices();
+        const normalizedEmail = email.trim().toLowerCase();
+        const unfinishedUser = signupIncomplete && auth.currentUser?.email === normalizedEmail ? auth.currentUser : null;
+        if (!unfinishedUser && await isNaverMemberEmail(email)) {
           throw new Error(NAVER_MEMBER_EMAIL_MESSAGE);
         }
 
-        const { auth } = getFirebaseServices();
-        const credential = await createUserWithEmailAndPassword(auth, email.trim().toLowerCase(), password);
+        const credential = unfinishedUser ? { user: unfinishedUser } : await createUserWithEmailAndPassword(auth, normalizedEmail, password);
         await updateProfile(credential.user, { displayName: realName.trim() });
         const profileInput = {
           uid: credential.user.uid,
@@ -463,7 +467,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           await upsertUserProfile(profileInput);
         } catch (error) {
           console.error("[profile:signup-client-save-failed]", error);
-          throw new Error("회원정보 저장에 실패했습니다. 생년월일과 연락처가 저장되지 않아 가입을 완료할 수 없습니다.");
+          throw new Error("회원정보 저장에 실패했습니다. 가입 버튼을 한 번 더 눌러 주세요.");
         }
         await recordSupabaseLedgerMemberEvent(credential.user, "member_joined", { name: realName, birthDate: normalizedDateOfBirth, phone: normalizedPhoneNumber, provider: "password", agreements: { terms: policyVersions.terms, privacy: policyVersions.privacy } }).catch((error) => {
           console.error("[profile:signup-server-save-failed]", error);
@@ -477,6 +481,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
           console.error("[profile:signup-identity-fields-missing-after-save]", { uid: credential.user.uid });
           throw new Error("회원정보 저장 확인에 실패했습니다. 생년월일과 연락처를 다시 저장해 주세요.");
         }
+        setSignupIncomplete(false);
         trackEvent("sign_up", { method: "password" });
         trackNaverSignup();
         setProfile(storedProfile ?? fallbackProfile);
@@ -488,7 +493,9 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
       } catch (submitError) {
         console.error(submitError);
         // The account was not created: a later login in this tab must still continue to the order.
-        if (!getFirebaseServices().auth.currentUser) signupStarted.current = false;
+        const accountExists = Boolean(getFirebaseServices().auth.currentUser);
+        if (!accountExists) signupStarted.current = false;
+        setSignupIncomplete(accountExists);
         setSigningUp(false);
         setProfileLoaded(true);
         const code = getAuthErrorCode(submitError);
@@ -758,7 +765,7 @@ export default function AuthPage({ mode, nextPath: nextPathProp = null, notice =
   const displayName = getProfileName(profile, authUser);
   const nameIsSet = Boolean(profile?.realName?.trim() || profile?.fullName?.trim());
 
-  const accountScreen = Boolean(authUser) && !signingUp;
+  const accountScreen = Boolean(authUser) && !signingUp && !signupIncomplete;
   const movingOn = accountScreen && mode === "login" && Boolean(nextPath) && !signupStarted.current;
 
   const chooseTab = (next: AuthMode) => {

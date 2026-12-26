@@ -44,7 +44,7 @@ test("the picker offers every course, and every option is a real product with it
 });
 
 test("eight cases come first in the requested order; 준법의식 교육 does not list the same education twice", () => {
-  assert.equal(homePickCourses.slice(0, 8).map((course) => course.name).join(), "음주운전,성범죄,디지털성범죄,폭력범죄,사기,성매매,마약중독,도박중독");
+  assert.equal(homePickCourses.slice(0, 8).map((course) => course.name).join(), "음주운전,성범죄,디지털성범죄,무면허운전,재산범죄,사기,준법의식 교육,성매매");
   assert.equal(homePickerFirst.length, 8);
   const compliance = homePickCourses.find((course) => course.id === "legal-compliance-awareness").plans[1];
   assert.match(compliance.summary, /교육 1개/);

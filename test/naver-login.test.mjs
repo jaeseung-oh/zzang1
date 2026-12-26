@@ -67,7 +67,7 @@ test("one email address cannot become a Naver member and an email member at the 
   assert.match(section, /const customToken = await createFirebaseCustomToken\(env, uid\);/);
 
   const authPage = read("app/components/auth-page.tsx");
-  assert.match(authPage, /if \(await isNaverMemberEmail\(email\)\) \{\s*throw new Error\(NAVER_MEMBER_EMAIL_MESSAGE\);\s*\}\s*const \{ auth \} = getFirebaseServices\(\);\s*const credential = await createUserWithEmailAndPassword/);
+  assert.match(authPage, /if \(!unfinishedUser && await isNaverMemberEmail\(email\)\) \{\s*throw new Error\(NAVER_MEMBER_EMAIL_MESSAGE\);\s*\}\s*const credential = unfinishedUser \? \{ user: unfinishedUser \} : await createUserWithEmailAndPassword/);
   assert.match(authPage, /네이버 간편로그인으로 이미 가입되어 있습니다/);
   // A failed check never blocks sign-up.
   assert.match(authPage, /\} catch \{\s*return false;\s*\}/);

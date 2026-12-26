@@ -20,11 +20,11 @@ export default function PaymentFailContent() {
   const categoryId = searchParams.get("categoryId") || "";
   const productId = searchParams.get("productId") || "";
   // Back to the same order, so nothing has to be chosen again.
-  const retryHref = categoryId === "prison-education"
-    ? "/prison-education/"
-    : getApplicationProduct(categoryId, productId)
-      ? `/checkout/order/?${new URLSearchParams({ categoryId, productId })}`
-      : getCourseApplyHref(searchParams.get("courseId") || "");
+  const studyCourseId = searchParams.get("studyCourseId");
+  const orderParams = new URLSearchParams({ categoryId, productId, ...(studyCourseId ? { studyCourseId } : {}) });
+  const retryHref = getApplicationProduct(categoryId, productId)
+    ? `${categoryId === "prison-education" ? "/prison-education/checkout/" : "/checkout/order/"}?${orderParams}`
+    : getCourseApplyHref(searchParams.get("courseId") || "");
 
   return (
     <main className={styles.flow}>

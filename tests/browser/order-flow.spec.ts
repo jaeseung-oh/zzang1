@@ -16,6 +16,8 @@ type Options = {
   payment?: { code?: string; message?: string };
   confirm?: Fields;
   naverPrefill?: Fields;
+  /** The account is made, then the next step fails this many times. */
+  failAfterAccount?: number;
 };
 const fullProfile = { fullName: "김시험", realName: "김시험", dateOfBirth: "1990-01-01", birthDate: "1990-01-01", phoneNumber: "010-1234-5678", email };
 
@@ -42,6 +44,7 @@ async function setup(page: Page, options: Options = {}) {
   type Session = { kind: string; queue: unknown[]; id: number; sid: string; wake?: () => void };
   const sessions: Record<string, Session> = {};
   let sessionCount = 0;
+  let failures = 0;
   const push = (session: Session, message: unknown) => { session.queue.push([++session.id, [message]]); session.wake?.(); };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const handle = (session: Session, message: any) => {
@@ -98,6 +101,7 @@ async function setup(page: Page, options: Options = {}) {
         return await route.fulfill({ headers: text, body: frame(queued.length ? queued : [[++session.id, ["noop"]]]) });
       }
       if (url.pathname.endsWith("accounts:lookup")) return await route.fulfill({ headers, json: { users: [{ localId: uid, email, emailVerified: true, providerUserInfo: [{ providerId: "password", rawId: email }] }] } });
+      if (/accounts:update/.test(url.pathname) && failures < (options.failAfterAccount || 0)) { failures += 1; return await route.fulfill({ status: 400, headers, json: { error: { code: 400, message: "INTERNAL" } } }); }
       if (/accounts:(sign|update)/.test(url.pathname)) {
         if (/signUp|CustomToken/.test(url.pathname)) log.signUps += 1;
         return await route.fulfill({ headers, json: { idToken: token, refreshToken: "fixture", expiresIn: "3600", localId: uid, email } });
@@ -170,6 +174,34 @@ test("a visitor who chose a course signs up and lands on that order", async ({ p
   await expect(page).toHaveURL(/\/checkout\/order\/\?categoryId=dui&productId=dui-cbt-basic/, { timeout: 30_000 });
   await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
   expect(log.signUps).toBe(1);
+});
+
+test("a sign-up cut off after the account was made finishes the same account", async ({ page }) => {
+  const log = await setup(page, { failAfterAccount: 1 });
+  await page.goto("/signup/?next=" + encodeURIComponent(orderPath), { waitUntil: "domcontentloaded" });
+  await page.getByLabel("이름", { exact: true }).fill("김시험");
+  await page.getByLabel("생년월일 8자리").fill("19900101");
+  await page.getByLabel("휴대폰 번호").fill("01012345678");
+  await page.getByLabel("이메일", { exact: true }).fill(email);
+  await page.locator("#auth-password").fill("test-pass-123");
+  await page.getByLabel("필수 약관 전체 동의").check();
+  const submit = page.getByRole("button", { name: "가입하고 결제하러 가기" });
+  await submit.click();
+  await expect(page.getByRole("alert").first()).toBeVisible();
+  await expect(submit).toBeEnabled();
+  await expect(page.getByLabel("필수 약관 전체 동의")).toBeChecked();
+  await submit.click();
+  await expect(page).toHaveURL(/\/checkout\/order\//, { timeout: 30_000 });
+  await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
+  expect(log.signUps).toBe(1);
+  expect(log.writes.some((fields) => JSON.stringify(fields.termsAccepted) === '{"booleanValue":true}')).toBe(true);
+});
+
+test("a next address that leaves the site is ignored", async ({ page }) => {
+  await setup(page, { signedIn: true, profile: fullProfile });
+  await page.goto("/login/?next=" + encodeURIComponent("/\t/evil.example/"), { waitUntil: "domcontentloaded" });
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("회원정보", { timeout: 30_000 });
+  expect(new URL(page.url()).hostname).toBe("localhost");
 });
 
 test("an existing member logs in and lands on the chosen order", async ({ page }) => {

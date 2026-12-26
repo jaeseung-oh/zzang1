@@ -15,6 +15,6 @@ export type HomePickCourse = { id: string; name: string; title: string; plans: H
 
 // Shown before "다른 사건 더 보기", in this order (user request 2026-12-26).
 export const homePickerFirst = [
-  "dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "violence-prevention",
-  "fraud-prevention", "prostitution-prevention", "drug-rehab-prevention", "gambling-relapse-prevention",
+  "dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "unlicensed-driving-prevention",
+  "property-crime-prevention", "fraud-prevention", "legal-compliance-awareness", "prostitution-prevention",
 ];

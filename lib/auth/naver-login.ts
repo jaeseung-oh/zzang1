@@ -8,7 +8,7 @@ export function getAuthApiBaseUrl() {
 
 export function safeNaverNextPath(value: string | null | undefined) {
   if (!value) return null;
-  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\") ? value : null;
+  return value.startsWith("/") && !value.startsWith("//") && !/[\u0000-\u001f\\]/.test(value) ? value : null;
 }
 
 export const NAVER_LOGIN_NONCE_KEY = "resetedu:naver-login-nonce";

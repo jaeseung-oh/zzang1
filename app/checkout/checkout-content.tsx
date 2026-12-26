@@ -64,8 +64,9 @@ function createPaymentId(seed: string) {
 }
 
 // The failure page uses categoryId and productId to go back to the same order.
-function buildPaymentFailureUrl(target: { courseId: string; categoryId: string; product: { id: string } }, code?: string, message?: string) {
+function buildPaymentFailureUrl(target: { courseId: string; categoryId: string; product: { id: string }; studyCourseId?: string | number | null }, code?: string, message?: string) {
   const params = new URLSearchParams({ courseId: target.courseId, categoryId: target.categoryId, productId: target.product.id });
+  if (target.studyCourseId) params.set("studyCourseId", String(target.studyCourseId));
   if (code) params.set("code", code);
   if (message) params.set("message", message);
   return `/payment/fail?${params.toString()}`;
@@ -594,7 +595,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
 
       if (response?.code !== undefined) {
         const failureMessage = getCheckoutPaymentFailureMessage(selectedPaymentMethod, response.message);
-        window.location.href = buildPaymentFailureUrl(paymentTarget, response.code, failureMessage);
+        window.location.href = buildPaymentFailureUrl({ ...paymentTarget, studyCourseId: prisonInfo?.studyCourseId }, response.code, failureMessage);
         return;
       }
 
@@ -608,7 +609,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       setError(failureMessage);
       releasePaymentSubmitLock();
       if (paymentWindowRequested) {
-        window.location.href = buildPaymentFailureUrl(paymentTarget, "PAYMENT_WINDOW_FAILED", failureMessage);
+        window.location.href = buildPaymentFailureUrl({ ...paymentTarget, studyCourseId: prisonInfo?.studyCourseId }, "PAYMENT_WINDOW_FAILED", failureMessage);
       }
     }
   };
@@ -654,6 +655,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     if (!needsName && !needsBirthDate) return true;
     if (!memberUser || identitySavingRef.current) return false;
     identitySavingRef.current = true;
+    setIsSubmitting(true); // the course and the payment method must not change while this saves
     const birthDate = buyerBirthDate.trim() || parseBirthDate(typedBirthDate);
     try {
       const saved = await saveIdentity(memberUser, { birthDate, name: typedName });
@@ -663,6 +665,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     } catch (saveError) {
       console.error("[checkout:identity-save-failed]", saveError);
       setError("이름과 생년월일을 저장하지 못했습니다. 잠시 후 다시 눌러 주세요.");
+      setIsSubmitting(false);
       return false;
     } finally {
       identitySavingRef.current = false;
