@@ -45,5 +45,5 @@ test("course page renders the lesson topics only where the course-specific secti
   assert.match(detail, /const lessonTopics = hasCourseSpecificLearning\(course\) \? \[\] : getCourseLessonTopics\(course\.slug\);/);
   assert.match(detail, /\) : lessonTopics\.length \? \(/);
   assert.match(detail, /\{course\.shortTitle\} 교육 주제/);
-  assert.match(detail, /lessonTopics\.map\(\(item, index\)/);
+  assert.match(detail, /lessonTopics\.map\(\(item\)/);
 });

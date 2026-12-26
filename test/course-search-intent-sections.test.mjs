@@ -121,5 +121,5 @@ test("course page places the proof section without moving the purchase area or t
   const proofAt = detailPage.indexOf("<CourseCompletionProofSection");
   assert.doesNotMatch(detailPage, /CourseRelapsePreventionSection/, "relapse section removed (user request 2026-12-15)");
   assert.ok(certificateAt > 0 && proofAt > certificateAt);
-  assert.match(detailPage, /id="course-products"\s+className="order-first/);
+  assert.ok(detailPage.indexOf("<CoursePlanPicker") > 0 && detailPage.indexOf("<CoursePlanPicker") < detailPage.indexOf("<CourseCertificateGuide course"));
 });

@@ -5,14 +5,11 @@ import Link from "next/link";
 import { COURSE_RECOMMENDED_EVENT, CourseRecommendation } from "@/app/components/conversion-tools";
 import { homePickerFirst, type HomePickCourse, type HomePlanTier } from "@/lib/course/home-picker-types";
 import { siteInfo } from "@/lib/site-info";
+import { PlanMaterials, PlanOptions, PlanTotal, readPick, savePick, won } from "./plan-parts";
 import styles from "./home.module.css";
 
-// Kept in this tab only: the case type can be sensitive, so it is not put in the address, in
-// localStorage or in any analytics event. A new window starts empty.
-const STORAGE_KEY = "resetedu:home-pick";
-const won = (value: number) => value.toLocaleString("ko-KR") + "원";
-
-export default function HomePicker({ courses }: { courses: HomePickCourse[] }) {
+// `pageTitle`: the course list opens with the picker, so its heading is that page's h1.
+export default function HomePicker({ courses, pageTitle }: { courses: HomePickCourse[]; pageTitle?: string }) {
   const [courseId, setCourseId] = useState("");
   const [tier, setTier] = useState<HomePlanTier | "">("");
   const [showAll, setShowAll] = useState(false);
@@ -34,20 +31,15 @@ export default function HomePicker({ courses }: { courses: HomePickCourse[] }) {
     setCourseId(next ? nextCourseId : "");
     setTier(keptTier);
     if (next && !homePickerFirst.includes(next.id)) setShowAll(true);
-    try {
-      window.sessionStorage.setItem(STORAGE_KEY, JSON.stringify({ courseId: next ? nextCourseId : "", tier: keptTier }));
-    } catch {
-      // Without storage the choice still works, it is only not restored on return.
-    }
+    savePick(next ? nextCourseId : "", keptTier);
   }
 
   useEffect(() => {
-    try {
-      const saved = JSON.parse(window.sessionStorage.getItem(STORAGE_KEY) || "{}");
-      if (saved.courseId || saved.tier) choose(String(saved.courseId || ""), saved.tier || "");
-    } catch {
-      // Ignore a broken value.
-    }
+    const saved = readPick();
+    // Older links open the course list with a plan in the address (/courses/?plan=advanced).
+    const linkedTier = new URLSearchParams(window.location.search).get("plan") || "";
+    if (saved.courseId || saved.tier) choose(saved.courseId, saved.tier);
+    else if (courses[0].plans.some((item) => item.tier === linkedTier)) choose("", linkedTier as HomePlanTier);
     // The existing diagnosis dialog reports its result here, so the picker shows the recommended course.
     const applyRecommendation = (event: Event) => {
       const { categoryId, productId } = (event as CustomEvent<{ categoryId: string; productId: string }>).detail;
@@ -74,7 +66,9 @@ export default function HomePicker({ courses }: { courses: HomePickCourse[] }) {
   return (
     <section id="pick" ref={root} className={`${styles.section} ${styles.pick}`} aria-labelledby="home-pick-title">
       <div className={styles.inner}>
-        <h2 id="home-pick-title" className={styles.title}>내 사건에 맞는 재범방지교육 신청</h2>
+        {pageTitle
+          ? <h1 id="home-pick-title" className={styles.title}>{pageTitle}</h1>
+          : <h2 id="home-pick-title" className={styles.title}>내 사건에 맞는 재범방지교육 신청</h2>}
         <p className={styles.lead}>두 가지만 고르면 바로 결제할 수 있어요.</p>
 
         <div className={styles.pickGrid}>
@@ -96,17 +90,7 @@ export default function HomePicker({ courses }: { courses: HomePickCourse[] }) {
 
             <fieldset ref={planStep} className={`${styles.step} ${styles.stepFill}`}>
               <legend className={styles.stepLegend}><span className={styles.stepNumber}>2단계</span> 어디까지 준비할까요?</legend>
-              <div className={styles.planList}>
-                {plans.map((item) => (
-                  <label key={item.tier} className={styles.planOption}>
-                    <input type="radio" name="home-pick-plan" value={item.tier} checked={tier === item.tier} onChange={() => choose(courseId, item.tier)} />
-                    <span className={styles.planBody}>
-                      <span className={styles.planHead}><strong>{item.name}</strong> <strong>{won(item.price)}</strong></span>
-                      <span className={styles.planSummary}>{item.summary}</span>
-                    </span>
-                  </label>
-                ))}
-              </div>
+              <PlanOptions plans={plans} tier={tier} onChoose={(next) => choose(courseId, next)} />
             </fieldset>
           </div>
 
@@ -117,27 +101,14 @@ export default function HomePicker({ courses }: { courses: HomePickCourse[] }) {
                 <div><dt>교육</dt><dd>{course ? course.title : "아직 고르지 않았어요"}</dd></div>
                 <div><dt>과정</dt><dd>{chosenTier ? chosenTier.name : "아직 고르지 않았어요"}</dd></div>
               </dl>
-              <h4 className={styles.materialsTitle}>받는 자료</h4>
-              {plan ? (
-                <ul className={styles.materials}>
-                  {plan.materials.map((item) => (
-                    <li key={item.label}><span>{item.label}</span>{item.written ? <span className={styles.writtenTag}>작성자료</span> : null}</li>
-                  ))}
-                </ul>
-              ) : (
-                <p className={styles.materialsEmpty}>사건과 과정을 고르면 여기에서 보여 드려요.</p>
-              )}
-              {plan ? <p className={styles.note}>작성자료는 예시문을 참고해 본인이 직접 쓰는 서류예요.</p> : null}
-              {plan?.tier === "counseling" ? <p className={styles.note}>상담의견서와 기관탄원서는 상담과 검토가 끝난 뒤 받습니다.</p> : null}
-              <p className={styles.total} aria-live="polite"><span>결제 금액</span> <strong>{plan ? won(plan.price) : "-"}</strong></p>
-              {plan ? (
+              <PlanMaterials plan={plan} empty="사건과 과정을 고르면 여기에서 보여 드려요." />
+              <PlanTotal plan={plan} action={plan ? (
                 <Link href={plan.href} prefetch={false} className={styles.payButton}>결제하러 가기</Link>
               ) : (
                 <button type="button" className={styles.pendingButton} onClick={() => goToStep(course ? planStep.current : caseStep.current)}>
                   {course ? "과정을 골라 주세요" : "사건을 골라 주세요"}
                 </button>
-              )}
-              <p className={styles.payNote}>로그인 후 결제합니다. 고른 내용은 그대로 남아요. 카드, 무통장 입금, 계좌이체를 쓸 수 있어요.</p>
+              )} />
             </div>
             <div className={styles.helpBox}>
               <h3>무엇을 고를지 모르겠다면</h3>

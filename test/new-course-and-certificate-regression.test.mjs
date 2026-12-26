@@ -10,8 +10,6 @@ const productsSource = read("lib/course/application-products.ts");
 const platformCoursesSource = read("lib/course/platform-courses.ts");
 const documentsSource = read("lib/course/prevention-documents.ts");
 const certificatePageSource = read("app/certificate/page.tsx");
-const courseDetailSource = read("app/courses/[slug]/page.tsx");
-const coursesPageSource = read("app/courses/page.tsx");
 const workerSource = read("worker.js");
 
 const exactBodies = [
@@ -95,23 +93,3 @@ test("new voice phishing and digital sexual crime courses are wired through cata
   assert.ok(certificatePageSource.indexOf('normalized.includes("digital-sexual-crime")') < certificatePageSource.indexOf('normalized.includes("digital-crime")'));
 });
 
-test("course detail pages use the streamlined education and sentencing-material structure", () => {
-  for (const heading of ["주요 학습 내용", "이런 분께 권합니다", "교육 후 준비할 수 있는 것", "과정별 제공자료", "과정 선택"]) {
-    assert.ok(courseDetailSource.includes(heading), heading);
-  }
-  assert.equal(courseDetailSource.includes("이 교육이 필요한 이유"), false);
-  assert.equal(courseDetailSource.includes("course.whyNeeded.slice(0, 3)"), false);
-  assert.ok(courseDetailSource.includes("getLearningAreas(course)"));
-  assert.ok(courseDetailSource.includes("getRecommendedFor(course)"));
-  assert.ok(courseDetailSource.includes("getCourseOutcomes(course)"));
-  assert.ok(courseDetailSource.includes("getMaterialTiers(course)"));
-  assert.equal(courseDetailSource.includes('title="제공 문서"'), false);
-  assert.equal(platformCoursesSource.includes("민간 온라인 교육"), false);
-});
-
-
-test("courses page horizontal filters include new courses", () => {
-  assert.ok(coursesPageSource.includes('["보이스피싱", "#voice-phishing-prevention"]'));
-  assert.ok(coursesPageSource.includes('["디지털성범죄", "#digital-sexual-crime-prevention"]'));
-  assert.ok(coursesPageSource.includes('["성매매", "#prostitution-prevention"]'));
-});

@@ -16,7 +16,7 @@ function load(path) {
 }
 
 const { preventionDocuments } = load("lib/course/prevention-documents.ts");
-const detail = read("app/components/course-detail-redesign.tsx");
+const detail = read("lib/course/course-page-content.ts");
 const categories = [...new Set(preventionDocuments.map((document) => document.category))];
 
 test("every course has one education review whose title is a 소감문, separate from the reflection guide", () => {

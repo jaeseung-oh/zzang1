@@ -1,0 +1,89 @@
+/* Course pages. Colours, buttons, picker, samples and steps come from home/home.module.css;
+   `:global` is not used, so these rules need the wrapper's variables only. */
+main .breadcrumb { padding-block: 10px; }
+.breadcrumb ol { display: flex; flex-wrap: wrap; align-items: center; font-size: .9375rem; }
+.breadcrumb li { color: var(--sub); }
+.breadcrumb li + li::before { content: ""; display: inline-block; width: 7px; height: 7px; margin: 0 12px 2px 8px; border: solid #7C8AA5; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.breadcrumb a { display: inline-flex; align-items: center; min-height: 48px; color: var(--navy); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+.heroGrid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 28px; }
+main .hero.hero h1 { font-size: min(1.875rem, 8vw); letter-spacing: -0.03em; text-wrap: balance; }
+main .heroSample { width: 190px; margin-inline: auto; border: 0; box-shadow: 0 14px 34px rgba(0, 0, 0, .4); }
+
+.anchor { position: relative; top: -48px; display: block; scroll-margin-top: 60px; }
+main .ask:not(:empty) { margin-top: 8px; color: #B42318; font-weight: 700; }
+.family { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 16px; min-height: 60px; padding: 14px 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+.family span { color: var(--blue); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+.phone { display: inline-flex; align-items: center; min-height: 48px; color: var(--navy); font-weight: 700; white-space: nowrap; }
+
+.bar { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
+.bar > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bar p { min-width: 0; line-height: 1.35; }
+.bar p span { display: block; font-size: .9375rem; }
+.bar strong { display: block; font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+.barPick { flex: none; min-height: 60px; padding: 8px 20px; border: 2px solid var(--navy); border-radius: 12px; background: #fff; font-weight: 800; }
+.bar a { flex: none; }
+
+.moreLeft summary { margin-inline: 0 !important; }
+.documentGroups { display: grid; gap: 14px; margin-top: 14px; }
+.documentGroups > section, .learning > section { padding: 20px 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; }
+main :is(.documentGroups, .learning) h3 { font-size: 1.1875rem; font-weight: 800; line-height: 1.4; }
+main .documentGroups p { margin-top: 4px; color: var(--sub); font-size: 1rem; }
+.documentGroups dl > div { padding: 12px 0 0; }
+.documentGroups dt { font-weight: 700; }
+.documentGroups dd { color: var(--sub); font-size: 1rem; line-height: 1.55; text-wrap: pretty; }
+
+.learning { display: grid; gap: 14px; margin-top: 24px; }
+.learning p { margin-top: 6px; }
+.learning :is(ol, ul) { margin-top: 8px; padding-left: 1.4em; }
+.learning ol { list-style: decimal; }
+.learning ul { list-style: disc; }
+.learning li { padding: 4px 0 4px 2px; line-height: 1.5; text-wrap: pretty; }
+.learning li::marker { color: var(--blue); font-weight: 800; }
+main .subTitle { margin-top: 40px; font-size: 1.375rem; font-weight: 800; }
+
+.facts { margin-top: 20px; border-top: 1px solid var(--line); }
+.facts > div { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.facts dt { font-weight: 800; }
+.facts dd { color: var(--sub); text-wrap: pretty; }
+.facts a { color: var(--blue); font-weight: 700; text-decoration: underline; text-underline-offset: 4px; }
+
+/* Documents that prove completion: a table on wide screens, one block per document on phones. */
+.proof { display: block; width: 100%; background: none; margin-top: 22px; text-align: left; }
+.proof :is(tbody, tr, th, td) { display: block; }
+.proof thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.proof tbody tr { margin-bottom: 12px; padding: 16px 18px; border: 1px solid var(--line); border-radius: 14px; background: #fff; }
+.proof tbody th { font-size: 1.125rem; font-weight: 800; }
+.proof td { color: var(--sub); }
+.proof td + td { margin-top: 4px; color: var(--blue); font-weight: 700; }
+.proofList { display: grid; gap: 6px; margin-top: 18px; padding-left: 1.2em; list-style: disc; }
+
+.faqGrid { display: grid; gap: 48px; }
+.faqGrid > * { min-width: 0; }
+.faqTitle { margin-bottom: 20px; }
+.related { margin-top: 16px; border-top: 1px solid var(--line); }
+.related li { border-bottom: 1px solid var(--line); }
+.related a { display: flex; align-items: center; min-height: 56px; padding: 8px 0; font-weight: 700; line-height: 1.4; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 5px; }
+.related a:hover { color: var(--blue); text-decoration-color: currentColor; }
+
+@media (min-width: 51.25em) {
+  .heroGrid { grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 48px; }
+  main .hero.hero h1 { font-size: 2.5rem; }
+  main .heroSample { width: 250px; margin: 0 24px 0 0; }
+  .anchor { scroll-margin-top: 72px; }
+  .documentGroups { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .learning { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .documentGroups > section, .learning > section { padding: 24px; }
+  .facts > div { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; }
+  .proof { display: table; border-collapse: collapse; background: #fff; }
+  .proof thead { position: static; display: table-header-group; width: auto; height: auto; clip-path: none; }
+  .proof tbody { display: table-row-group; }
+  .proof tr { display: table-row; }
+  .proof :is(th, td), .proof td + td { display: table-cell; margin: 0; padding: 14px 18px; border: 1px solid var(--line); vertical-align: top; }
+  .proof tbody th { width: 28%; font-size: 1.0625rem; }
+  .faqGrid { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+}
+@media (min-width: 68.75em) {
+  main .hero.hero h1 { font-size: 3rem; }
+  main .heroSample { width: 290px; margin-right: 60px; }
+}

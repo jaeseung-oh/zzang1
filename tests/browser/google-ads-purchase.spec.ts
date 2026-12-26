@@ -155,7 +155,8 @@ for (const scenario of scenarios) {
       referer: `${origin}/checkout/?buyerEmail=${encodeURIComponent(mockEmail)}`,
     });
     if (usePrisonExport) expect(await firstNavigation?.text()).toContain("/__prison-release/_next/");
-    if (scenario !== "cancelled") await expect.poll(() => confirms).toBe(1);
+    // A declined payment is confirmed three times before the page gives up (app/payment/success/page.tsx).
+    if (scenario !== "cancelled") await expect.poll(() => confirms, { timeout: 15_000 }).toBe(scenario === "failed" ? 3 : 1);
     const conversionEvents = () => page.evaluate(() => (window.dataLayer ?? []).filter((entry) => {
       const command = entry as IArguments;
       return command[0] === "event" && command[1] === "conversion";

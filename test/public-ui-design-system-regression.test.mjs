@@ -4,7 +4,6 @@ import test from "node:test";
 
 const css = fs.readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
 const routeScope = fs.readFileSync(new URL("../app/components/readability-route-class.tsx", import.meta.url), "utf8");
-const tiers = fs.readFileSync(new URL("../app/components/product-tier-styles.ts", import.meta.url), "utf8");
 const courseRoom = fs.readFileSync(new URL("../app/course-room/page.tsx", import.meta.url), "utf8");
 const dashboard = fs.readFileSync(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
 
@@ -46,12 +45,6 @@ test("checkout choices keep high-contrast text when they are not hovered", () =>
   assert.match(css, /data-checkout-product-choice="true"\]\[aria-pressed="false"\]/);
   assert.match(css, /background-color: #ffffff !important;/);
   assert.match(css, /color: #0f172a !important;/);
-});
-
-test("all product tiers use light cards and selected cards use the existing state", () => {
-  assert.doesNotMatch(tiers, /counseling:[\s\S]{0,120}bg-\[#173758\]/);
-  assert.match(tiers, /selectedTierClass\(selected: boolean\)/);
-  assert.match(tiers, /!border-\[#2563EB\] !bg-\[#DCE7F5\]/);
 });
 
 test("course room preserves white headings on its navy surfaces", () => {

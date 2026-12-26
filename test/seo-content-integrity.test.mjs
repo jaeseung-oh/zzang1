@@ -125,8 +125,8 @@ test("follow-up SEO: expertise line, prison intent, legal-page descriptions, sin
     assert.ok(description.length >= 60 && description.length <= 160, `${file} description ${description.length}`);
   }
 
-  // The mobile list is hidden on first load; the course finder owns the only h1.
-  assert.doesNotMatch(read("app/components/mobile-courses-purchase.tsx"), /<h1\s+id="mobile-courses-title"/);
+  assert.equal(read("app/courses/page.tsx").match(/pageTitle="/g).length, 1, "the picker heading is the only h1");
+  assert.doesNotMatch(read("app/courses/page.tsx"), /<h1/);
 
   const rss = read("app/rss.xml/route.ts");
   assert.match(rss, /<h\$\{heading\[1\]\.length\}>/);

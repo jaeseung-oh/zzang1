@@ -23,6 +23,6 @@ test("course pages show course-specific curriculum, never the shared template", 
   assert.match(detail, /course\.learningPoints\.map/);
   assert.match(courses, /templatedLearningCourseIds = new Set<string>\(addedPlatformCourses\.map/);
   // Key facts in the hero come from the product data, not hard-coded prices.
-  assert.match(detail, /\["교육비", topProducts\.map\(\(product\) => formatApplicationKrw\(product\.price\)\)/);
+  assert.match(detail, /plans\.map\(\(plan\) => plan\.price\)/);
   assert.doesNotMatch(detail, /시험평가|종합평가서/);
 });

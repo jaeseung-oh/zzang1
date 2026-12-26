@@ -52,7 +52,7 @@ test("eight cases come first in the requested order; 준법의식 교육 does no
 });
 
 test("the chosen case stays in this tab and is never sent to analytics", () => {
-  const picker = read("app/components/home/home-picker.tsx");
+  const picker = read("app/components/home/home-picker.tsx") + read("app/components/home/plan-parts.tsx");
   assert.match(picker, /sessionStorage/);
   // Comments may name what the code must not do.
   const code = picker.split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");

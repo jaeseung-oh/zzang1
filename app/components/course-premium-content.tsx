@@ -100,7 +100,7 @@ export default function CoursePremiumContent() {
       <section className="course-premium-panel course-premium-dark">
         <h2>신속한 교육이수, 충실한 양형자료 준비.</h2>
         <p>지금 내 사건에 맞는 전문 재범방지교육을 시작하세요.</p>
-        <a className="course-premium-cta" href="#course-catalog">교육과정 선택하기</a>
+        <a className="course-premium-cta" href="#pick">교육과정 선택하기</a>
       </section>
     </div>
   );

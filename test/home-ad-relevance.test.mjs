@@ -7,7 +7,8 @@ const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf
 test("course pages lead with the course name and show time and how to apply", () => {
     const detail = read("app/components/course-detail-redesign.tsx");
     assert.match(detail, /\{course\.title\} 온라인 과정\s*<\/h1>/);
-    for (const label of ["교육비", "수강시간", "수강방법", "수료증", "신청방법", "운영"]) assert.ok(detail.includes(`["${label}",`), label);
+    for (const label of ["교육비", "기본과정", "수료증"]) assert.ok(detail.includes(`<dt>${label}</dt>`), label);
+    assert.match(detail, /지금 신청하기/);
 });
 
 test("low-relevance ad keywords are answered on their course pages without overclaiming", () => {

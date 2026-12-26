@@ -229,6 +229,17 @@ def public_pages_settings():
     return settings
 
 
+def unfinished_browser_tests(suite, trail=()):
+    titles = []
+    for spec in suite.get("specs", []):
+        for test in spec["tests"]:
+            if test["status"] != "expected":
+                titles.append(" > ".join((test["status"], test["projectName"], *trail, spec["title"])))
+    for child in suite.get("suites", []):
+        titles += unfinished_browser_tests(child, (*trail, child["title"]))
+    return titles
+
+
 def run_pages_browser_checks(out, env):
     for name in ("RESETEDU_ADS_TEST_TAG", "RESETEDU_ADS_TEST_DESTINATION"):
         fixture = env.get(name)
@@ -243,6 +254,8 @@ def run_pages_browser_checks(out, env):
     report = json.loads(result.stdout)
     stats = report["stats"]
     if result.returncode or not stats["expected"] or stats["skipped"] or stats["unexpected"]:
+        for title in unfinished_browser_tests(report):
+            print(title, file=sys.stderr)
         raise RegistrationError(
             "브라우저 테스트의 미실행 또는 실패가 있어 산출물을 승인할 수 없습니다. "
             f"(실행 성공 {stats['expected']}, 재시도 통과 {stats['flaky']}, 건너뜀 {stats['skipped']}, 실패 {stats['unexpected']})"
