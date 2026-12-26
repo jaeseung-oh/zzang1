@@ -64,7 +64,7 @@ test("홈 HTML에 site-account-bar 클래스가 존재한다", { skip: !hasOut }
 });
 
 test("홈 HTML에 기관 소개 문구가 존재한다", { skip: !hasOut }, () => {
-  assert.ok(homeHtml.includes("온라인 재범방지교육 전문기관"), "기관 소개 문구 없음");
+  assert.ok(homeHtml.includes("보듬심리상담센터가 운영하는 민간 온라인 재범방지교육 기관"), "기관 소개 문구 없음");
 });
 
 test("홈 HTML에 서류진위확인 링크가 존재한다", { skip: !hasOut }, () => {
@@ -74,12 +74,14 @@ test("홈 HTML에 서류진위확인 링크가 존재한다", { skip: !hasOut },
 // ─── 헤더 구조 ───────────────────────────────────────────────────────────────
 
 test("홈 HTML에 PC 헤더 행이 존재한다", { skip: !hasOut }, () => {
-  assert.ok(homeHtml.includes("desktop-header-row"), "desktop-header-row 없음");
+  const header = homeHtml.match(/<header class="global-site-header[\s\S]*?<\/header>/)?.[0] || "";
+  for (const href of ["/", "/#pick", "/#docs", "/#prison", "/reviews/", "/columns/", "/login/", "/signup/", "/courses/", "/prison-education/", "/verify-document/"]) {
+    assert.ok(header.includes(`href="${href}"`), `헤더에 ${href} 링크 없음`);
+  }
 });
 
 test("홈 HTML에 모바일 햄버거 메뉴 버튼이 존재한다", { skip: !hasOut }, () => {
-  assert.ok(homeHtml.includes("mobile-menu-trigger"), "mobile-menu-trigger 없음");
-  assert.ok(homeHtml.includes('aria-label="모바일 전체 메뉴 열기"'), "햄버거 버튼 aria-label 없음");
+  assert.match(homeHtml, /<button[^>]*aria-label="전체 메뉴 열기"/, "햄버거 버튼 없음");
 });
 
 test("홈 HTML에 주요 메뉴 nav가 존재한다", { skip: !hasOut }, () => {
