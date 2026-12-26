@@ -11,7 +11,7 @@ test("expert column links are switched off everywhere except the home page band"
     const header = read("app/components/global-site-header.tsx");
     assert.doesNotMatch(header, /^\s*\{ href: "\/columns", label: "전문가 칼럼" \},$/m);
     assert.match(header, /\{isHome && COLUMNS_LINKED && <Link href="\/columns"/);
-    assert.match(read("app/page.tsx"), /columns=\{<HomeColumnGuide \/>\}/);
+    assert.match(read("app/page.tsx"), /columns=\{<><HomeColumnGuide \/><HomeCourtCases \/><\/>\}/);
     assert.match(read("app/courses/page.tsx"), /\{COLUMNS_LINKED \? \(\s*<div[^>]*>\s*<Link href="\/columns\/"/);
     assert.match(read("app/courses/[slug]/page.tsx"), /COLUMNS_LINKED \? await getColumnsForCourse/);
     assert.match(read("app/components/faq-accordion.tsx"), /links\?\.filter\(\(link\) => !isColumnHref\(link\.href\)\)/);

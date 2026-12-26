@@ -17,6 +17,7 @@ import HomeReviews from "@/app/components/home-reviews";
 import HomeSharedLower from "@/app/components/home-shared-lower";
 import { homeFaqs } from "@/lib/faq/faq-content";
 import HomeColumnGuide from "@/app/components/columns/home-column-guide";
+import HomeCourtCases from "@/app/components/home-court-cases";
 import {
   CourseRecommendation,
   IntentBanner,
@@ -2030,7 +2031,7 @@ export default function HomePage() {
         supportEmail={siteInfo.supportEmail}
         supportPhoneHref={siteInfo.supportPhoneHref}
         supportPhone={siteInfo.supportPhone}
-        columns={<HomeColumnGuide />}
+        columns={<><HomeColumnGuide /><HomeCourtCases /></>}
       >
         <HomeReviews />
       </HomeSharedLower>
