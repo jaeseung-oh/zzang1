@@ -20,9 +20,9 @@ test("every court case has its case number, court, date, quote and sentence", ()
   for (const item of exports.pressReports) assert.ok(item.outlet && item.date && item.quote.includes("교육") && item.result);
 });
 
-test("the section says the cases are not the center's students and promises no result", () => {
+test("the section promises no result and does not present the cases as our students'", () => {
   const section = read("app/components/home-court-cases.tsx");
-  assert.match(section, /본 센터 수강생의 사건은 아니며/);
+  assert.doesNotMatch(section, /수강생|저희|본 센터/);
   assert.doesNotMatch(section + JSON.stringify(exports), /보장|100\s*%|무조건|반드시/);
 });
 

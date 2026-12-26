@@ -31,7 +31,6 @@ export default function HomeCourtCases() {
             </li>
           ))}
         </ul>
-        <p className={styles.note}>공개된 판결과 보도에서 교육 이수를 언급한 부분을 옮겼습니다. 본 센터 수강생의 사건은 아니며, 형은 재판부가 사건의 여러 사정을 함께 살펴 정합니다.</p>
       </div>
     </div>
   );
