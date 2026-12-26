@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-26 Main page and 21 course pages redesign (general dec26detail2)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-26 14:29:27 UTC (deployment `fd77acef-95d6-46bd-8242-002674382315`). Claude Code, user request ("미리보기 보낼필요없고 다 되면 바로 배포해"). |
+| Source | General Pages `da8e34ae05089de5803cac57f8dc401ea663e23c`, router config `ee3b1a0a4464ba89b01fd735c84f13b1936845d1`, clean clones. Before: tag `home-before-redesign-20261226` (`f971745`). |
+| Scope | Main page, shared header, `/courses/`, `/courses/[slug]/`, course sample and share images, sitemap dates. Checkout, payment, dashboard, course room, certificates, API Worker, Firestore rules and product data unchanged. |
+| Build | `prepare-pages --general-release-id dec26detail2`, Node 22.21.1, browser 114 of 114 passed. Artifact SHA-256 `c9fea2bc62e15bc90312bed4692700c6d5e329d53cd30dbfbb1e4c9b20037310`. |
+| Pages | `c9f031d2-b46f-49fe-b7da-e2ac48eefb1a` (branch `general-dec26detail2`). Production alias `4c92e156` unchanged. |
+| Workers | Router `2c7cbf9c-7788-48a8-95ca-125711eb5889` 100%. API Worker unchanged. |
+| Tests | Static 519/519 with the built pages. Live: main, 21 courses, `/courses/`, sitemap 200 without noindex; 63 plans match the order page; fictional member sees courses and classroom (6/6); route audit passed; mocked Naver and Google conversions passed. Slow-phone lab LCP, old to new: main 6.2 to 2.8 s, dui 3.3 to 2.6 s, list 2.7 to 2.3 s. |
+| Rollback | Router `--promote-version b2a108b6-5e90-4eef-a662-9c2f89ed1b34` (dec26note). |
+
 ## 2026-12-26 Closing note removed from the court cases section (general dec26note)
 
 | Field | Record |
