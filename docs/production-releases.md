@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-27 My classroom shows the education bought last first (general dec27newest)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-27 05:17:22 UTC (deployment `2ce7be14-d6d8-40c9-8421-7f3470641968`). Claude Code, user request. |
+| Source | General Pages `8491e6fc70aabb64430f8d4f531234e2e70cd4d1`, router config `74d12ca`, branch `home-redesign`, clean clones. |
+| Scope | `/dashboard/` card order: latest purchase first (advanced courses were always first); courses of one payment stay together. API Worker, rules, payment and data unchanged. |
+| Build | `prepare-pages --general-release-id dec27newest`, Node 22.21.1, browser 172 passed, 0 flaky. Artifact SHA-256 `dc8a2dcff36f82713443e9f970e2f5649db438c5d3b1e908f118880aca79bd24`. |
+| Pages | `d25bdf23-d105-4129-8b62-0c51aaf58be9`. Production alias `4c92e156` unchanged. |
+| Workers | Router `c6719675-8c6e-4130-8531-091fd2c0963d` 100%. |
+| Tests | The new test failed on the dec27first build. Live pages with a fictional member and mocked data 10/10 (desktop and mobile). 11 routes 200. The reporting account's own payment record was not looked at. |
+| Rollback | Router `--promote-version b35bad67-6902-4f31-8481-d69035073296` (dec27first). |
+
 ## 2026-12-27 First lesson opens for new members, no refund notice before printing (general dec27first)
 
 | Field | Record |
