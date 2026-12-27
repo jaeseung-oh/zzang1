@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-27 First lesson opens for new members, no refund notice before printing (general dec27first)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-27 04:52:14 UTC (deployment `2e3f3775-9fe6-4d2f-8a81-4763e5b3cbd7`). Claude Code, user report and request. |
+| Source | General Pages `328531ead28b7662a6c9dd4cef7de86d06a058dc`, router config: the commit "Route general pages to dec27first", branch `home-redesign`, clean clones. |
+| Scope | Since dec27room4 (2026-12-26 17:42 UTC) the lesson page stopped for a member without a lesson record: `firestore.rules` refuses reading a missing document by id. The page now lists the member's own records. The refund notice before print, PDF and share is removed; the order page consent is unchanged. API Worker, rules, payment and data unchanged. |
+| Build | `prepare-pages --general-release-id dec27first`, Node 22.21.1, browser 170 passed, 0 flaky. Artifact SHA-256 `e84b810019c879560d5b17d83d88380368d72357083fe2e968b0c07c0dccebe9`. |
+| Pages | `800df188-e0e7-41c9-9645-14972472280f`. Production alias `4c92e156` unchanged. |
+| Workers | Router `b35bad67-6902-4f31-8481-d69035073296` 100%. |
+| Tests | The new test failed on the dec27room4 build with the reported message. Live pages with a fictional member and mocked data: first lesson, unreadable record, certificate print, written document 8/8 (desktop and mobile). 11 routes 200. Real accounts and ad conversions were not checked live. |
+| Rollback | Router `--promote-version 72d8984c-e448-44df-86d0-903449cc3cd6` (dec27room4; brings the error back). |
+
 ## 2026-12-26 Login, order and payment result screens, main page case order (general dec27order)
 
 | Field | Record |
