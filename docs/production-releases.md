@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-27 Checkout fills in the sign-up birth date (general dec27bday)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-27 13:07:38 UTC (deployment `e866b82c-529b-4509-8cb7-7c59e3640372`). Claude Code, user approval ("응 배포해"). |
+| Source | General Pages `6d1bada769102bb0839442d08aa7e876e02a9d25`, router config `2e60dea`, branch `home-redesign`, clean clones. |
+| Scope | `/checkout/order/` (`checkout-content.tsx`): the stored birth date is filled in one input; no separate edit and confirm steps. A changed date is saved to the profile when the pay button is pressed and used by that order; an untouched date writes nothing. API Worker, rules, prices and stored data unchanged. |
+| Build | `prepare-pages --general-release-id dec27bday`, Node 22.21.1, browser 182 passed, 0 flaky. Artifact SHA-256 `3a2ab41968ae90408bebc7000e653f57e0a4222b165af4253ada417b40259f18`. |
+| Pages | `c4737fff-7585-4e01-bf76-d3cbb80405d0`. Production alias `4c92e156` unchanged. |
+| Workers | Router `7cb359cf-f63a-42ef-890b-5c679837146e` 100%. API Worker unchanged. |
+| Tests | Static 0 failed, 25 skipped (no local build). Codex review: no defects. Live checkout with a fictional member and mocked payment 14/14 (desktop and mobile). 12 routes 200. No real payment was made. |
+| Rollback | Router `--promote-version 5c5d2ffe-430a-49cd-ac14-d4cdffab103f` (dec27label). |
+
 ## 2026-12-27 Lesson progress label stays inside the screen (general dec27label)
 
 | Field | Record |
