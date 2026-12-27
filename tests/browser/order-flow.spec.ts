@@ -193,6 +193,7 @@ test("a sign-up cut off after the account was made finishes the same account", a
   await submit.click();
   await expect(page).toHaveURL(/\/checkout\/order\//, { timeout: 30_000 });
   await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("#checkout-birth-date")).toHaveValue("1990-01-01");
   expect(log.signUps).toBe(1);
   expect(log.writes.some((fields) => JSON.stringify(fields.termsAccepted) === '{"booleanValue":true}')).toBe(true);
 });
@@ -259,6 +260,7 @@ for (const [method, label, code] of [["신용/체크카드", "49,000원 결제�
     await expect(page).toHaveURL(/\/payment\/success/, { timeout: 30_000 });
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(deposit ? "입금할 계좌가 나왔습니다" : "결제가 끝났습니다", { timeout: 30_000 });
     expect(log.orders).toHaveLength(1);
+    expect(log.writes.some((fields) => "dateOfBirth" in fields)).toBe(false);
     expect(log.orders[0]).toMatchObject({ amount: 49000, productId: "dui-cbt-basic", certificateName: "김시험", certificateBirthDate: "1990-01-01", paymentMethod: code });
     const payments = await log.payments();
     expect(payments).toHaveLength(1);
@@ -305,25 +307,28 @@ test("missing name and birth date are asked once and saved before the payment", 
   expect(log.orders[0]).toMatchObject({ certificateName: "김시험", certificateBirthDate: "1990-01-01" });
 });
 
-test("birth date: shown large, asked again, and the name is never touched", async ({ page }) => {
+test("the sign-up birth date is filled in; a correction in that field is saved and used by the payment", async ({ page }) => {
   const log = await setup(page, { signedIn: true, profile: { ...fullProfile, certificateIdentity: { realName: "김시험", dateOfBirth: "1990-01-01" } } });
   await readyOrder(page);
-  await expect(page.getByRole("button", { name: /이름.*고치기/ })).toHaveCount(0);
-  await page.getByRole("button", { name: "생년월일 고치기" }).click();
-  await page.getByLabel("생년월일 8자리").fill("19910230");
-  await page.getByRole("button", { name: "다음", exact: true }).click();
-  await expect(page.getByText("숫자 8자리로 적어 주세요. 예: 19900101")).toBeVisible();
-  await page.getByLabel("생년월일 8자리").fill("19910203");
-  await page.getByRole("button", { name: "다음", exact: true }).click();
-  await expect(page.getByText("1991년 2월 3일")).toBeVisible();
-  await check(page, "birth-confirm");
+  const field = page.locator("#checkout-birth-date");
+  await expect(field).toHaveValue("1990-01-01");
+  await expect(page.getByRole("button", { name: /고치기/ })).toHaveCount(0);
+  await check(page, "order-birth");
+  await page.getByLabel("모두 확인하고 동의합니다").check();
+  await field.fill("19910230");
+  await pay(page, "49,000원 결제하기");
+  await expect(page.locator("#checkout-birth-date-error")).toBeVisible();
+  expect(log.orders).toHaveLength(0);
+  await field.fill("19910203");
   const before = log.writes.length;
-  await page.getByRole("button", { name: "맞아요, 저장하기" }).click();
-  await expect(page.getByRole("button", { name: "생년월일 고치기" })).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "49,000원 결제하기" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("결제가 끝났습니다", { timeout: 30_000 });
   const saved = log.writes.slice(before).find((fields) => "dateOfBirth" in fields)!;
   expect(Object.keys(saved).sort()).toEqual(["birthDate", "certificateIdentity", "dateOfBirth"]);
   expect(JSON.stringify(saved)).toContain("1991-02-03");
   expect(JSON.stringify(saved)).not.toContain("김시험");
+  expect(log.orders).toHaveLength(1);
+  expect(log.orders[0]).toMatchObject({ certificateName: "김시험", certificateBirthDate: "1991-02-03" });
   await expect.poll(() => log.ledger.length).toBeGreaterThan(0);
 });
 

@@ -25,7 +25,7 @@ import { familyRelations } from "@/lib/course/family-education";
 import { getProductMaterials } from "@/lib/course/product-materials";
 import { BIRTH_DATE_ERROR, formatBirthDateInput, parseBirthDate } from "@/lib/birth-date";
 import { getUserBirthDate } from "@/lib/user-identity";
-import BirthDateEditor, { saveIdentity } from "@/app/components/flow/birth-date-editor";
+import { saveIdentity } from "@/app/components/flow/birth-date-editor";
 import { won } from "@/app/components/home/plan-parts";
 import FlowSteps from "@/app/components/flow/flow-steps";
 import styles from "@/app/components/flow/flow.module.css";
@@ -120,15 +120,17 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const [familyRelationOther, setFamilyRelationOther] = useState("");
   const [selectedPaymentMethod, setSelectedPaymentMethod] = useState<CheckoutPaymentMethod>("card");
   const [memberUser, setMemberUser] = useState<User | null>(null);
-  // Typed here only when the profile has none; saved to the profile before the payment opens.
+  // Typed here only when the profile has none or it is wrong; saved to the profile before the payment opens.
   const [typedName, setTypedName] = useState("");
-  const [typedBirthDate, setTypedBirthDate] = useState("");
+  // The birth date from the signup is filled in; null until the member changes it.
+  const [typedBirthDate, setTypedBirthDate] = useState<string | null>(null);
   const [identityErrors, setIdentityErrors] = useState<{ name?: string; birthDate?: string }>({});
   const [isMember, setIsMember] = useState(false);
   const [profileReady, setProfileReady] = useState(false);
   const [isInitializing, setIsInitializing] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const paymentSubmitLockRef = useRef(false);
+  const identitySavedRef = useRef(false);
   const [orderNoticeChecked, setOrderNoticeChecked] = useState(false);
   const [refundNoticeChecked, setRefundNoticeChecked] = useState(false);
   const [sensitiveInfoChecked, setSensitiveInfoChecked] = useState(false);
@@ -396,7 +398,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     try {
       const user = await requireAuthenticatedUser();
       authenticatedPaymentUser = user;
-      const profilePromise = profileReady && customerUid === user.uid && buyerName.trim() && buyerBirthDate.trim()
+      const profilePromise = profileReady && !identitySavedRef.current && customerUid === user.uid && buyerName.trim() && buyerBirthDate.trim()
         ? Promise.resolve(null)
         : getUserProfile(user.uid);
       const enrollmentPromise = prisonOnly ? Promise.resolve([]) : getVerifiedUserEnrollments(user, paymentTarget.entitlementCourseId, { lookup: "direct" });
@@ -636,12 +638,14 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   };
 
   const needsName = isMember && !buyerName.trim();
-  const needsBirthDate = isMember && !buyerBirthDate.trim();
+  const shownBirthDate = typedBirthDate ?? buyerBirthDate;
+  const birthDateChanged = typedBirthDate !== null && parseBirthDate(typedBirthDate) !== buyerBirthDate;
+  const needsBirthDate = isMember && (!buyerBirthDate.trim() || birthDateChanged);
 
   const revealMissingIdentity = () => {
     const found = {
       name: needsName && !typedName.trim() ? "이름을 적어 주세요." : undefined,
-      birthDate: needsBirthDate && !parseBirthDate(typedBirthDate) ? BIRTH_DATE_ERROR : undefined,
+      birthDate: needsBirthDate && !parseBirthDate(shownBirthDate) ? BIRTH_DATE_ERROR : undefined,
     };
     setIdentityErrors(found);
     if (!found.name && !found.birthDate) return false;
@@ -649,18 +653,20 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     return true;
   };
 
-  // handleRequestPayment reads the profile again when a value was missing, so it uses what is saved here.
+  // handleRequestPayment reads the profile again after a save (identitySavedRef), so it uses what is saved here.
   const identitySavingRef = useRef(false);
   const saveMissingIdentity = async () => {
     if (!needsName && !needsBirthDate) return true;
     if (!memberUser || identitySavingRef.current) return false;
     identitySavingRef.current = true;
     setIsSubmitting(true); // the course and the payment method must not change while this saves
-    const birthDate = buyerBirthDate.trim() || parseBirthDate(typedBirthDate);
+    const birthDate = needsBirthDate ? parseBirthDate(shownBirthDate) : buyerBirthDate.trim();
     try {
       const saved = await saveIdentity(memberUser, { birthDate, name: typedName });
       setBuyerName(saved.realName);
+      identitySavedRef.current = true;
       setBuyerBirthDate(birthDate);
+      setTypedBirthDate(null);
       return true;
     } catch (saveError) {
       console.error("[checkout:identity-save-failed]", saveError);
@@ -818,16 +824,15 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
                   </div>
                 </div>
               ) : null}
-              {needsBirthDate ? (
+              {isMember ? (
                 <div className={styles.fields}>
                   <div>
                     <label htmlFor="checkout-birth-date" className={styles.label}>생년월일 8자리</label>
-                    <input id="checkout-birth-date" className={styles.input} value={typedBirthDate} inputMode="numeric" maxLength={10} autoComplete="bday" placeholder="19900101" aria-invalid={Boolean(identityErrors.birthDate)} aria-describedby={identityErrors.birthDate ? "checkout-birth-date-error" : undefined} onChange={(event) => { setTypedBirthDate(formatBirthDateInput(event.target.value)); setIdentityErrors((current) => ({ ...current, birthDate: undefined })); }} />
-                    {identityErrors.birthDate ? <p id="checkout-birth-date-error" role="alert" className={styles.fieldError}>{identityErrors.birthDate}</p> : null}
+                    <input id="checkout-birth-date" className={styles.input} value={shownBirthDate} disabled={isSubmitting} inputMode="numeric" maxLength={10} autoComplete="bday" placeholder="19900101" aria-invalid={Boolean(identityErrors.birthDate)} aria-describedby={identityErrors.birthDate ? "checkout-birth-date-error" : buyerBirthDate ? "checkout-birth-date-hint" : undefined} onChange={(event) => { setTypedBirthDate(formatBirthDateInput(event.target.value)); setIdentityErrors((current) => ({ ...current, birthDate: undefined })); }} />
+                    {identityErrors.birthDate ? <p id="checkout-birth-date-error" role="alert" className={styles.fieldError}>{identityErrors.birthDate}</p> : buyerBirthDate ? <p id="checkout-birth-date-hint" className={styles.small}>회원정보에 저장된 생년월일입니다. 틀릴 때만 고쳐 주세요.</p> : null}
                   </div>
                 </div>
               ) : null}
-              {isMember && !needsBirthDate && memberUser ? <BirthDateEditor user={memberUser} value={buyerBirthDate} disabled={isSubmitting} onSaved={setBuyerBirthDate} /> : null}
               {!isInitializing && !isMember ? <p>로그인 후 결제할 수 있습니다. <Link href={`/login?next=${encodeURIComponent(checkoutLoginReturnHref)}`} className={styles.link}>로그인 또는 회원가입하기</Link></p> : null}
             </div>
 
