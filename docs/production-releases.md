@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-27 Drug course included certificate, issued certificate list (API and general dec27certs)
+
+| Field | Record |
+| --- | --- |
+| Time | API promote 2026-12-27 05:49:58 UTC (deployment `25a2e825-98c2-4b06-a943-08567012f079`), router promote 06:06:33 UTC (deployment `fb8eb6f5-62db-40e5-811e-3ecab1d7a913`). Claude Code, user approval after the audit report. |
+| Source | API Worker and general Pages `e9927636d1e5b898205dc358d205f2f8bf75456c`, router config `db4ddbd`, branch `home-redesign`, clean clones. |
+| Scope | `worker.js`: the legal-compliance certificate included in the drug course also reads the progress saved under `drug-addiction-premium` (it was refused after all lessons). `/dashboard/`: the certificates list names the owner and the readable document types, as `firestore.rules` requires (the list was always refused). Payment, webhook, rules and stored data unchanged. |
+| Build | `prepare-pages --general-release-id dec27certs`, Node 22.21.1, browser 174 passed, 0 flaky. Artifact SHA-256 `1aef320afe0b1fe212fb63dcaff00ada58bbc042ed49405f74d918d46c240ccf`. |
+| Pages | `4de49427-7663-4932-919e-3c34b7498237`. Production alias `4c92e156` unchanged. |
+| Workers | API `reset-edu-kakao-auth` `9bd0900b-ce2f-4d95-83ae-2721441268cf` 100%. Router `7816f7ab-45a3-4078-9097-4417a3109b93` 100%. |
+| Tests | Static 504 passed, 0 failed, 25 skipped (no local build). Real worker code with fictional data: 82 products, 912 certificate checks, 0 refused wrongly. Rules checked in a local Firestore emulator before the fix. Codex review: no defects. Live pages with a fictional member and mocked data 14/14; 11 routes 200. No real member certificate was issued. |
+| Rollback | API `--promote-version 4c80ef7b-abde-440f-9333-6c46925d55d4`; router `--promote-version c6719675-8c6e-4130-8531-091fd2c0963d` (dec27newest). Each brings its fault back. |
+
 ## 2026-12-27 My classroom shows the education bought last first (general dec27newest)
 
 | Field | Record |
