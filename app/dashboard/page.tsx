@@ -729,6 +729,14 @@ export default function DashboardPage() {
     };
   }, [router]);
 
+  // The education bought last comes first. Courses of one package share its payment and stay together.
+  const getPurchaseKey = (enrollment: EnrollmentListItem) => String(enrollment.paymentId || enrollment.orderId || "");
+  const purchaseTimes = new Map<string, number>();
+  for (const enrollment of enrollments) {
+    const key = getPurchaseKey(enrollment);
+    if (key) purchaseTimes.set(key, Math.max(purchaseTimes.get(key) || 0, toDate(enrollment.purchasedAt)?.getTime() || 0));
+  }
+  const getPurchaseTime = (enrollment: EnrollmentListItem) => purchaseTimes.get(getPurchaseKey(enrollment)) ?? (toDate(enrollment.purchasedAt)?.getTime() || 0);
   const displayEnrollments = (
     adminPreview ? buildAdminPreviewEnrollments() : enrollments
   )
@@ -742,6 +750,8 @@ export default function DashboardPage() {
       return true;
     })
     .sort((a, b) => {
+      const newest = getPurchaseTime(b) - getPurchaseTime(a);
+      if (newest) return newest;
       const aPackage = String(a.includedByProductId || "");
       const bPackage = String(b.includedByProductId || "");
       if (aPackage && bPackage && aPackage !== bPackage)

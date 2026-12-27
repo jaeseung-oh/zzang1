@@ -260,6 +260,23 @@ test("lesson: locked lessons stay locked and a lost connection is announced", as
   await expect(main.getByText("이 강의를 50% 봤어요")).toBeVisible({ timeout: 30_000 });
 });
 
+test("classroom: the education bought last comes first and opens its own lesson, also a basic one after an advanced one", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [
+    paid("prostitution-advanced", "성매매 재범방지교육 심화이수과정", "2026-12-01T00:00:00Z"),
+    paid("unlicensed-driving-basic", "무면허운전 재범방지교육 기본 수료과정", later),
+    paid("violence-advanced", "폭력범죄 재범방지교육 심화이수과정", "2026-12-10T00:00:00Z"),
+  ] });
+  const cards = page.locator("main article");
+  await expect(cards).toHaveCount(3, { timeout: 30_000 });
+  expect(await cards.getByRole("heading", { level: 2 }).allTextContents()).toEqual([expect.stringContaining("무면허운전"), expect.stringContaining("폭력범죄"), expect.stringContaining("성매매")]);
+  const start = cards.first().locator("[class*=yellowButton]");
+  await expect(start).toHaveAttribute("href", /courseId=unlicensed-driving-basic&/);
+  await start.click();
+  await expect(page.getByRole("dialog")).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator("main")).toContainText("무면허운전");
+  await expect(page.locator("main")).not.toContainText("성매매");
+});
+
 test("lesson: a member who has just paid and has no record yet can start", async ({ page }) => {
   const log = await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)] });
   const main = page.locator("main");
