@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-27 Lesson progress label stays inside the screen (general dec27label)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-27 08:04:50 UTC (deployment `6f689177-c76b-4ff2-8b03-4c6fcf179239`). Claude Code, user approval ("응 배포해"). |
+| Source | General Pages `7552aae47e4540f73b31b93fcfb12d6c37d481a3`, router config `380a53c`, branch `home-redesign`, clean clones. |
+| Scope | `/course-room/`: the "80% 완료 기준" label under the progress bar no longer widens the page with enlarged text (`flow.module.css`, one line). New width tests for four member screens. API Worker, rules, payment and data unchanged. |
+| Build | `prepare-pages --general-release-id dec27label`, Node 22.21.1, browser 182 passed, 0 flaky. Artifact SHA-256 `2c718dc66768ef33102f0fb04ed1c584c03834e9aceaa5cfbe922fa00207861b`. |
+| Pages | `fb5a06a9-d023-486d-9400-4ecc62b4320b`. Production alias `4c92e156` unchanged. |
+| Workers | Router `5c5d2ffe-430a-49cd-ac14-d4cdffab103f` 100%. API Worker unchanged. |
+| Tests | Static 504 passed, 0 failed, 25 skipped (no local build). Live pages with a fictional member and mocked data 20/20 (desktop and mobile); before the promotion the same check failed on dec27certs (67px too wide at 200% text). 11 routes 200. |
+| Rollback | Router `--promote-version 7816f7ab-45a3-4078-9097-4417a3109b93` (dec27certs). |
+
 ## 2026-12-27 Drug course included certificate, issued certificate list (API and general dec27certs)
 
 | Field | Record |
