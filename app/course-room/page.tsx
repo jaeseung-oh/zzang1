@@ -1,6 +1,6 @@
 "use client";
 
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { collection, doc, getDocsFromServer, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { httpsCallable } from "firebase/functions";
 import Link from "next/link";
 import Script from "next/script";
@@ -628,8 +628,11 @@ function CourseRoomPageContent() {
         } else {
           setAccessBlockedMessage("");
         }
-        const progressSnapshot = await getDoc(doc(db, "courseProgress", user.uid + "_" + effectiveCourseId));
-        const remote = progressSnapshot.exists() ? (progressSnapshot.data() as ProgressRecord) : null;
+        // A member who has just paid has no record yet, and the security rules refuse to read a missing document by its id.
+        // The member's own records are listed instead: no record is an empty list, a failed read still throws.
+        const progressRows = await getDocsFromServer(query(collection(db, "courseProgress"), where("uid", "==", user.uid)));
+        const progressRow = progressRows.docs.find((row) => row.id === user.uid + "_" + effectiveCourseId);
+        const remote = progressRow ? (progressRow.data() as ProgressRecord) : null;
         const local = readLocalSnapshot(user.uid, effectiveCourseId);
         const localIsNewest = Boolean(local && Date.parse(local.savedAt) >= Number(remote?.updatedAt?.seconds || 0) * 1000);
         const mergedProgress = mergeModuleProgress(

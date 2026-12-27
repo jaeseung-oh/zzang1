@@ -13,7 +13,7 @@ import { getVerifiedActiveUserEnrollments, hasCourseAccess, resolveCourseId, typ
 import { trackEvent } from "@/lib/analytics/ga";
 import styles from "@/app/components/flow/flow.module.css";
 import BirthDateEditor from "@/app/components/flow/birth-date-editor";
-import DocumentOutput, { useRefundNotice } from "@/app/components/flow/document-output";
+import DocumentOutput from "@/app/components/flow/document-output";
 import { createPdfFromJpegPages, downloadPdfFromJpegPages, formatCompactDate, inlineImages, normalizeCanvasColors, sanitizeFilePart } from "@/lib/pdf-client";
 import DetailPages from "./detail-pages";
 import CertificatePaper from "./certificate-paper";
@@ -921,7 +921,6 @@ function CertificatePageContent() {
     return null;
   };
 
-  const outputNotice = useRefundNotice(uid, Boolean(isAdminSample || requestedAdminUserId || certificate?.firstDocumentOutputAt || certificate?.documentFirstOutputAt));
   const finished = Number(certificate?.completedLessons || 0) >= Number(certificate?.totalLessons || 1);
   const isOwnDocument = Boolean(certificate && !isAdminSample && member && (certificate.uid || certificate.userId || uid) === member.uid);
 
@@ -1277,10 +1276,10 @@ function CertificatePageContent() {
       if (autoPrintStartedRef.current) return;
       autoPrintStartedRef.current = true;
       if (shouldAutoPdf) {
-        outputNotice.ask(() => void savePdfFile());
+        void savePdfFile();
         return;
       }
-      outputNotice.ask(() => void openPrintDialog("print"));
+      void openPrintDialog("print");
     }, 0);
     return () => window.clearTimeout(timer);
   }, [certificate, certificateNo, documentTitle, isCompletionCertificate, documentReady, loading, shouldAutoPdf, shouldAutoPrint]);
@@ -1473,7 +1472,6 @@ function CertificatePageContent() {
             <p className={styles.small}>이름이 틀리면 <a href="tel:010-7727-8619" className={styles.link}>010-7727-8619</a>로 알려 주세요.</p>
             <DocumentOutput
               documentKey={[certificate.certificateId, selectedCertificateDocumentKey, formattedBirthDate].join("|")}
-              notice={outputNotice}
               disabled={!documentReady}
               busy={detailPrinting ? "print" : pdfSaving ? "pdf" : sharing ? "share" : ""}
               onPrint={() => void openPrintDialog()}

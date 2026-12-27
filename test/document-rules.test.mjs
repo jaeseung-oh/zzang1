@@ -94,3 +94,10 @@ test("no screen says that documents come regardless of the lessons", () => {
     assert.doesNotMatch(readFileSync(new URL("../" + path, import.meta.url), "utf8"), /(수강 ?여부|수료율|진도)[와과] ?관계없이/, path);
   }
 });
+
+test("the lesson page never reads a lesson record by its id: the rules refuse a record that does not exist yet", () => {
+  const room = readFileSync(new URL("../app/course-room/page.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(room, /\bgetDoc(FromServer)?\(/);
+  assert.match(room, /getDocsFromServer\(query\(collection\(db, "courseProgress"\), where\("uid", "==", user\.uid\)\)\)/);
+  assert.match(rules, /match \/courseProgress\/\{progressId\} \{\s*allow read: if isAdmin\(\) \|\| \(isSignedIn\(\) && resource\.data\.uid == request\.auth\.uid\);/);
+});

@@ -10,7 +10,7 @@ import { getUserProfile } from "@/lib/firebase/user-profile";
 import { isSuperAdmin } from "@/lib/auth/auth-role-service";
 import styles from "@/app/components/flow/flow.module.css";
 import BirthDateEditor from "@/app/components/flow/birth-date-editor";
-import DocumentOutput, { useRefundNotice } from "@/app/components/flow/document-output";
+import DocumentOutput from "@/app/components/flow/document-output";
 import { trackEvent } from "@/lib/analytics/ga";
 import {
   buildDocumentIdentity,
@@ -508,7 +508,6 @@ function PreventionDocumentsContent() {
   const [sharing, setSharing] = useState(false);
   const [member, setMember] = useState<User | null>(null);
   const [nameSaved, setNameSaved] = useState(true);
-  const outputNotice = useRefundNotice(member?.uid || "", false);
   const autoOutputStartedRef = useRef(false);
   const shouldAutoPrint = searchParams.get("print") === "1";
   const shouldAutoPdf = searchParams.get("pdf") === "1";
@@ -701,10 +700,10 @@ function PreventionDocumentsContent() {
     autoOutputStartedRef.current = true;
     const timer = window.setTimeout(() => {
       if (shouldAutoPdf) {
-        outputNotice.ask(() => void savePdfFile());
+        void savePdfFile();
         return;
       }
-      outputNotice.ask(printDocument);
+      printDocument();
     }, 350);
     return () => window.clearTimeout(timer);
   }, [loading, hasAccess, shouldAutoPrint, shouldAutoPdf, selected.id]);
@@ -737,7 +736,7 @@ function PreventionDocumentsContent() {
               {field("address", "주소")}
             </div>
             <p className={styles.hint}>연락처와 주소는 이 서류에만 들어가고 저장되지 않습니다. 비워 두고 손으로 써도 됩니다.</p>
-            <DocumentOutput documentKey={selected.id + JSON.stringify(identity)} notice={outputNotice} disabled={!hasAccess} busy={pdfSaving ? "pdf" : sharing ? "share" : ""} onPrint={printDocument} onPdf={() => void savePdfFile()} makeFile={makePdfFile} />
+            <DocumentOutput documentKey={selected.id + JSON.stringify(identity)} disabled={!hasAccess} busy={pdfSaving ? "pdf" : sharing ? "share" : ""} onPrint={printDocument} onPdf={() => void savePdfFile()} makeFile={makePdfFile} />
           </section>
           {categoryDocuments.length > 1 ? <section className={styles.card}>
             <h2>같이 쓰는 서류</h2>

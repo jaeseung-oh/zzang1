@@ -80,7 +80,9 @@ async function open(page: Page, path: string, options: Options) {
       push(session, { targetChange: { targetChangeType: "ADD", targetIds: [target] } });
       const query = message.addTarget.query?.structuredQuery;
       const filter = query?.where?.fieldFilter;
-      if (options.failRecord && message.addTarget.documents?.documents.some((name: string) => name.includes("/courseProgress/"))) {
+      // As in firestore.rules: a lesson record or certificate that does not exist cannot be read by its id, only looked for in a list.
+      const missing = message.addTarget.documents?.documents.some((name: string) => /\/(courseProgress|certificates)\//.test(name) && !documents[name]);
+      if (missing || (options.failRecord && query?.from[0].collectionId === "courseProgress")) {
         push(session, { targetChange: { targetChangeType: "REMOVE", targetIds: [target], cause: { code: 7, message: "refused" } } });
         return;
       }
@@ -258,6 +260,19 @@ test("lesson: locked lessons stay locked and a lost connection is announced", as
   await expect(main.getByText("이 강의를 50% 봤어요")).toBeVisible({ timeout: 30_000 });
 });
 
+test("lesson: a member who has just paid and has no record yet can start", async ({ page }) => {
+  const log = await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)] });
+  const main = page.locator("main");
+  await main.locator('a[href*="/course-room/"]').first().click({ timeout: 30_000 });
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.or(main.getByText("강의를 열 수 없습니다"))).toBeVisible({ timeout: 20_000 });
+  await expect(main.getByText("강의를 열 수 없습니다")).toHaveCount(0);
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: "강의 시작하기" }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => log.saves).toContain(`courseProgress/${uid}_fraud-advanced`);
+});
+
 test("lesson: a record that cannot be read is never replaced by an empty one", async ({ page }) => {
   const log = await open(page, `/course-room/?courseId=fraud-advanced`, { enrollments: [paid("fraud-advanced", "사기", later)], progress: [progressOf(3)], failRecord: true });
   await expect(page.locator("main").getByRole("button", { name: "다시 열기" })).toBeVisible({ timeout: 30_000 });
@@ -267,7 +282,7 @@ test("lesson: a record that cannot be read is never replaced by an empty one", a
   expect(await page.evaluate(() => Object.keys(localStorage).filter((key) => /progress/.test(key)))).toEqual([]);
 });
 
-test("certificate: refund notice once, print, PDF, and birth date correction", async ({ page }) => {
+test("certificate: print, PDF, and birth date correction", async ({ page }) => {
   const log = await open(page, "/certificate/?courseId=fraud-advanced&documentType=completion", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], issue: { status: 200, json: { certificate: certificate() } } });
   const main = page.locator("main");
   await expect(main.getByRole("heading", { level: 1, name: "수료했습니다. 서류를 뽑으세요" })).toBeVisible({ timeout: 30_000 });
@@ -275,10 +290,7 @@ test("certificate: refund notice once, print, PDF, and birth date correction", a
   await check(page, "certificate");
   const print = main.getByRole("button", { name: "인쇄하기" });
   await print.click();
-  await expect(main.getByRole("alertdialog")).toContainText("서류를 뽑으면 환불 금액이 줄어들 수 있습니다");
-  expect(await page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(0);
-  await check(page, "certificate-notice");
-  await main.getByRole("button", { name: "알겠습니다, 계속하기" }).click();
+  await expect(main.getByText("환불")).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
   await print.click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(2);
@@ -334,6 +346,5 @@ test("written document: opens before any lesson, keeps the name fixed and can be
   await expect(main.getByLabel("이름")).toHaveCount(0);
   await check(page, "written");
   await main.getByRole("button", { name: "다른 곳에 보내기" }).click();
-  await main.getByRole("button", { name: "알겠습니다, 계속하기" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared), { timeout: 60_000 }).toEqual([expect.stringMatching(/^김시험_.*\.pdf:\d{5,}$/)]);
 });
