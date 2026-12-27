@@ -51,6 +51,31 @@ test("the server refuses a certificate before the last lesson and opens it after
   assert.equal((await issue({ course: "fraud-advanced", enrollment: bought("fraud-advanced", "2026-12-27T10:00:00+09:00"), records: { "fraud-advanced": half } })).status, 200);
 });
 
+test("the drug course opens its included certificate with the lessons studied under its product ID", async () => {
+  const legal = "legal-compliance-awareness-basic", studied = "drug-addiction-premium", paidAs = "drug-addiction-relapse-prevention";
+  const half = { completionRate: 50, completedModuleCount: 5, totalModuleCount: 10, isCompleted: false };
+  const done = { completionRate: 100, completedModuleCount: 10, totalModuleCount: 10, isCompleted: true };
+  for (const at of ["2026-12-20T10:00:00+09:00", "2026-12-28T10:00:00+09:00"]) {
+    const request = { course: legal, enrollment: bought(paidAs, at), policy: "progress-60-v1" };
+    assert.equal((await issue({ ...request, records: { [studied]: done } })).status, 200, at);
+    assert.equal((await issue({ ...request, records: { [studied]: done, [paidAs]: half } })).status, 200, at);
+    assert.equal((await issue({ ...request, records: { [studied]: half } })).status, 409, at);
+    assert.equal((await issue(request)).status, 409, at);
+  }
+  // Another course is never opened by the drug lessons.
+  assert.equal((await issue({ course: legal, enrollment: bought("fraud-advanced"), records: { [studied]: done } })).status, 409);
+});
+
+test("the classroom asks for certificates exactly as the security rule allows", () => {
+  const page = readFileSync(new URL("../app/dashboard/page.tsx", import.meta.url), "utf8");
+  const list = (text) => JSON.parse(text);
+  const allowed = list(rules.match(/resource\.data\.documentType in (\[[^\]]+\])/)[1]);
+  assert.deepEqual(list(page.match(/READABLE_CERTIFICATE_TYPES = (\[[^\]]+\])/)[1]), allowed);
+  const queries = page.match(/collection\(db, "certificates"\)[^\n]*/g);
+  assert.equal(queries.length, 1);
+  assert.match(queries[0], /where\("uid", "==", user\.uid\), where\("documentType", "in", READABLE_CERTIFICATE_TYPES\)/);
+});
+
 test("an unknown document type cannot pass around the rule, and a course marked completed is accepted", async () => {
   const handler = slice("async function handleCertificateIssue", "\n}\n");
   assert.match(handler, /\['completion', 'course-certificate', 'cbt-completion', 'cbt-detail', 'attendance'\]\.includes\(requestedDocumentType\)/);

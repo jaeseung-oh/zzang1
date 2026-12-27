@@ -6281,6 +6281,11 @@ async function handleCertificateIssue(request, env, corsHeaders) {
         const advancedProgress = await readProgress('dui-cbt-advanced');
         if (advancedProgress && Number(advancedProgress.completionRate || 0) >= Number(progressRecord?.completionRate || 0)) progressRecord = advancedProgress;
     }
+    // The drug course is studied under its product ID, not under the course ID that its payment resolves to.
+    if (progressCourseId === 'drug-addiction-relapse-prevention' && !progressRecord?.isCompleted) {
+        const studiedProgress = await readProgress('drug-addiction-premium');
+        if (studiedProgress && Number(studiedProgress.completionRate || 0) >= Number(progressRecord?.completionRate || 0)) progressRecord = studiedProgress;
+    }
     const totalLessons = Math.max(1, Number(progressRecord?.totalModuleCount ?? enrollment.totalLessons ?? product.totalLessons));
     const completedLessons = Math.max(0, Number(progressRecord?.completedModuleCount ?? enrollment.completedLessons ?? 0));
     const progressRate = Math.max(0, Math.min(100, Number(progressRecord?.completionRate ?? enrollment.progress ?? 0)));

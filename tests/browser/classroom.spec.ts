@@ -79,15 +79,20 @@ async function open(page: Page, path: string, options: Options) {
       const target = message.addTarget.targetId;
       push(session, { targetChange: { targetChangeType: "ADD", targetIds: [target] } });
       const query = message.addTarget.query?.structuredQuery;
-      const filter = query?.where?.fieldFilter;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const filters: any[] = !query?.where ? [] : query.where.fieldFilter ? [query.where.fieldFilter] : query.where.compositeFilter.filters.map((item: any) => item.fieldFilter);
+      const wanted = (path: string) => filters.filter((item) => item.field.fieldPath === path).flatMap((item) => item.op === "IN" ? item.value.arrayValue.values : [item.value]).map((value) => value.stringValue);
+      // As in firestore.rules: a list of certificates is refused unless the query names the owner and only readable document types.
+      const types = wanted("documentType");
+      const refusedList = query?.from[0].collectionId === "certificates" && !(wanted("uid").join() === uid && types.length && types.every((type) => ["completion", "course-certificate", "cbt-completion", "cbt-detail", "attendance"].includes(type)));
       // As in firestore.rules: a lesson record or certificate that does not exist cannot be read by its id, only looked for in a list.
       const missing = message.addTarget.documents?.documents.some((name: string) => /\/(courseProgress|certificates)\//.test(name) && !documents[name]);
-      if (missing || (options.failRecord && query?.from[0].collectionId === "courseProgress")) {
+      if (missing || refusedList || (options.failRecord && query?.from[0].collectionId === "courseProgress")) {
         push(session, { targetChange: { targetChangeType: "REMOVE", targetIds: [target], cause: { code: 7, message: "refused" } } });
         return;
       }
       const names = query
-        ? Object.keys(documents).filter((name) => name.includes(`/${query.from[0].collectionId}/`) && (documents[name][filter?.field.fieldPath] as Fields | undefined)?.stringValue === filter?.value.stringValue)
+        ? Object.keys(documents).filter((name) => name.includes(`/${query.from[0].collectionId}/`) && filters.every((item) => wanted(item.field.fieldPath).includes((documents[name][item.field.fieldPath] as Fields | undefined)?.stringValue)))
         : message.addTarget.documents?.documents || [];
       for (const name of names) push(session, documents[name]
         ? { documentChange: { document: { name, fields: documents[name], createTime: time, updateTime: time }, targetIds: [target] } }
@@ -198,6 +203,12 @@ test("classroom: earlier purchases and issued certificates stay printable", asyn
   await expect(violence.getByRole("link", { name: /폭력.*수료증 인쇄하기$/ })).toBeVisible();
   await expect(violence.getByRole("listitem").filter({ hasText: "이수증" })).toContainText("강 남음");
   await check(page, "room-two");
+});
+
+test("classroom: the list of issued documents is read, and one of no shown course is still offered", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(1)], issued: [`${uid}_dui-prevention-basic`] });
+  const others = page.locator("main section").filter({ hasText: "이미 나온 다른 서류" }).last();
+  await expect(others).toContainText("20261201-0000000001", { timeout: 30_000 });
 });
 
 test("classroom: a member without a course is sent to choose one", async ({ page }) => {

@@ -79,6 +79,9 @@ type CertificateRecord = {
   certificateIssuedAt?: { seconds: number };
 };
 
+/** The document types a member may read; the same list as the certificates rule in firestore.rules. */
+const READABLE_CERTIFICATE_TYPES = ["completion", "course-certificate", "cbt-completion", "cbt-detail", "attendance"];
+
 const nonDisplayFamilyPackageCourseIds = new Set([
   "dui-family-counseling-comprehensive",
   "sexual-offense-family-counseling-comprehensive",
@@ -631,8 +634,7 @@ export default function DashboardPage() {
         );
         const [
           progressSnapshotResult,
-          certificatesByUidResult,
-          certificatesByUserIdResult,
+          certificatesResult,
         ] = await Promise.allSettled([
           getDocs(
             query(
@@ -643,26 +645,17 @@ export default function DashboardPage() {
             logFirestoreFailure("getDocs", "courseProgress?uid=<uid>", error);
             return null;
           }),
+          // firestore.rules allows this list only when the query itself names the owner and these document types.
           getDocs(
-            query(collection(db, "certificates"), where("uid", "==", user.uid)),
+            query(collection(db, "certificates"), where("uid", "==", user.uid), where("documentType", "in", READABLE_CERTIFICATE_TYPES)),
           ).catch((error) => {
             logFirestoreFailure("getDocs", "certificates?uid=<uid>", error);
-            return null;
-          }),
-          getDocs(
-            query(
-              collection(db, "certificates"),
-              where("userId", "==", user.uid),
-            ),
-          ).catch((error) => {
-            logFirestoreFailure("getDocs", "certificates?userId=<uid>", error);
             return null;
           }),
         ]);
 
         const newProgressRows: ProgressRecord[] = [];
         const newCertificates: CertificateRecord[] = [];
-        const certificateIds = new Set<string>();
 
         if (
           progressSnapshotResult.status === "fulfilled" &&
@@ -674,27 +667,14 @@ export default function DashboardPage() {
           });
         }
 
-        [certificatesByUidResult, certificatesByUserIdResult].forEach(
-          (result) => {
-            if (result.status !== "fulfilled" || !result.value) return;
-            result.value.docs.forEach((doc) => {
-              if (certificateIds.has(doc.id)) return;
-              const row = {
-                id: doc.id,
-                ...(doc.data() as Omit<CertificateRecord, "id">),
-              };
-              const courseId = String(
-                (row as CertificateRecord & { courseId?: string }).courseId ||
-                  "",
-              );
-              // Documents that come with an advanced course carry another course ID.
-              if (!courseId || targetCourseIds.has(courseId) || courseId === defaultCourse.id || courseId === "legal-compliance-awareness-basic") {
-                certificateIds.add(doc.id);
-                newCertificates.push(row);
-              }
-            });
-          },
-        );
+        if (certificatesResult.status === "fulfilled" && certificatesResult.value) {
+          certificatesResult.value.docs.forEach((doc) => {
+            const row = { id: doc.id, ...(doc.data() as Omit<CertificateRecord, "id">) };
+            const courseId = String((row as CertificateRecord & { courseId?: string }).courseId || "");
+            // Documents that come with an advanced course carry another course ID.
+            if (!courseId || targetCourseIds.has(courseId) || courseId === defaultCourse.id || courseId === "legal-compliance-awareness-basic") newCertificates.push(row);
+          });
+        }
 
         if (cancelled) return;
         setProgressRows(newProgressRows);
