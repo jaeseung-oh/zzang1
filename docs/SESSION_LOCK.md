@@ -1,6 +1,6 @@
 # 세션 잠금 (SESSION LOCK)
 
-**현재 상태: 잠금 없음 (UNLOCKED)**
+**현재 상태: 잠금 중 — Claude Code / 2026-12-27T07:45Z / 강의실 진도 기준 글자 넘침 수정·배포(dec27label)**
 
 ---
 

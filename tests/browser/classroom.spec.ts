@@ -376,3 +376,21 @@ test("written document: opens before any lesson, keeps the name fixed and can be
   await main.getByRole("button", { name: "다른 곳에 보내기" }).click();
   await expect.poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared), { timeout: 60_000 }).toEqual([expect.stringMatching(/^김시험_.*\.pdf:\d{5,}$/)]);
 });
+
+for (const [name, path, ready] of [
+  ["classroom", "/dashboard/", "내 서류"],
+  ["lesson", "/course-room/?courseId=fraud-advanced", "강의 목록"],
+  ["certificate", "/certificate/?courseId=fraud-advanced&documentType=completion", "미리보기"],
+  ["written document", "/prevention-documents/?type=fraud-prevention-plan&courseId=fraud-advanced", "미리보기"],
+]) test(`${name} fits every width, also with the text at 200%`, async ({ page }) => {
+  await open(page, path, { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(2, 40)], issue: { status: 200, json: { certificate: certificate() } } });
+  await expect(page.locator("main").getByText(ready, { exact: true }).first()).toBeAttached({ timeout: 30_000 });
+  const overflow = () => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+  for (const width of [360, 390, 768, 1024, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(await overflow(), `${width}px`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
+  expect(await overflow(), "200%").toBeLessThanOrEqual(0);
+});
