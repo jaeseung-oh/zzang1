@@ -21,7 +21,7 @@ export const courseSearchTerms: Record<string, readonly string[]> = {
   "gambling-relapse-prevention": ["도박", "상습도박", "온라인도박", "인터넷도박", "도박중독", "바카라", "토토", "스포츠토토", "불법토토"],
   "gambling-venue-prevention": ["도박장개설", "도박개장", "도박공간개설", "도박사이트운영", "총판", "토토총판", "충환전", "홀덤펍", "국민체육진흥법", "토토", "불법토토"],
   "drug-addiction-relapse-prevention": ["마약", "마약류", "필로폰", "대마", "대마초", "케타민", "엑스터시", "졸피뎀", "프로포폴", "던지기", "마약운반", "향정", "마약류관리법"],
-  "digital-crime-prevention": ["디지털범죄", "사이버범죄", "해킹", "개인정보유출", "계정도용", "정보통신망법"],
+  "digital-crime-prevention": ["디지털범죄", "사이버범죄", "해킹", "개인정보유출", "계정도용", "정보통신망법", "업무방해매크로", "매크로업무방해"],
   "defamation-insult-prevention": ["악플", "모욕", "모욕죄", "명예훼손", "사이버명예훼손", "허위사실유포", "악성댓글"],
   "legal-compliance-awareness": ["준법", "준법의식", "준법교육"],
 };

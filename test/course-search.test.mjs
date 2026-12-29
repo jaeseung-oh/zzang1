@@ -45,7 +45,7 @@ test("the searches the owner listed give the agreed course", () => {
 });
 
 test("a case without its own course is not given another one", () => {
-  for (const query of ["스토킹", "스토킹 초범", "아동학대", "뺑소니", "뺑소니 사고", "업무방해", "업무방해매크로", "없는단어", "살인", "강도", "방화", "무고", "주거침입", "010-7727-8619"]) assert.deepEqual(slugs(query), [], query);
+  for (const query of ["스토킹", "스토킹 초범", "아동학대", "뺑소니", "뺑소니 사고", "업무방해", "없는단어", "살인", "강도", "방화", "무고", "주거침입", "010-7727-8619"]) assert.deepEqual(slugs(query), [], query);
   assert.equal(searchCourses("양형자료").onlyNoise, true);
 });
 
