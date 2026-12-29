@@ -425,6 +425,8 @@ test("classroom: a record saved against the earlier lesson list is corrected and
   const log = await open(page, "/dashboard/", { enrollments: [duiGrant()], progress: [duiRecord(4, 7)] });
   await expect(page.locator("main").getByRole("link", { name: /수료증 인쇄하기$/ })).toBeVisible({ timeout: 30_000 });
   expect(savedDui(log)).toEqual({ done: "4", total: "4", completed: true });
+  const record = Object.entries(log.records).find(([name]) => name.endsWith(duiPath))![1];
+  expect(record.moduleProgress).toEqual(encodeValue(duiRecord(4, 7).moduleProgress));
 });
 
 test("classroom: a record with a lesson left is not corrected", async ({ page }) => {

@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { saveCourseProgressSnapshot } from "@/lib/course/progress-service";
 import { useRouter } from "next/navigation";
 import {
   collection,
+  doc,
   getDocs,
   query,
+  updateDoc,
   where,
   QuerySnapshot,
   DocumentData,
@@ -531,21 +532,22 @@ function buildRoom(enrollment: EnrollmentListItem, progressRows: ProgressRecord[
 
 /**
  * The lesson screen once saved finished courses against the longer lesson list of earlier members, so the record says
- * unfinished although every lesson of this member is done. Such a record is saved again with the member's own lessons,
- * because the server opens the certificate from the record. A record with a lesson left is never touched.
+ * unfinished although every lesson of this member is done. The server opens the certificate from the record, so its
+ * totals are corrected. The watched lessons stay as they are, and a record with a lesson left is never touched.
  */
 async function correctFinishedRecord(uid: string, row: ProgressRecord, accountCreatedAt?: string) {
-  const saved = row.moduleProgress;
-  if (row.isCompleted || !saved) return;
   const courseModules = getMemberCourseModules(row.courseId, accountCreatedAt);
-  if (!courseModules.length || !courseModules.every((module) => saved[module.id]?.isCompleted)) return;
-  const result = await Promise.race([
-    saveCourseProgressSnapshot(uid, row.courseId, saved, { courseModules, lastLessonId: row.lastLessonId, lastLessonTime: row.lastPlaybackPositionSeconds }),
-    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 8000)),
-  ]);
-  if (!result?.ok) return;
-  const { isCompleted, completionRate, completedModuleCount, totalModuleCount } = result.progress;
-  Object.assign(row, { isCompleted, completionRate, completedModuleCount, totalModuleCount });
+  if (row.isCompleted || !courseModules.length || !courseModules.every((module) => row.moduleProgress?.[module.id]?.isCompleted)) return;
+  const totals = { isCompleted: true, completedLessons: courseModules.length, totalLessons: courseModules.length, completedModuleCount: courseModules.length, totalModuleCount: courseModules.length };
+  try {
+    await Promise.race([
+      updateDoc(doc(getFirebaseServices().db, "courseProgress", uid + "_" + row.courseId), totals),
+      new Promise((_, reject) => window.setTimeout(() => reject(new Error("timeout")), 8000)),
+    ]);
+    Object.assign(row, totals);
+  } catch (error) {
+    console.error("[dashboard:finished-record]", error);
+  }
 }
 
 export default function DashboardPage() {
