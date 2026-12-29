@@ -3,7 +3,7 @@ import { loadEnvConfig } from "@next/env";
 import { readFileSync } from "node:fs";
 import { getCourseModules } from "../../lib/course/catalog";
 import { preventionDocumentApplyInfo, preventionDocumentCategoryLabels, preventionDocuments, type PreventionDocumentCategory } from "../../lib/course/prevention-documents";
-import { submissionForms } from "../../lib/course/submission-forms";
+import { getSubmissionBody } from "../../lib/documents/submission-body";
 
 // My classroom, lesson, certificate and written-document screens with a fictional member.
 // Firestore, sign-in, the API and the video are local fakes; nothing reaches production.
@@ -393,6 +393,30 @@ test("written document: opens before any lesson, fills in the member and can be 
 const printed = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".a4-print svg")].map((sheet) => [...sheet.querySelectorAll("text")].map((text) => text.textContent).join("\n")));
 const helpText = /참고용|작성 ?(요령|코멘트|예시|메모)|중요 작성내용|리셋|센터|resetedu|제출하지|주세요/;
 
+test("written document: the blanks of the action plan and the pledge are filled in on the screen", async ({ page }) => {
+  await open(page, "/prevention-documents/?type=drinking-action-plan&courseId=dui-prevention-basic", { enrollments: [paid("dui-prevention-basic", "음주운전 재범방지교육", later)] });
+  const main = page.locator("main");
+  await expect(main.getByRole("button", { name: "인쇄하기" })).toBeEnabled({ timeout: 30_000 });
+  // The guidance for this case stands at the place to write, and stays off the paper.
+  await expect(main.getByText("술자리를 줄일 방법이나 귀가를 도와줄 사람을 쓰세요.")).toBeVisible();
+  expect((await printed(page)).join()).not.toContain("이렇게 쓰세요");
+  await main.getByLabel("음주 빈도 주 회").fill("2");
+  await main.getByRole("checkbox", { name: "회식" }).check();
+  await main.getByLabel("평균 음주량 소주 병").fill("1");
+  await main.getByLabel("평균 음주량 기타").fill("막걸리 한 병");
+  await main.getByRole("checkbox", { name: "대리운전" }).check();
+  await expect.poll(async () => (await printed(page)).join()).toMatch(/음주 빈도: 주 2회\n[^]*주된 음주 상황: 회식\n[^]*평균 음주량: 소주 1병 \/ 막걸리 한 병\n[^]*음주 후 귀가 방법: 대리운전\n/);
+  await check(page, "blanks");
+  for (const width of [320, 360, 768, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), String(width)).toBeLessThanOrEqual(0);
+    expect(await main.locator("fieldset input").evaluateAll((items) => items.filter((item) => { const box = item.closest("fieldset")!.getBoundingClientRect(), own = item.getBoundingClientRect(); return own.right > box.right || own.left < box.left; }).length), String(width)).toBe(0);
+  }
+  await open(page, "/prevention-documents/?type=pledge&courseId=dui-prevention-basic", { enrollments: [paid("dui-prevention-basic", "음주운전 재범방지교육", later)] });
+  await main.getByLabel("나의 다짐 (선택)").fill("차 열쇠를 집에 두고 나가겠습니다.", { timeout: 30_000 });
+  await expect.poll(async () => (await printed(page)).join(), { timeout: 30_000 }).toContain("나의 다짐\n차 열쇠를 집에 두고 나가겠습니다.");
+});
+
 test("written document: the notice comes once, never blocks, and what the member wrote is not sent", async ({ page }) => {
   const sent: string[] = [];
   page.on("request", (request) => sent.push(decodeURIComponent(request.url()) + (request.postData() || "")));
@@ -402,8 +426,15 @@ test("written document: the notice comes once, never blocks, and what the member
   const count = () => page.evaluate(() => (window as unknown as { printed: number }).printed);
   await expect(print).toBeEnabled({ timeout: 30_000 });
   await expect(main.getByText("창을 닫거나 새로고침하면 쓴 내용이 사라집니다.", { exact: false })).toBeVisible();
-  // Empty answers print as ruled lines; no example is put in their place.
+  // The existing text is filled in without its notes, and a sentence can be changed or removed.
   expect((await printed(page)).join()).not.toMatch(helpText);
+  expect((await printed(page)).join()).toContain("허위의 설명이나 기망적인 방법을 사용하지 않겠습니다.");
+  await main.getByRole("button", { name: "본문 고치기", exact: true }).click();
+  const paragraph = main.getByRole("textbox", { name: /^본문 / }).first();
+  await paragraph.fill("비밀답변 고친 문장입니다.");
+  await expect.poll(async () => (await printed(page)).join()).toContain("비밀답변 고친 문장입니다.");
+  await main.getByRole("button", { name: "원래 본문으로 되돌리기" }).click();
+  await expect.poll(async () => (await printed(page)).join()).not.toContain("비밀답변");
   await main.getByLabel(/^1\. 이번 일이/).fill("비밀답변 " + "마음이 급해 확인하지 않았습니다. ".repeat(80));
   const dialog = page.getByRole("dialog");
   await print.click();
@@ -473,16 +504,15 @@ for (let group = 0; group < 7; group += 1) test(`written documents of every case
     await expect(main.getByRole("heading", { level: 1, name: item.title, exact: true })).toBeVisible({ timeout: 30_000 });
     const save = main.getByRole("button", { name: "PDF로 저장" });
     await expect(save).toBeEnabled({ timeout: 30_000 });
-    // The form: one press after the notice, one page, only the date and signature left on a pledge.
+    // The form: one press after the notice, the existing text without its notes.
     const [form] = await Promise.all([page.waitForEvent("download"), save.click().then(() => page.getByRole("dialog").getByRole("button", { name: "이 서식으로 출력할게요" }).click())]);
     expect(form.suggestedFilename(), item.id).toBe(file[item.kind] + "_제출용.pdf");
     const [text, ...more] = await printed(page);
-    expect(more, item.id).toEqual([]);
-    expect(text, item.id).not.toMatch(helpText);
-    for (const part of [item.title, "김시험", "1990년 1월 1일", "작성일: 20      년      월      일", "(서명)"]) expect(text, item.id).toContain(part);
-    const flat = text.replace(/\s/g, "");
-    const own = submissionForms[item.category];
-    for (const line of item.kind === "pledge" ? [own.pledge.purpose, ...own.pledge.items, own.pledge.closing] : item.kind === "action-plan" ? own.checks : []) expect(flat, item.id).toContain(line.replace(/\s/g, ""));
+    expect([text, ...more].join(), item.id).not.toMatch(helpText);
+    for (const part of [item.title, "김시험", "1990년 1월 1일", "작성일: 20      년      월      일", "(서명)"]) expect([text, ...more].join("\n"), item.id).toContain(part);
+    const flat = [text, ...more].map((sheet) => sheet.replace(/\n\d+ \/ \d+$/, "")).join("").replace(/\s/g, "");
+    // The existing text is all there; the member adds only a few lines.
+    for (const block of getSubmissionBody(item.category, item.kind as "pledge").blocks) if ("text" in block) expect(flat, item.id).toContain(block.text.replace(/\s/g, ""));
     // The example: marked on every page. By hand: the example and one unmarked ruled sheet.
     await main.getByRole("radio", { name: /^참고용 예시/ }).check();
     const example = await printed(page);
@@ -521,7 +551,7 @@ for (const [name, path, ready] of [
   ["classroom", "/dashboard/", "내 서류"],
   ["lesson", "/course-room/?courseId=fraud-advanced", "강의 목록"],
   ["certificate", "/certificate/?courseId=fraud-advanced&documentType=completion", "미리보기"],
-  ["written document", "/prevention-documents/?type=fraud-prevention-plan&courseId=fraud-advanced", "미리보기"],
+  ["written document", "/prevention-documents/?type=fraud-prevention-plan&courseId=fraud-advanced", "완성본"],
 ]) test(`${name} fits every width, also with the text at 200%`, async ({ page }) => {
   await open(page, path, { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(2, 40)], issue: { status: 200, json: { certificate: certificate() } } });
   await expect(page.locator("main").getByText(ready, { exact: true }).first()).toBeAttached({ timeout: 30_000 });

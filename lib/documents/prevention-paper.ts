@@ -4,7 +4,8 @@ import { getHandwritingGuidance, splitWritingExample } from "@/lib/course/handwr
 import { newCourseDocumentBodies } from "@/lib/course/new-course-document-fulltext";
 import { exampleNotice, getDocumentContent, type BasicPreventionDocumentKind } from "@/lib/course/prevention-document-packs";
 import { fullPreventionPlanBodies } from "@/lib/course/prevention-plan-fulltext";
-import { planQuestions, submissionForms } from "@/lib/course/submission-forms";
+import { planQuestions } from "@/lib/course/submission-forms";
+import { fillBlanks, getSubmissionBody, type BlankInput } from "./submission-body";
 import { A4Paper, SIGNATURE_HEIGHT as tail, type A4Metrics, type A4Page } from "./a4";
 
 export const REFERENCE_BANNER = "참고용 · 제출하지 마세요";
@@ -17,9 +18,15 @@ export type FormInput = {
   birthDate: string;
   /** Prevention plan: answers to the three questions, in their order. */
   answers: string[];
+  /** Text of the document the member changed on the screen, by its place in the body. An empty text is left out. */
+  edits: Record<number, string>;
+  /** The blanks (____) of the text the member filled in, by the place of their line in the body. */
+  blanks: Record<number, BlankInput>;
   /** Action plan: one entry per check item. */
   checks: { done: "" | "yes" | "no"; note: string }[];
   extra: string;
+  /** Pledge: the member's own promise. Empty leaves ruled lines, if wanted. */
+  promise: string;
   /** Pledge: three ruled lines for a promise in the member's own hand. */
   promiseLines: boolean;
 };
@@ -35,36 +42,40 @@ export function isFormKind(kind: string): kind is FormKind {
   return kind in formFileNames;
 }
 
-/** The form that is handed in. Whatever the member left empty stays empty or becomes ruled lines. */
+/** The paper that is handed in: the existing text without its notes. A place left empty becomes ruled lines. */
 export function buildSubmission(metrics: A4Metrics, category: PreventionDocumentCategory, kind: FormKind, title: string, input: FormInput): FormPaper {
   const paper = new A4Paper(metrics);
-  const form = submissionForms[category];
   paper.title(title);
   paper.identity([[["성명", input.name.trim()], ["생년월일", input.birthDate.trim()]]]);
-  if (kind === "pledge") {
-    paper.text(form.pledge.purpose, { after: 4 });
-    form.pledge.items.forEach((item, index) => paper.text(item, { indent: 7, after: 2 }, `${index + 1}.`));
-    paper.text(form.pledge.closing, { before: 2, tail: input.promiseLines ? 0 : tail });
-    if (input.promiseLines) { paper.heading("나의 다짐", undefined, 32 + tail); paper.ruled(3); }
-    paper.signature("서약자");
-  } else if (kind === "prevention-plan") {
-    paper.text("본인은 같은 일이 다시 일어나지 않도록 다음과 같이 계획을 세우고 이를 지키겠습니다.");
-    planQuestions.forEach(({ heading }, index) => {
-      const answer = (input.answers[index] || "").trim();
-      const last = index === planQuestions.length - 1 ? tail : 0;
-      paper.heading(`${index + 1}. ${heading}`, undefined, answer ? 14 : 41 + last);
-      if (answer) paper.text(answer, { tail: last }); else paper.ruled(4);
-    });
-    paper.signature();
-  } else {
-    paper.text("본인은 일상에서 다음 사항을 실천하고 스스로 점검하겠습니다.");
-    paper.table([{ title: "점검 항목", width: 82 }, { title: "실천 여부", width: 32 }, { title: "언제, 어떻게", width: 56 }],
-      form.checks.map((item, index) => [{ text: `${index + 1}. ${item}` }, { choice: input.checks[index]?.done || "" }, { text: (input.checks[index]?.note || "").trim() }]));
-    const extra = input.extra.trim();
-    paper.heading("그 밖에 실천할 내용", undefined, extra ? 14 : 22 + tail);
-    if (extra) paper.text(extra, { tail }); else paper.ruled(2);
-    paper.signature();
-  }
+  const { blocks, checks } = getSubmissionBody(category, kind);
+  const shown = blocks.map((block, index) => "text" in block ? { ...block, text: (input.edits[index] ?? fillBlanks(block.text, input.blanks[index])).trim() } : block)
+    .filter((block) => (!("text" in block) || block.text) && (block.type !== "promise" || input.promise.trim() || input.promiseLines));
+  // Text the member emptied takes its heading with it.
+  const parts = shown.filter((block, index) => block.type !== "heading" || (shown[index + 1] && shown[index + 1].type !== "heading"));
+  parts.forEach((block, index) => {
+    const end = index === parts.length - 1 ? tail : 0;
+    if (block.type === "heading") paper.heading(block.text, undefined, index >= parts.length - 2 ? 22 + tail : 18);
+    else if (block.type === "sub") paper.text(block.text, { bold: true, before: 1, after: 1, tail: 13 });
+    else if (block.type === "text") paper.text(block.text, { tail: end });
+    else if (block.type === "bullet") paper.text(block.text, { indent: 7, after: 1.5, tail: end }, "•");
+    else if (block.type === "table") paper.table(block.columns.map((title, at) => ({ title, width: at ? 140 / (block.columns.length - 1) : 30 })), block.rows.map((row) => row.map((text) => ({ text }))), 10.5);
+    else if (block.type === "own") {
+      const answer = (input.answers[block.field] || "").trim();
+      paper.heading(`· ${planQuestions[block.field].heading}`, undefined, answer ? 14 : 34);
+      if (answer) paper.text(answer, { tail: end }); else paper.ruled(3);
+    } else if (block.type === "checks") {
+      paper.table([{ title: "점검 항목", width: 82 }, { title: "실천 여부", width: 32 }, { title: "언제, 어떻게", width: 56 }],
+        checks.map((item, at) => [{ text: `${at + 1}. ${item}` }, { choice: input.checks[at]?.done || "" }, { text: (input.checks[at]?.note || "").trim() }]));
+      const extra = input.extra.trim();
+      paper.heading("· 그 밖에 실천할 내용", undefined, extra ? 14 : 24);
+      if (extra) paper.text(extra); else paper.ruled(2);
+    } else {
+      const promise = input.promise.trim();
+      paper.heading("나의 다짐", undefined, promise ? 14 + tail : 32 + tail);
+      if (promise) paper.text(promise, { tail: end }); else paper.ruled(3);
+    }
+  });
+  paper.signature(kind === "pledge" ? "서약자" : "작성자");
   return { pages: paper.finish(), missing: [...paper.missing] };
 }
 
