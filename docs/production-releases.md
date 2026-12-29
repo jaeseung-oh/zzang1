@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-29 Full-text documents with guidance per case, home search (general dec29body)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-29 15:08:49 UTC (deployment `3246ee28-77c1-4875-aee8-4616f4d46fc2`). Claude Code, user approval ("지금까지 내가 시킨것들 이상없으면 바로바로 배포해"). |
+| Source | General Pages `fbd6f64a9b7aaaa70f15efeecc762577fe47e659`, router config `045f750`, branch `home-redesign`, clean clone. |
+| Scope | `/prevention-documents/`: the form to hand in carries the existing full text without its notes, places to write inside the text with guidance for each of 21 case types, blanks filled in on the screen, editable sentences. Home: search box for case names, change section in two columns. Certificates, payment, prices and stored records unchanged. |
+| Build | `prepare-pages --general-release-id dec29body`, Node 22.21.1, browser 286 passed, 0 failed, 0 flaky, 0 skipped. Artifact SHA-256 `e00a4392bdb5110aae60c97e0af4d0f6275dd24941d3e4aacdd8e85656565cfa`. |
+| Pages | `https://df29d1dd.zzang1.pages.dev` (`df29d1dd-780e-454a-9567-5d1cd6d4afda`). Production alias `4c92e156` unchanged. |
+| Workers | Router `729fe432-f8c3-4296-b060-6963b8897b1f` 100%. API Worker `55a97574` unchanged. |
+| Tests | Static 552 passed. Live site with a fictional member and local fakes: 139 of 140 passed, one stall traced to the test fake; sign-up, order, payment and member access 54 of 54; courses given by hand 96 of 96 after the fake was corrected (4 of 48 stalled before). `audit-live-routes.mjs` exit 0. |
+| Rollback | Router `--promote-version 74ea0c57-78b2-4b9f-8da1-e81154296999` (dec29form). |
+
 ## 2026-12-29 Change section on the home page, forms to hand in (general dec29form)
 
 | Field | Record |
