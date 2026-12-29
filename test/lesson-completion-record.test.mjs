@@ -24,3 +24,9 @@ test("members' lesson counts always come from the member's own lesson list", () 
   }
   assert.match(read("app/course-room/page.tsx"), /saveCourseProgressSnapshot\([^;]*courseModules,\s*\}\)/);
 });
+
+test("only the timer may skip a save while an earlier one waits", () => {
+  const source = read("app/course-room/page.tsx");
+  assert.match(source, /backupInFlightRef\.current && !options\?\.force/);
+  assert.equal(source.match(/syncCurrentLessonBackup\(\{ force: mode !== "auto" \}\)/g).length, 2);
+});

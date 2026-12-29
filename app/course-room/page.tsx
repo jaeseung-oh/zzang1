@@ -835,7 +835,9 @@ function CourseRoomPageContent() {
 
   async function syncCurrentLessonBackup(options?: { force?: boolean }) {
     const progress = saveCurrentLessonLocally();
-    if (!progress || backupInFlightRef.current) return;
+    // Only the timer waits for an earlier save. A pause, the end of a lesson and leaving the page are always sent:
+    // on a slow connection they were dropped, and the last finished lesson was missing. Firestore keeps their order.
+    if (!progress || (backupInFlightRef.current && !options?.force)) return;
 
     const totalWatchedSeconds = courseModules.reduce(
       (sum, module) => sum + (moduleProgressRef.current[module.id]?.watchedSeconds ?? 0),
@@ -1327,7 +1329,7 @@ function CourseRoomPageContent() {
       };
       setLastSavedLabel(new Date().toLocaleString("ko-KR"));
       setResult(response.data);
-      void syncCurrentLessonBackup();
+      void syncCurrentLessonBackup({ force: mode !== "auto" });
 
       if (response.data.isCompleted) {
         trackCourseComplete(effectiveCourseId);
@@ -1346,7 +1348,7 @@ function CourseRoomPageContent() {
       console.error(saveError);
       const message = saveError instanceof Error ? saveError.message : "학습 진행 저장 중 문제가 발생했습니다.";
       saveCurrentLessonLocally();
-      void syncCurrentLessonBackup();
+      void syncCurrentLessonBackup({ force: mode !== "auto" });
       if (mode === "manual") {
         setError(message);
       } else {

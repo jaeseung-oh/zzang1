@@ -29,7 +29,7 @@ const encodeValue = (item: unknown): Fields => item === null ? { nullValue: null
   : typeof item === "object" ? { mapValue: { fields: encodeFields(item as Fields) } } : { stringValue: String(item) };
 const encodeFields = (value: Fields): Fields => Object.fromEntries(Object.entries(value).map(([key, item]) => [key, encodeValue(item)]));
 
-type Options = { failRecord?: boolean;  enrollments: ReturnType<typeof paid>[]; progress?: Fields[]; issued?: string[]; issue?: { status: number; json: Fields }; share?: boolean };
+type Options = { failRecord?: boolean; slowSaves?: boolean;  enrollments: ReturnType<typeof paid>[]; progress?: Fields[]; issued?: string[]; issue?: { status: number; json: Fields }; share?: boolean };
 
 async function open(page: Page, path: string, options: Options) {
   loadEnvConfig(process.cwd());
@@ -107,7 +107,9 @@ async function open(page: Page, path: string, options: Options) {
         if (write.update.name.endsWith("/users/" + uid)) log.names.push(write.update.fields?.realName, write.update.fields?.fullName);
         documents[write.update.name] = { ...documents[write.update.name], ...write.update.fields };
       }
-      push(session, { streamId: "1", streamToken: "AA==", writeResults: message.writes.map((write: { updateTransforms?: unknown[] }) => ({ updateTime: time, transformResults: (write.updateTransforms || []).map(() => ({ timestampValue: time })) })), commitTime: time });
+      const acknowledge = () => push(session, { streamId: "1", streamToken: "AA==", writeResults: message.writes.map((write: { updateTransforms?: unknown[] }) => ({ updateTime: time, transformResults: (write.updateTransforms || []).map(() => ({ timestampValue: time })) })), commitTime: time });
+      if (options.slowSaves) setTimeout(acknowledge, 20_000);
+      else acknowledge();
     }
   };
   await page.route((url) => url.hostname !== "localhost", async (route) => {
@@ -434,4 +436,17 @@ test("classroom: a record with a lesson left is not corrected", async ({ page })
   await expect(page.locator("main").getByText("4강 중 3강을 들었어요. 1강 남았습니다.")).toBeVisible({ timeout: 30_000 });
   await expect(page.locator("main").getByRole("link", { name: /수료증 인쇄하기$/ })).toHaveCount(0);
   expect(log.saves).toEqual([]);
+});
+
+test("lesson: a lesson finished while an earlier save waits for its answer is saved too", async ({ page }) => {
+  const log = await open(page, `/course-room/?courseId=dui-prevention-basic&lesson=${dui[3].id}`, { enrollments: [duiGrant()], progress: [duiRecord(3, 4)], slowSaves: true });
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").check({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "강의 시작하기" }).click();
+  await expect(page.locator("main").getByText("이 강의를 10% 봤어요")).toBeVisible({ timeout: 30_000 });
+  await watch(page, 300);
+  await expect.poll(() => log.saves.length).toBeGreaterThan(1);
+  await watch(page, 540);
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => savedDui(log)).toEqual({ done: "4", total: "4", completed: true });
 });
