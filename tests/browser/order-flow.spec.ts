@@ -107,8 +107,10 @@ async function setup(page: Page, options: Options = {}) {
         }
         const session = sessions[url.searchParams.get("SID") || ""];
         if (!session) return await route.fulfill({ headers: text, body: "" });
+        // As the real service does: whatever the page has not confirmed (AID) is sent again.
+        session.queue = session.queue.filter((item) => (item as [number])[0] > Number(url.searchParams.get("AID") || 0));
         if (!session.queue.length) await Promise.race([new Promise<void>((resolve) => { session.wake = resolve; }), new Promise((resolve) => setTimeout(resolve, 15000))]);
-        const queued = session.queue.splice(0);
+        const queued = session.queue.slice();
         return await route.fulfill({ headers: text, body: frame(queued.length ? queued : [[++session.id, ["noop"]]]) });
       }
       if (url.pathname.endsWith("accounts:lookup")) return await route.fulfill({ headers, json: { users: [{ localId: uid, email, emailVerified: true, providerUserInfo: [{ providerId: "password", rawId: email }] }] } });

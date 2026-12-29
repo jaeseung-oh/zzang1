@@ -134,8 +134,10 @@ async function open(page: Page, path: string, options: Options) {
         }
         const session = sessions[url.searchParams.get("SID") || ""];
         if (!session) return await route.fulfill({ headers: text, body: "" });
+        // As the real service does: whatever the page has not confirmed (AID) is sent again.
+        session.queue = session.queue.filter((item) => (item as [number])[0] > Number(url.searchParams.get("AID") || 0));
         if (!session.queue.length) await Promise.race([new Promise<void>((resolve) => { session.wake = resolve; }), new Promise((resolve) => setTimeout(resolve, 15000))]);
-        const queued = session.queue.splice(0);
+        const queued = session.queue.slice();
         return await route.fulfill({ headers: text, body: frame(queued.length ? queued : [[++session.id, ["noop"]]]) });
       }
       if (url.hostname === "securetoken.googleapis.com") return await route.fulfill({ headers, json: { access_token: token, id_token: token, refresh_token: "fixture", expires_in: "3600", token_type: "Bearer", user_id: uid, project_id: "fixture" } });
@@ -213,6 +215,41 @@ test("classroom: the list of issued documents is read, and one of no shown cours
   await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], progress: [progressOf(1)], issued: [`${uid}_dui-prevention-basic`] });
   const others = page.locator("main section").filter({ hasText: "이미 나온 다른 서류" }).last();
   await expect(others).toContainText("20261201-0000000001", { timeout: 30_000 });
+});
+
+// As the API returns a course given by hand in the admin: no payment behind it.
+const given = (courseId: string, title: string) => paid(courseId, title, later, { sourceType: "MANUAL", paymentStatus: "", paymentId: null, orderId: null });
+
+test("course given by hand: lessons open and the written documents print before any lesson", async ({ page }) => {
+  await open(page, "/dashboard/", { enrollments: [given("fraud-advanced", "사기 재범방지교육 심화이수과정")] });
+  const main = page.locator("main");
+  await expect(main.getByRole("link", { name: /강.*듣기$/ }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(main.getByRole("link", { name: /인쇄하기$/ })).toHaveCount(0);
+  await main.getByRole("link", { name: /방지계획서 쓰기$/ }).click();
+  const print = main.getByRole("button", { name: "인쇄하기" });
+  for (const type of ["prevention-plan", "action-plan", "pledge"]) {
+    if (type !== "prevention-plan") await page.goto(`/prevention-documents/?type=fraud-${type}&courseId=fraud-advanced`, { waitUntil: "domcontentloaded" });
+    await expect(print).toBeEnabled({ timeout: 30_000 });
+    await print.click();
+    const notice = page.getByRole("dialog").getByRole("button", { name: "이 서식으로 출력할게요" });
+    await notice.click();
+    await expect.poll(() => page.evaluate(() => (window as unknown as { printed: number }).printed)).toBe(1);
+    const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "PDF로 저장" }).click()]);
+    expect(readFileSync((await download.path())!).subarray(0, 5).toString()).toBe("%PDF-");
+  }
+});
+
+test("course given by hand: a lesson counts", async ({ page }) => {
+  const enrollments = [given("fraud-advanced", "사기 재범방지교육 심화이수과정")];
+  const log = await enterLesson(page, { enrollments, progress: [progressOf(0)] }, fraud[0].id);
+  await watch(page, 500);
+  await expect.poll(() => log.saves.some((name) => name.startsWith("courseProgress/")), { timeout: 30_000 }).toBe(true);
+});
+
+test("course given by hand: every certificate opens after the last lesson", async ({ page }) => {
+  const enrollments = [given("fraud-advanced", "사기 재범방지교육 심화이수과정")];
+  await open(page, "/dashboard/", { enrollments, progress: [progressOf(fraud.length)] });
+  await expect(page.locator("main").getByRole("link", { name: /(수료증|이수증|상세 내역서) 인쇄하기$/ })).toHaveCount(4, { timeout: 30_000 });
 });
 
 test("classroom: a member without a course is sent to choose one", async ({ page }) => {
