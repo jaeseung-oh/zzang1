@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { loadEnvConfig } from "@next/env";
 import { readFileSync } from "node:fs";
 import { getCourseModules } from "../../lib/course/catalog";
+import { preventionDocumentApplyInfo, preventionDocumentCategoryLabels, preventionDocuments, type PreventionDocumentCategory } from "../../lib/course/prevention-documents";
+import { submissionForms } from "../../lib/course/submission-forms";
 
 // My classroom, lesson, certificate and written-document screens with a fictional member.
 // Firestore, sign-in, the API and the video are local fakes; nothing reaches production.
@@ -158,7 +160,7 @@ async function open(page: Page, path: string, options: Options) {
 
 async function check(page: Page, name: string) {
   const problems = await page.evaluate(() => {
-    const visible = (element: Element) => (element as HTMLElement).offsetParent !== null && !element.closest(".certificate-print-root, .document-print-area, .certificate-multipage");
+    const visible = (element: Element) => (element as HTMLElement).offsetParent !== null && !element.closest(".certificate-print-root, .document-print-area, .certificate-multipage, svg");
     const main = document.querySelector("main")!;
     const size = (element: Element) => parseFloat(getComputedStyle(element).fontSize);
     return [
@@ -367,16 +369,152 @@ test("certificate: another member's document does not open", async ({ page }) =>
   await expect(page.locator(".certificate-paper")).toHaveCount(0);
 });
 
-test("written document: opens before any lesson, keeps the name fixed and can be sent from a phone", async ({ page }) => {
-  await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], share: true });
+test("written document: opens before any lesson, fills in the member and can be sent from a phone", async ({ page }) => {
+  const log = await open(page, "/dashboard/", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)], share: true });
   const main = page.locator("main");
   await main.getByRole("link", { name: /방지계획서 쓰기$/ }).click({ timeout: 30_000 });
   await expect(main.getByRole("heading", { level: 1, name: /방지계획서/ })).toBeVisible({ timeout: 30_000 });
   await expect(main.getByRole("button", { name: "인쇄하기" })).toBeEnabled({ timeout: 30_000 });
-  await expect(main.getByLabel("이름")).toHaveCount(0);
+  // The name on this paper can be changed; the member's profile is not.
+  await expect(main.getByLabel("이름")).toHaveValue("김시험");
+  await expect(main.getByLabel("생년월일")).toHaveValue("1990년 1월 1일");
+  await main.getByLabel("이름").fill("김바꿈");
   await check(page, "written");
   await main.getByRole("button", { name: "다른 곳에 보내기" }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { shared: string[] }).shared), { timeout: 60_000 }).toEqual([expect.stringMatching(/^김시험_.*\.pdf:\d{5,}$/)]);
+  await page.getByRole("dialog").getByRole("button", { name: "자필로 쓸게요" }).click();
+  const shared = () => page.evaluate(() => (window as unknown as { shared: string[] }).shared);
+  await expect.poll(shared, { timeout: 60_000 }).toEqual([expect.stringMatching(/^재발방지계획서_자필용\.pdf:\d{5,}$/)]);
+  await main.getByRole("radio", { name: /제출용 서식/ }).check();
+  await main.getByRole("button", { name: "다른 곳에 보내기" }).click();
+  await expect.poll(shared, { timeout: 60_000 }).toEqual([expect.anything(), expect.stringMatching(/^재발방지계획서_제출용\.pdf:\d{5,}$/)]);
+  expect(log.saves.filter((name) => name.startsWith("users/"))).toEqual([]);
+});
+
+const printed = (page: Page) => page.evaluate(() => [...document.querySelectorAll(".a4-print svg")].map((sheet) => [...sheet.querySelectorAll("text")].map((text) => text.textContent).join("\n")));
+const helpText = /참고용|작성 ?(요령|코멘트|예시|메모)|중요 작성내용|리셋|센터|resetedu|제출하지|주세요/;
+
+test("written document: the notice comes once, never blocks, and what the member wrote is not sent", async ({ page }) => {
+  const sent: string[] = [];
+  page.on("request", (request) => sent.push(decodeURIComponent(request.url()) + (request.postData() || "")));
+  const log = await open(page, "/prevention-documents/?type=fraud-prevention-plan&courseId=fraud-advanced", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)] });
+  const main = page.locator("main");
+  const print = main.getByRole("button", { name: "인쇄하기" });
+  const count = () => page.evaluate(() => (window as unknown as { printed: number }).printed);
+  await expect(print).toBeEnabled({ timeout: 30_000 });
+  await expect(main.getByText("창을 닫거나 새로고침하면 쓴 내용이 사라집니다.", { exact: false })).toBeVisible();
+  // Empty answers print as ruled lines; no example is put in their place.
+  expect((await printed(page)).join()).not.toMatch(helpText);
+  await main.getByLabel(/^1\. 이번 일이/).fill("비밀답변 " + "마음이 급해 확인하지 않았습니다. ".repeat(80));
+  const dialog = page.getByRole("dialog");
+  await print.click();
+  await expect(dialog.getByRole("heading", { name: "서명만 해서 내기 전에, 잠깐만요" })).toBeVisible();
+  const fit = await dialog.evaluate((element) => {
+    const buttons = [...element.querySelectorAll("div > button")].map((button) => button.getBoundingClientRect());
+    return { scroll: element.scrollHeight - element.clientHeight, same: Math.abs(buttons[0].width - buttons[1].width) + Math.abs(buttons[0].height - buttons[1].height), bottom: innerHeight - buttons[1].bottom };
+  });
+  expect(fit.scroll).toBeLessThanOrEqual(0);
+  expect(fit.same).toBeLessThan(1);
+  expect(fit.bottom).toBeGreaterThan(0);
+  if (shots) await page.screenshot({ path: `${shots}/notice-${page.viewportSize()!.width}.png` });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  expect(await count()).toBe(0);
+  await print.focus();
+  await page.keyboard.press("Enter");
+  await expect(dialog).toBeVisible();
+  for (let step = 0; step < 4 && !(await dialog.getByRole("button", { name: "이 서식으로 출력할게요" }).evaluate((button) => button === document.activeElement)); step += 1) await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await expect.poll(count).toBe(1);
+  await expect(dialog).toHaveCount(0);
+  await expect(main.getByText("가능하면 A4용지에 자필로, 내 말로 옮겨 쓰세요.", { exact: false })).toBeVisible();
+  await print.click();
+  await expect.poll(count).toBe(2);
+  const pages = await printed(page);
+  expect(pages.length).toBeGreaterThan(1);
+  pages.forEach((text, index) => expect(text).toContain(`${index + 1} / ${pages.length}`));
+  const last = pages.findIndex((text) => text.includes("작성일:"));
+  expect(pages[last]).toContain("(서명)");
+  // Saving the file: its name says neither who nor what case.
+  const [download] = await Promise.all([page.waitForEvent("download"), main.getByRole("button", { name: "PDF로 저장" }).click()]);
+  expect(download.suggestedFilename()).toBe("재발방지계획서_제출용.pdf");
+  const file = readFileSync((await download.path())!);
+  expect(file.subarray(0, 5).toString()).toBe("%PDF-");
+  expect(file.includes("/FontFile2")).toBe(true);
+  await expect.poll(() => log.outputs.length).toBe(3);
+  expect(sent.filter((request) => request.includes("비밀답변"))).toEqual([]);
+  expect(await page.evaluate(() => JSON.stringify({ ...localStorage }) + JSON.stringify({ ...sessionStorage }))).not.toContain("비밀답변");
+  // Only the paper is on the printed page.
+  await page.emulateMedia({ media: "print" });
+  expect(await page.evaluate(() => [...document.body.children].filter((element) => element.getBoundingClientRect().height > 0).map((element) => element.className))).toEqual(["a4-print"]);
+  if (page.viewportSize()!.width > 1000) {
+    const sheet = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1");
+    expect((sheet.match(/\/Type\s*\/Page\b/g) || []).length).toBe(pages.length);
+  }
+});
+
+const categories = Object.keys(preventionDocumentCategoryLabels) as PreventionDocumentCategory[];
+for (let group = 0; group < 7; group += 1) test(`written documents of every case type, part ${group + 1}: form, ruled sheet and example`, async ({ browser }, info) => {
+  test.setTimeout(120_000);
+  const mine = categories.filter((_, index) => index % 7 === group);
+  const course = (category: PreventionDocumentCategory) => preventionDocumentApplyInfo[category].productId.replace("dui-cbt-basic", "dui-prevention-basic");
+  const errors: string[] = [];
+  const documents = preventionDocuments.filter((item) => mine.includes(item.category) && ["prevention-plan", "action-plan", "pledge"].includes(item.kind));
+  expect(documents).toHaveLength(9);
+  const file = { "prevention-plan": "재발방지계획서", "action-plan": "실천계획서", pledge: "재발방지서약서" } as Record<string, string>;
+  for (const category of mine) {
+    // One visit per case type, moving between its documents by their links as a member does.
+    const context = await browser.newContext(info.project.use);
+    const page = await context.newPage();
+    page.on("pageerror", (error) => errors.push(error.message));
+    const main = page.locator("main");
+    for (const [index, item] of documents.filter((entry) => entry.category === category).entries()) {
+    if (index) await main.getByRole("listitem").getByRole("link", { name: item.title }).click();
+    else await open(page, `/prevention-documents/?type=${item.id}&courseId=${course(category)}`, { enrollments: [paid(course(category), preventionDocumentCategoryLabels[category] + " 기본 수료과정", later)] });
+    await expect(main.getByRole("heading", { level: 1, name: item.title, exact: true })).toBeVisible({ timeout: 30_000 });
+    const save = main.getByRole("button", { name: "PDF로 저장" });
+    await expect(save).toBeEnabled({ timeout: 30_000 });
+    // The form: one press after the notice, one page, only the date and signature left on a pledge.
+    const [form] = await Promise.all([page.waitForEvent("download"), save.click().then(() => page.getByRole("dialog").getByRole("button", { name: "이 서식으로 출력할게요" }).click())]);
+    expect(form.suggestedFilename(), item.id).toBe(file[item.kind] + "_제출용.pdf");
+    const [text, ...more] = await printed(page);
+    expect(more, item.id).toEqual([]);
+    expect(text, item.id).not.toMatch(helpText);
+    for (const part of [item.title, "김시험", "1990년 1월 1일", "작성일: 20      년      월      일", "(서명)"]) expect(text, item.id).toContain(part);
+    const flat = text.replace(/\s/g, "");
+    const own = submissionForms[item.category];
+    for (const line of item.kind === "pledge" ? [own.pledge.purpose, ...own.pledge.items, own.pledge.closing] : item.kind === "action-plan" ? own.checks : []) expect(flat, item.id).toContain(line.replace(/\s/g, ""));
+    // The example: marked on every page. By hand: the example and one unmarked ruled sheet.
+    await main.getByRole("radio", { name: /^참고용 예시/ }).check();
+    const example = await printed(page);
+    expect(example.length, item.id).toBeGreaterThan(0);
+    for (const sheet of example) expect(sheet, item.id).toContain("참고용 · 제출하지 마세요");
+    expect(example.join(), item.id).toContain("리셋재범방지교육센터");
+    await main.getByRole("radio", { name: /자필로 쓰기/ }).check();
+    const [byHand] = await Promise.all([page.waitForEvent("download"), save.click()]);
+    expect(byHand.suggestedFilename()).toBe(file[item.kind] + "_자필용.pdf");
+    const hand = await printed(page);
+    expect(hand.length, item.id).toBe(example.length + 1);
+    expect(hand.at(-1), item.id).not.toMatch(helpText);
+    expect(hand.at(-1), item.id).toContain("(서명)");
+    }
+    await context.close();
+  }
+  expect(errors).toEqual([]);
+});
+
+test("written document: inside another app it says how to open the browser", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36 KAKAOTALK 10.5.0", viewport: { width: 360, height: 640 }, baseURL: "http://localhost:4321" });
+  const page = await context.newPage();
+  await open(page, "/prevention-documents/?type=fraud-pledge&courseId=fraud-advanced", { enrollments: [paid("fraud-advanced", "사기 재범방지교육 심화이수과정", later)] });
+  await expect(page.getByText("카카오톡 안에서는 인쇄나 저장이 안 될 수 있습니다.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole("link", { name: "인터넷 앱으로 열기" })).toHaveAttribute("href", /^kakaotalk:\/\/web\/openExternal/);
+  // The notice and both buttons fit a small phone.
+  await page.getByRole("button", { name: "인쇄하기" }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("button", { name: "자필로 쓸게요" })).toBeInViewport({ ratio: 1 });
+  await expect(dialog.getByRole("button", { name: "이 서식으로 출력할게요" })).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((element) => element.scrollHeight - element.clientHeight)).toBeLessThanOrEqual(0);
+  await context.close();
 });
 
 for (const [name, path, ready] of [
