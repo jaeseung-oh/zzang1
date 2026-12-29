@@ -1,0 +1,42 @@
+/* Search box between the header and the first screen (app/page.tsx). The list lies over the page, so nothing moves. */
+.band { position: relative; z-index: 20; padding: 12px 20px 0; background: #0B1731; }
+.band[data-open] { z-index: 45; } /* over the phone's bottom bar, under the header */
+.search { position: relative; max-width: 1160px; margin: 0 auto; }
+.field { display: flex; align-items: center; height: 50px; padding: 0 4px 0 16px; border: 1px solid #C5CEDD; border-radius: 12px; background: #fff; }
+.field:focus-within { outline: 3px solid #FBBF23; outline-offset: 1px; }
+.search.search.search .field input { flex: 1; min-width: 0; height: 48px; border: 0; background: transparent; color: #0B1731; font-size: max(16px, 1rem); outline: none !important; box-shadow: none !important; text-overflow: ellipsis; }
+.field input::placeholder { color: #51647D; opacity: 1; letter-spacing: -0.03em; }
+.clear { display: grid !important; flex: none; place-items: center; width: 44px; height: 44px; color: #51647D; }
+.search .find { flex: none; min-width: 60px; height: 44px; padding: 0 12px; border-radius: 9px; background: #1D4ED8; color: #fff; font-size: 1rem; font-weight: 700; white-space: nowrap; }
+.search .find:hover { background: #1E40AF; }
+.panel { position: absolute; top: calc(100% + 6px); right: 0; left: 0; display: flex; flex-direction: column; max-height: 560px; overflow: hidden; border: 1px solid #C5CEDD; border-radius: 12px; background: #fff; box-shadow: 0 18px 36px rgba(11, 23, 49, .28); color: #0B1731; }
+.search .note { flex: none; padding: 10px 14px; background: #F1F4FA; font-size: 1rem; font-weight: 700; }
+.results, .none { min-height: 0; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+.row { display: grid; gap: 10px; padding: 12px 14px; }
+.row + .row { border-top: 1px solid #E2E8F0; }
+.row[aria-selected="true"] { background: #EAF0FF; box-shadow: inset 4px 0 0 #1D4ED8; }
+.text strong, .text span, .text em { display: block; line-height: 1.45; }
+.text strong { font-size: 1.0625rem; font-weight: 800; }
+.text span { color: #3F4C66; font-size: 1rem; }
+.text b { color: #0B1731; font-weight: 700; white-space: nowrap; }
+.text em { color: #1D4ED8; font-size: 1rem; font-style: normal; font-weight: 700; }
+.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.search :is(.apply, .detail) { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 14px; border-radius: 9px; font-size: 1rem; font-weight: 700; text-align: center; }
+.search .apply { background: #FBBF23; color: #0B1731; }
+.search .apply:hover { background: #FCD34D; }
+.search .detail { border: 1px solid #7C8AA5; background: #fff; color: #0B1731; }
+.search .detail:hover { background: #F1F4FA; }
+.search .empty { padding: 16px 14px; }
+.none { padding: 16px 14px; }
+.noneLinks { display: grid; gap: 8px; margin-top: 12px; }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 25em) {
+  .field { padding-left: 10px; }
+  .field input::placeholder { font-size: min(16px, 3.4vw); letter-spacing: -0.05em; }
+  .search .find { min-width: 52px; padding: 0 8px; }
+}
+@media (min-width: 51.25em) {
+  .band { padding-top: 18px; }
+  .row { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .noneLinks { grid-template-columns: repeat(3, max-content); }
+}

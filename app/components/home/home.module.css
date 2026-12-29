@@ -52,7 +52,7 @@
 .wideOnly { display: none; }
 
 /* First screen */
-.hero { overflow: hidden; background: var(--navy); color: #fff; padding: 36px 0 40px; }
+.hero { overflow: hidden; background: var(--navy); color: #fff; padding: 24px 0 40px; }
 .heroGrid { display: grid; gap: 32px; }
 .home .hero h1 { font-weight: 800; line-height: 1.25; }
 .heroFirst, .heroLine { display: block; white-space: nowrap; }
@@ -81,7 +81,6 @@
 .changes p > span { display: block; font-size: .9375rem; font-weight: 700; letter-spacing: 0; }
 .home .changeBefore { color: #5B667C; font-weight: 400; }
 .home .changeAfter { color: var(--navy); font-size: 1.375rem; font-weight: 800; line-height: 1.4; letter-spacing: -0.02em; text-wrap: balance; }
-.home .changeDocument { color: var(--sub); font-size: 1rem; white-space: nowrap; }
 .home .changeClosing { margin-top: 28px; font-size: 1.1875rem; font-weight: 800; line-height: 1.5; text-wrap: balance; }
 .changeButton { width: 100%; margin-top: 20px; }
 
@@ -270,9 +269,8 @@ body:has(.home) > footer :is(p, a, small, div) { font-size: .9375rem; }
   .materials li { flex: 1 1 auto; }
   .materialsEmpty { flex: 1 1 auto; }
 
-  .changes li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr) max-content; align-items: end; gap: 24px; padding: 26px 0; }
+  .changes li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); align-items: end; gap: 24px; padding: 26px 0; }
   .home .changeAfter { font-size: 1.5rem; }
-  .home .changeDocument { padding-bottom: 3px; text-align: right; }
   .home .changeClosing { font-size: 1.375rem; }
   .changeButton { width: auto; }
 

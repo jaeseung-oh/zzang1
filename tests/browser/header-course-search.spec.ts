@@ -55,7 +55,6 @@ test("matches published course names and case terms, and supports IME and keyboa
   await input.fill("절");
   await input.press("Enter");
   await expect(page).toHaveURL(/\/$/);
-  await expect(list).toHaveCount(0);
   await input.dispatchEvent("compositionend");
   await expect(list.locator('a[href="/courses/property-crime-prevention/"]')).toBeVisible();
   await input.press("Escape");

@@ -4,6 +4,7 @@ import HomeColumnGuide from "@/app/components/columns/home-column-guide";
 import { CourseRecommendation, IntentBanner } from "@/app/components/conversion-tools";
 import FaqAccordion from "@/app/components/faq-accordion";
 import HomeCourtCases from "@/app/components/home/home-court-cases";
+import HomeCourseSearch from "@/app/components/home/home-course-search";
 import HomePicker from "@/app/components/home/home-picker";
 import HomeReviewCards from "@/app/components/home/home-review-cards";
 import SampleImage, { type Sample } from "@/app/components/home/sample-image";
@@ -96,10 +97,10 @@ const documents: { sample: Sample; description: string; plans: string }[] = [
 ];
 
 // Before and after the education, in the member's own kind of words (drink-driving example).
-const changes: { before: string; after: string; document: string }[] = [
-  { before: "그날은 어쩔 수 없었습니다.", after: "멈출 수 있었던 순간이 있었습니다.", document: "재발방지계획서에 직접 씁니다" },
-  { before: "다시는 안 그러겠습니다.", after: "이런 상황이 오면, 이렇게 멈추겠습니다.", document: "재발방지계획서에 직접 씁니다" },
-  { before: "의지로 참겠습니다.", after: "술자리에는 차를 두고 가겠습니다.", document: "실천계획서에 직접 씁니다" },
+const changes: { before: string; after: string }[] = [
+  { before: "그날은 어쩔 수 없었습니다.", after: "멈출 수 있었던 순간이 있었습니다." },
+  { before: "다시는 안 그러겠습니다.", after: "이런 상황이 오면, 이렇게 멈추겠습니다." },
+  { before: "의지로 참겠습니다.", after: "술자리에는 차를 두고 가겠습니다." },
 ];
 
 const steps: { title: string; body: string; note?: string }[] = [
@@ -108,6 +109,8 @@ const steps: { title: string; body: string; note?: string }[] = [
   { title: "온라인 수강", body: "24시간 언제든 PC와 휴대폰으로 들어요." },
   { title: "수료증 받기", body: "수료하면 바로 인쇄하거나 PDF로 저장해요." },
 ];
+
+const lowestPrices = Object.fromEntries(homePickCourses.map((course) => [course.id, formatApplicationKrw(Math.min(...course.plans.map((plan) => plan.price)))]));
 
 const [prisonBasic, prisonAdvanced] = prisonEducationProducts;
 
@@ -119,6 +122,7 @@ export default async function HomePage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd).replace(/</g, "\\u003c") }} />
       <IntentBanner defaultCategoryId="dui" />
       <main className={styles.home}>
+        <HomeCourseSearch prices={lowestPrices} />
         <section className={styles.hero} aria-labelledby="home-title">
           <div className={`${styles.inner} ${styles.heroGrid}`}>
             <div>
@@ -159,11 +163,10 @@ export default async function HomePage() {
                 <li key={change.before}>
                   <p className={styles.changeBefore}><span>교육 전</span> {change.before}</p>
                   <p className={styles.changeAfter}><span>교육 후</span> {change.after}</p>
-                  <p className={styles.changeDocument}>{change.document}</p>
                 </li>
               ))}
             </ul>
-            <p className={styles.changeClosing}><span className={styles.line}>수료증 한 장으로 끝내지 않습니다.</span> <span className={styles.line}><span className={styles.part}>사건별 교육으로 배우고,</span>{" "}<span className={styles.part}>예시문과 서식으로 내 변화를 직접 씁니다.</span></span></p>
+            <p className={styles.changeClosing}><span className={styles.line}>뭘 써야 할지 몰라도 괜찮습니다.</span> <span className={styles.line}>사건별 예시문과 서식까지 챙겨 드립니다.</span></p>
             <a href="#pick" className={`${styles.yellowButton} ${styles.changeButton}`}>내 사건 고르고 시작하기</a>
           </div>
         </section>

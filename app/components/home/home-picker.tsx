@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import Link from "next/link";
 import { COURSE_RECOMMENDED_EVENT, CourseRecommendation } from "@/app/components/conversion-tools";
-import { homePickerFirst, type HomePickCourse, type HomePlanTier } from "@/lib/course/home-picker-types";
+import { COURSE_SEARCHED_EVENT, homePickerFirst, type HomePickCourse, type HomePlanTier } from "@/lib/course/home-picker-types";
 import { siteInfo } from "@/lib/site-info";
 import { PlanMaterials, PlanOptions, PlanTotal, readPick, savePick, won } from "./plan-parts";
 import styles from "./home.module.css";
@@ -48,10 +49,23 @@ export default function HomePicker({ courses, pageTitle }: { courses: HomePickCo
       if (recommended && recommendedPlan) choose(recommended.id, recommendedPlan.tier);
     };
     window.addEventListener(COURSE_RECOMMENDED_EVENT, applyRecommendation);
+    // The search box at the top of the home page chooses the case here; the plan is still the visitor's choice.
+    const applySearch = (event: Event) => {
+      const { courseId: found } = (event as CustomEvent<{ courseId: string }>).detail;
+      flushSync(() => choose(found, readPick().tier));
+      const option = caseStep.current?.querySelector<HTMLInputElement>("input:checked");
+      const position = option?.closest("label")?.getBoundingClientRect().top;
+      if (position === undefined) return;
+      // The chosen case and the plans below it are both in view.
+      window.scrollBy({ top: position - 150, behavior: "auto" });
+      option?.focus({ preventScroll: true });
+    };
+    window.addEventListener(COURSE_SEARCHED_EVENT, applySearch);
     const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
     if (root.current) observer.observe(root.current);
     return () => {
       window.removeEventListener(COURSE_RECOMMENDED_EVENT, applyRecommendation);
+      window.removeEventListener(COURSE_SEARCHED_EVENT, applySearch);
       observer.disconnect();
     };
     // Runs once: `courses` is fixed page data.

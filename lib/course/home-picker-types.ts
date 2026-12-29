@@ -18,3 +18,6 @@ export const homePickerFirst = [
   "dui", "sexual-offense-prevention", "digital-sexual-crime-prevention", "unlicensed-driving-prevention",
   "property-crime-prevention", "fraud-prevention", "legal-compliance-awareness", "prostitution-prevention",
 ];
+
+// Sent by the home page search box; the picker chooses that course.
+export const COURSE_SEARCHED_EVENT = "resetedu:course-searched";

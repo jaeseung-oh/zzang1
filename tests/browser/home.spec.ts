@@ -42,10 +42,10 @@ for (const width of [320, 360, 390, 768, 820, 1024, 1280, 1440]) {
         inColumn: slogan.every((line) => line.scrollWidth <= line.clientWidth + 1),
         button: rect(document.querySelector('[class*="heroActions"] > a')!).bottom < innerHeight,
         heading: [...document.querySelectorAll("#home-change > span")].map(lines),
-        documents: [...document.querySelectorAll('[class*="changeDocument"]')].map(lines),
+        words: document.querySelector('section[aria-labelledby="home-change"]')!.textContent!.includes("직접 씁니다"),
       };
     });
-    expect(result).toEqual({ overflow: 0, slogan: [1, 1], inColumn: true, button: true, heading: [1, 1], documents: [1, 1, 1] });
+    expect(result).toEqual({ overflow: 0, slogan: [1, 1], inColumn: true, button: true, heading: [1, 1], words: false });
     await page.locator('section[aria-labelledby="home-change"]').getByRole("link", { name: "내 사건 고르고 시작하기" }).click();
     await expect(page).toHaveURL(/#pick$/);
   });
