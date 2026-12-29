@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-29 Lesson saves are not dropped on a slow connection (general dec29save)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-29 05:24:16 UTC (deployment `eb35cea4-39cb-41d2-b74e-24496804ebd6`). Claude Code, same user request (audit of similar faults). |
+| Source | General Pages `b7d2e352323d860c5c9e90e76861cde643e3c261`, router config `61a2090`, branch `home-redesign`, clean clones. |
+| Scope | `/course-room/` only: a pause, the end of a lesson and leaving the page are saved even while an earlier save waits for its answer; a Stream video pause saves at once. API Worker, rules, payment unchanged. |
+| Build | `prepare-pages --general-release-id dec29save`, Node 22.21.1, browser 190 passed, 0 flaky, 0 failed. Artifact SHA-256 `cca68ff07bb2ad0cc52b814670bdd67a7df95c5d72994af7848bbd82ab08558d`. |
+| Pages | `https://481ab571.zzang1.pages.dev`. Production alias `4c92e156` unchanged. |
+| Workers | Router `0135ee19-35f2-4a56-bb1c-63be833c6b96` 100%. API Worker unchanged. |
+| Tests | Static 507 passed, 0 failed. The dropped save was reproduced on the dec29done build. Live, mocked data: 14 of 16 passed right after the switch, while some routes still served dec29done; the 2 failed checks passed 12 of 12 once every route served dec29save. 19 of 19 basic courses with a fictional paid member. 14 routes 200. No real member record was read. |
+| Rollback | Router `--promote-version e02f713c-0625-4c43-b2c7-c92527d10d6f` (dec29done). |
+
 ## 2026-12-29 A finished course stays finished (general dec29done)
 
 | Field | Record |
