@@ -28,6 +28,29 @@ test("choosing a case and a plan updates the price and materials and leads to th
   expect(requests.filter((request) => /school-violence|학교폭력/.test(request))).toEqual([]);
 });
 
+for (const width of [320, 360, 390, 768, 820, 1024, 1280, 1440]) {
+  test(`home slogan is exactly two lines and the change section fits at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const result = await page.evaluate(() => {
+      const rect = (element: Element) => element.getBoundingClientRect();
+      const lines = (element: Element) => { const range = document.createRange(); range.selectNodeContents(element); return new Set([...range.getClientRects()].map((box) => Math.round(box.top))).size; };
+      const slogan = [...document.querySelectorAll('h1 [class*="heroLine"]')];
+      return {
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        slogan: slogan.map(lines),
+        inColumn: slogan.every((line) => line.scrollWidth <= line.clientWidth + 1),
+        button: rect(document.querySelector('[class*="heroActions"] > a')!).bottom < innerHeight,
+        heading: [...document.querySelectorAll("#home-change > span")].map(lines),
+        documents: [...document.querySelectorAll('[class*="changeDocument"]')].map(lines),
+      };
+    });
+    expect(result).toEqual({ overflow: 0, slogan: [1, 1], inColumn: true, button: true, heading: [1, 1], documents: [1, 1, 1] });
+    await page.locator('section[aria-labelledby="home-change"]').getByRole("link", { name: "내 사건 고르고 시작하기" }).click();
+    await expect(page).toHaveURL(/#pick$/);
+  });
+}
+
 test("without JavaScript the page still has its text, prices, reviews, answers and 21 course links", async ({ browser }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });
   const page = await context.newPage();

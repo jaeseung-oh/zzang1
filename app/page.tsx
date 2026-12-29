@@ -95,6 +95,13 @@ const documents: { sample: Sample; description: string; plans: string }[] = [
   { sample: samples.detail, description: "무엇을 배웠는지 항목별로 보여 줘요.", plans: "심화이수과정부터" },
 ];
 
+// Before and after the education, in the member's own kind of words (drink-driving example).
+const changes: { before: string; after: string; document: string }[] = [
+  { before: "그날은 어쩔 수 없었습니다.", after: "멈출 수 있었던 순간이 있었습니다.", document: "재발방지계획서에 직접 씁니다" },
+  { before: "다시는 안 그러겠습니다.", after: "이런 상황이 오면, 이렇게 멈추겠습니다.", document: "재발방지계획서에 직접 씁니다" },
+  { before: "의지로 참겠습니다.", after: "술자리에는 차를 두고 가겠습니다.", document: "실천계획서에 직접 씁니다" },
+];
+
 const steps: { title: string; body: string; note?: string }[] = [
   { title: "교육 고르기", body: "사건과 과정을 골라요." },
   { title: "가입하고 결제", body: "결제하면 바로 들을 수 있어요.", note: "무통장 입금은 입금이 확인된 뒤 수강이 열립니다." },
@@ -117,12 +124,13 @@ export default async function HomePage() {
             <div>
               <h1 id="home-title">
                 <span className={styles.heroFirst}>온라인 재범방지교육 및 양형자료 준비</span>{" "}
-                <span className={styles.heroLine}>서류의 두께보다</span>{" "}
-                <span className={`${styles.heroLine} ${styles.heroAccent}`}>반성의 깊이</span>
+                <span className={styles.heroLine}>수료증만 내지 마십시오</span>{" "}
+                <span className={`${styles.heroLine} ${styles.heroAccent}`}>변화를 증명하십시오</span>
               </h1>
               <p className={styles.heroText}>
-                <span>양형자료는 많다고 좋은 것이 아닙니다.</span>{" "}
-                <span className={styles.heroTextStrong}>진지한 반성과 재범방지 노력을 제대로 담으세요.</span>
+                <span>교육 전과 후, 무엇이 달라졌는지</span>{" "}
+                <span className={styles.heroTextStrong}>경찰·공소청·법원에 보여줘야 합니다.</span>{" "}
+                <span><span className={styles.part}>교육비용은 저렴하지만,</span>{" "}<span className={styles.part}>변화를 담을 서식까지 드립니다.</span></span>
               </p>
               <div className={styles.heroActions}>
                 <a href="#pick" className={styles.yellowButton}><span>내 사건 <span className={styles.wideOnly}>고르고 시작하기</span><span className={styles.narrowOnly}>고르기</span></span></a>
@@ -139,6 +147,24 @@ export default async function HomePage() {
               <SampleImage sample={samples.detail} eager className={styles.heroSampleRight} />
               <SampleImage sample={samples.certificate} eager priority className={styles.heroSampleCenter} />
             </div>
+          </div>
+        </section>
+
+        <section className={styles.section} aria-labelledby="home-change">
+          <div className={styles.inner}>
+            <h2 id="home-change" className={`${styles.title} ${styles.changeTitle}`}><span className={styles.line}>교육 전의 말과</span> <span className={styles.line}>교육 후의 말은 달라야 합니다</span></h2>
+            <p className={styles.lead}>음주운전 교육 예시</p>
+            <ul className={styles.changes}>
+              {changes.map((change) => (
+                <li key={change.before}>
+                  <p className={styles.changeBefore}><span>교육 전</span> {change.before}</p>
+                  <p className={styles.changeAfter}><span>교육 후</span> {change.after}</p>
+                  <p className={styles.changeDocument}>{change.document}</p>
+                </li>
+              ))}
+            </ul>
+            <p className={styles.changeClosing}><span className={styles.line}>수료증 한 장으로 끝내지 않습니다.</span> <span className={styles.line}><span className={styles.part}>사건별 교육으로 배우고,</span>{" "}<span className={styles.part}>예시문과 서식으로 내 변화를 직접 씁니다.</span></span></p>
+            <a href="#pick" className={`${styles.yellowButton} ${styles.changeButton}`}>내 사건 고르고 시작하기</a>
           </div>
         </section>
 
@@ -175,7 +201,7 @@ export default async function HomePage() {
         <section id="docs" className={styles.section} aria-labelledby="home-docs">
           <div className={styles.inner}>
             <h2 id="home-docs" className={styles.title}>교육 수료증과 함께 준비하는 양형자료</h2>
-            <p className={styles.lead}>몇 장인지보다 무엇을 담았는지가 중요합니다. 배운 것과 앞으로의 계획을 내 이야기로 보여 주세요.</p>
+            <p className={styles.lead}>서류의 두께보다 반성의 깊이입니다. 배운 것과 달라진 점을 내 이야기로 보여 주세요.</p>
             <ul className={styles.documents}>
               {documents.map(({ sample, description, plans }) => (
                 <li key={sample.title}>
