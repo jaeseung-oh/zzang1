@@ -117,13 +117,12 @@ export default async function HomePage() {
             <div>
               <h1 id="home-title">
                 <span className={styles.heroFirst}>온라인 재범방지교육 및 양형자료 준비</span>{" "}
-                <span className={styles.heroLine}>교육을 통한</span>{" "}
-                <span className={styles.heroLine}>재범방지 노력을</span>{" "}
-                <span className={`${styles.heroLine} ${styles.heroAccent}`}>양형자료로 제출하세요</span>
+                <span className={styles.heroLine}>서류의 두께보다</span>{" "}
+                <span className={`${styles.heroLine} ${styles.heroAccent}`}>반성의 깊이</span>
               </h1>
               <p className={styles.heroText}>
-                <span>경찰 조사나 재판을 앞두고 있다면 지금 준비하세요.</span>{" "}
-                <span>사건에 맞는 교육을 수료하면 수료증이 바로 나옵니다.</span>
+                <span>양형자료는 많다고 좋은 것이 아닙니다.</span>{" "}
+                <span className={styles.heroTextStrong}>진지한 반성과 재범방지 노력을 제대로 담으세요.</span>
               </p>
               <div className={styles.heroActions}>
                 <a href="#pick" className={styles.yellowButton}><span>내 사건 <span className={styles.wideOnly}>고르고 시작하기</span><span className={styles.narrowOnly}>고르기</span></span></a>
@@ -176,7 +175,7 @@ export default async function HomePage() {
         <section id="docs" className={styles.section} aria-labelledby="home-docs">
           <div className={styles.inner}>
             <h2 id="home-docs" className={styles.title}>교육 수료증과 함께 준비하는 양형자료</h2>
-            <p className={styles.lead}>수료증 한 장으로 끝나지 않습니다. 교육받은 사실과 앞으로의 계획을 함께 보여 주세요.</p>
+            <p className={styles.lead}>몇 장인지보다 무엇을 담았는지가 중요합니다. 배운 것과 앞으로의 계획을 내 이야기로 보여 주세요.</p>
             <ul className={styles.documents}>
               {documents.map(({ sample, description, plans }) => (
                 <li key={sample.title}>

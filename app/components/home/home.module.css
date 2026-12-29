@@ -56,9 +56,11 @@
 .home .hero h1 { font-weight: 800; line-height: 1.25; }
 .heroFirst, .heroLine { display: block; white-space: nowrap; }
 .heroFirst { margin-bottom: 12px; color: #D5DCEA; font-size: min(1.15625rem, 4.9vw); font-weight: 700; letter-spacing: -0.02em; }
-.heroLine { font-size: min(2.25rem, 8.9vw); letter-spacing: -0.03em; }
+.heroLine { font-size: clamp(40px, 11vw, 66px); line-height: 1.2; letter-spacing: -0.03em; }
 .heroAccent { color: var(--yellow); }
 .home .heroText { margin-top: 18px; color: #D5DCEA; }
+.heroText span { display: block; }
+.heroTextStrong { color: #fff; font-weight: 600; }
 .heroActions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
 .heroActions > * { flex: 1 1 auto; padding-inline: 8px; font-size: min(1.0625rem, 4.6vw); letter-spacing: -0.02em; }
 .heroFacts { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 8px; margin-top: 22px; }
@@ -232,8 +234,7 @@ body:has(.home) > footer :is(p, a, small, div) { font-size: .9375rem; }
   .hero { padding: 48px 0; }
   .heroGrid { grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); align-items: center; gap: 24px; }
   .heroFirst { font-size: 1.25rem; }
-  .heroLine { font-size: 2.5rem; }
-  .heroText span { display: block; }
+  .heroLine { font-size: clamp(40px, 7.5vw, 66px); } /* 820-880px: keeps the title off the sample images */
   .home .heroText { font-size: 1.0625rem; }
   .heroActions > * { flex: 0 1 auto; padding-inline: 16px; font-size: 1.0625rem; }
   .heroFacts { justify-content: start; gap: 28px; }
@@ -276,7 +277,6 @@ body:has(.home) > footer :is(p, a, small, div) { font-size: .9375rem; }
   .hero { padding: 64px 0; }
   .heroGrid { grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 48px; }
   .heroFirst { margin-bottom: 14px; font-size: 1.5rem; }
-  .heroLine { font-size: 3.375rem; line-height: 1.22; }
   .home .heroText { font-size: 1.125rem; }
   .heroActions { gap: 12px; }
   .heroActions > * { padding-inline: 24px; font-size: 1.125rem; }
