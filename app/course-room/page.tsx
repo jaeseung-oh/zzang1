@@ -523,7 +523,7 @@ function CourseRoomPageContent() {
       remainingSeconds,
       isCompleted: completedModuleCount === courseModules.length,
     };
-  }, [moduleProgress]);
+  }, [moduleProgress, courseModules]);
 
   const selectedModuleIndex = useMemo(() => courseModules.findIndex((module) => module.id === selectedModuleId), [courseModules, selectedModuleId]);
   const previousModule = selectedModuleIndex > 0 ? courseModules[selectedModuleIndex - 1] : null;
@@ -936,12 +936,17 @@ function CourseRoomPageContent() {
     handleSelectModule(moduleId);
   }
 
+  // The timers and the page-exit listener are set once. They must call the functions of the latest render: those of the
+  // first one know no sign-up date and count the lessons of earlier members, which saved a finished course as unfinished.
+  const latestSaveRef = useRef({ local: saveCurrentLessonLocally, backup: syncCurrentLessonBackup, persist: persistProgress });
+  latestSaveRef.current = { local: saveCurrentLessonLocally, backup: syncCurrentLessonBackup, persist: persistProgress };
+
   useEffect(() => {
     if (typeof window === "undefined") return;
 
     const handlePageExit = () => {
-      saveCurrentLessonLocally();
-      void syncCurrentLessonBackup({ force: true });
+      latestSaveRef.current.local();
+      void latestSaveRef.current.backup({ force: true });
     };
 
     const handleVisibilityChange = () => {
@@ -1174,13 +1179,13 @@ function CourseRoomPageContent() {
 
   useEffect(() => {
     const localTimer = window.setInterval(() => {
-      saveCurrentLessonLocally();
+      latestSaveRef.current.local();
     }, 3000);
     const firestoreBackupTimer = window.setInterval(() => {
-      void syncCurrentLessonBackup();
+      void latestSaveRef.current.backup();
     }, 30000);
     const verifiedSaveTimer = window.setInterval(() => {
-      void persistProgress("auto");
+      void latestSaveRef.current.persist("auto");
     }, 60000);
 
     return () => {

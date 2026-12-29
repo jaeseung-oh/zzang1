@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { saveCourseProgressSnapshot } from "@/lib/course/progress-service";
 import { useRouter } from "next/navigation";
 import {
   collection,
@@ -528,6 +529,24 @@ function buildRoom(enrollment: EnrollmentListItem, progressRows: ProgressRecord[
   return { enrollment, active: isEnrollmentActive(enrollment), courseId, modules, lessons, doneCount: states.filter((state) => state.done).length, progressRate, completed, isFamilyEducation };
 }
 
+/**
+ * The lesson screen once saved finished courses against the longer lesson list of earlier members, so the record says
+ * unfinished although every lesson of this member is done. Such a record is saved again with the member's own lessons,
+ * because the server opens the certificate from the record. A record with a lesson left is never touched.
+ */
+async function correctFinishedRecord(uid: string, row: ProgressRecord, accountCreatedAt?: string) {
+  const saved = row.moduleProgress;
+  if (row.isCompleted || !saved) return;
+  const courseModules = getMemberCourseModules(row.courseId, accountCreatedAt);
+  if (!courseModules.length || !courseModules.every((module) => saved[module.id]?.isCompleted)) return;
+  const result = await Promise.race([
+    saveCourseProgressSnapshot(uid, row.courseId, saved, { courseModules, lastLessonId: row.lastLessonId, lastLessonTime: row.lastPlaybackPositionSeconds }),
+    new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 8000)),
+  ]);
+  if (!result?.ok) return;
+  const { isCompleted, completionRate, completedModuleCount, totalModuleCount } = result.progress;
+  Object.assign(row, { isCompleted, completionRate, completedModuleCount, totalModuleCount });
+}
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -675,6 +694,8 @@ export default function DashboardPage() {
             if (!courseId || targetCourseIds.has(courseId) || courseId === defaultCourse.id || courseId === "legal-compliance-awareness-basic") newCertificates.push(row);
           });
         }
+
+        await Promise.all(newProgressRows.map((row) => correctFinishedRecord(user.uid, row, user.metadata.creationTime)));
 
         if (cancelled) return;
         setProgressRows(newProgressRows);

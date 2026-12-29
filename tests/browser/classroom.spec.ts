@@ -65,7 +65,7 @@ async function open(page: Page, path: string, options: Options) {
   const documents: Record<string, Fields> = { [`${root}/users/${uid}`]: encodeFields(profile) };
   for (const row of options.progress || []) documents[`${root}/courseProgress/${uid}_${row.courseId}`] = encodeFields(row);
   for (const id of options.issued || []) documents[`${root}/certificates/${id}`] = encodeFields({ uid, userId: uid, courseId: id.replace(uid + "_", "").replace(/_cbt.*/, ""), certificateNo: "20261201-0000000001", documentType: "completion" });
-  const log = { saves: [] as string[], names: [] as unknown[], outputs: [] as Fields[] };
+  const log = { records: documents, saves: [] as string[], names: [] as unknown[], outputs: [] as Fields[] };
   type Session = { kind: string; queue: unknown[]; id: number; sid: string; wake?: () => void };
   const sessions: Record<string, Session> = {};
   let count = 0;
@@ -393,4 +393,43 @@ for (const [name, path, ready] of [
   await page.setViewportSize({ width: 390, height: 844 });
   await page.addStyleTag({ content: "html { font-size: 200% !important; }" });
   expect(await overflow(), "200%").toBeLessThanOrEqual(0);
+});
+
+// A member who joined after the course update has 4 drink-driving lessons; earlier members have 7.
+const dui = getCourseModules("dui-prevention-basic");
+const duiRecord = (done: number, total: number, extra: Fields = {}) => ({
+  uid, userId: uid, courseId: "dui-prevention-basic", isCompleted: false, completedModuleCount: done, totalModuleCount: total, completionRate: 90, lastLessonId: dui[3].id,
+  moduleProgress: Object.fromEntries(dui.map((module, index) => [module.id, { watchedSeconds: index < done ? 540 : 60, durationSeconds: 600, completionRate: index < done ? 90 : 10, lastPlaybackPositionSeconds: index < done ? 540 : 60, isCompleted: index < done }])), ...extra,
+});
+const duiGrant = () => paid("dui-prevention-basic", "음주운전 재범방지교육 기본 수료과정", later, { productId: "dui-cbt-basic", sourceType: "MANUAL", paymentStatus: null, paymentId: null });
+const duiPath = `/courseProgress/${uid}_dui-prevention-basic`;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const savedDui = (log: { records: Record<string, Fields> }) => { const fields = Object.entries(log.records).find(([name]) => name.endsWith(duiPath))![1] as any; return { done: fields.completedModuleCount?.integerValue, total: fields.totalModuleCount?.integerValue, completed: fields.isCompleted?.booleanValue }; };
+
+test("lesson: leaving the page after the last lesson keeps the course completed for a member with the current lessons", async ({ page }) => {
+  const log = await open(page, `/course-room/?courseId=dui-prevention-basic&lesson=${dui[3].id}`, { enrollments: [duiGrant()], progress: [duiRecord(3, 4)] });
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox").check({ timeout: 30_000 });
+  await dialog.getByRole("button", { name: "강의 시작하기" }).click();
+  await expect(page.locator("main").getByText("이 강의를 10% 봤어요")).toBeVisible({ timeout: 30_000 });
+  await watch(page, 540);
+  await expect(page.locator("main").getByRole("link", { name: "수료증 뽑으러 가기" })).toBeVisible();
+  await expect.poll(() => savedDui(log)).toEqual({ done: "4", total: "4", completed: true });
+  const before = log.saves.length;
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await expect.poll(() => log.saves.length).toBeGreaterThan(before);
+  expect(savedDui(log)).toEqual({ done: "4", total: "4", completed: true });
+});
+
+test("classroom: a record saved against the earlier lesson list is corrected and the certificate opens", async ({ page }) => {
+  const log = await open(page, "/dashboard/", { enrollments: [duiGrant()], progress: [duiRecord(4, 7)] });
+  await expect(page.locator("main").getByRole("link", { name: /수료증 인쇄하기$/ })).toBeVisible({ timeout: 30_000 });
+  expect(savedDui(log)).toEqual({ done: "4", total: "4", completed: true });
+});
+
+test("classroom: a record with a lesson left is not corrected", async ({ page }) => {
+  const log = await open(page, "/dashboard/", { enrollments: [duiGrant()], progress: [duiRecord(3, 7)] });
+  await expect(page.locator("main").getByText("4강 중 3강을 들었어요. 1강 남았습니다.")).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator("main").getByRole("link", { name: /수료증 인쇄하기$/ })).toHaveCount(0);
+  expect(log.saves).toEqual([]);
 });
