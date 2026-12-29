@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-29 Slogan on the home page, payment window opens at once (API and general dec29pay)
+
+| Field | Record |
+| --- | --- |
+| Time | API Worker promote 2026-12-29 10:12:44 UTC (deployment `6ef7d11f-c715-429e-b7fd-8641b0182f56`), router promote 10:16:50 UTC (deployment `3f59e5e9-5584-4941-b15b-cb4a9f748fab`). Claude Code, user approval ("응 제대로 확인하고 오류 없으면 바로 배포해"). |
+| Source | General Pages and API Worker `140dcea208ec484c85b281e86185a3393c67074f`, router config `b88b446`, branch `home-redesign`, clean clone. |
+| Scope | Home hero slogan and description. `/checkout/order/`: PortOne SDK loaded before the press, guidance after 8 seconds, status check of an unseen payment before another, support number under the button. API Worker: parallel reads and logs after the response in order creation, new `portone-status`, `attempt-event`, `admin/payment-attempts`, `admin/paid-without-access`. `/admin/payment-attempts/` served by the general build. Prices, products, terms and stored orders unchanged. Prison Worker, prison checkout and the main admin build not released. |
+| Build | `prepare-pages --general-release-id dec29pay`, Node 22.21.1, browser 208 passed, 2 passed on retry, 0 failed, 0 skipped. Artifact SHA-256 `80213cd98140dfbc0a4a27515bc05f761206b065e067c8a4214b3b573d75cbc5`. |
+| Pages | `https://2241c2be.zzang1.pages.dev`. Production alias `4c92e156` unchanged. |
+| Workers | API Worker `55a97574-8581-4b11-b63e-637259400158` 100%. Router `50147b82-22e6-4cf3-b45d-6caab1239f25` 100%. |
+| Tests | Static 540 passed, 0 failed. Order creation with 100 ms per upstream call: 810 ms before, 308 ms after. Press to window call with simulated delays: 1.5 s to 0.7 s, slow phone 3.5 s to 1.3 s. Live pages, fictional member and mocked payment: 44 of 48 passed; the other 4 had a local address written in the check and passed 4 of 4 with the live address. Codex review not done (usage limit). No real payment was made. |
+| Rollback | Router `--promote-version 0135ee19-35f2-4a56-bb1c-63be833c6b96` (dec29save) first; the old pages work with the new API Worker. API Worker `--promote-version 9bd0900b-ce2f-4d95-83ae-2721441268cf` only after the router. |
+
 ## 2026-12-29 Lesson saves are not dropped on a slow connection (general dec29save)
 
 | Field | Record |
