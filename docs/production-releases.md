@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-29 A finished course stays finished (general dec29done)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-29 04:50:15 UTC (deployment `ccdc5e53-a541-4191-907f-65fcba880a31`). Claude Code, user request to fix and deploy. |
+| Source | General Pages `c23900cf7981a59765afb207e7a48bd0fd2df114`, router config `eb8f2ab`, branch `home-redesign`, clean clones. |
+| Scope | `/course-room/`: the save timers and the page-exit save use the member's own lesson list (they saved a finished basic course as unfinished for members who joined after 2026-12-01). `/dashboard/`: totals of such records are corrected when every lesson is done; watched lessons are not changed. API Worker, rules, payment unchanged. |
+| Build | `prepare-pages --general-release-id dec29done`, Node 22.21.1, browser 187 passed, 1 flaky (passed on retry), 0 failed. Artifact SHA-256 `d3a2137ee2fce0ccfe33bd1658e1f07ff7e96d89562e14b76edf0a4348b701c6`. |
+| Pages | `340df9ad-bea8-4dd4-925e-39e4908d451e`. Production alias `4c92e156` unchanged. |
+| Workers | Router `e02f713c-0625-4c43-b2c7-c92527d10d6f` 100%. API Worker unchanged. |
+| Tests | Static 506 passed, 0 failed, 25 skipped (no local build). The fault was reproduced on the dec27bday build. Codex review of the first version: 2 defects, both fixed before the build. Live pages with a fictional paid member and mocked data: 19 of 19 basic courses. 14 routes 200. No real member record was read. |
+| Rollback | Router `--promote-version 7cb359cf-f63a-42ef-890b-5c679837146e` (dec27bday). Brings the fault back. |
+
 ## 2026-12-27 Checkout fills in the sign-up birth date (general dec27bday)
 
 | Field | Record |
