@@ -33,5 +33,5 @@ test("upsell renders a mobile bottom sheet, fixed actions, price delta, and lega
   assert.match(checkout, /env\(safe-area-inset-bottom\)/);
   assert.match(checkout, /기존 대비 \+/);
   assert.match(checkout, /특정한 수사·재판 결과나 양형상 유리한 판단을 보장하지 않습니다/);
-  assert.match(checkout, /aria-label="추천 안내를 닫고 기존 과정으로 결제하기"/);
+  assert.match(checkout, /aria-label="추천 안내 닫기"/);
 });

@@ -28,11 +28,24 @@ import { getUserBirthDate } from "@/lib/user-identity";
 import { saveIdentity } from "@/app/components/flow/birth-date-editor";
 import { won } from "@/app/components/home/plan-parts";
 import FlowSteps from "@/app/components/flow/flow-steps";
+import { createPaymentAttempt } from "@/lib/payment/attempt-log";
+import { externalBrowserHref, inAppBrowserName, isPaymentCancel, loadPortOne, paymentFailureText, paymentPhone, watchPaymentWindow } from "@/lib/payment/portone";
 import styles from "@/app/components/flow/flow.module.css";
 
 const appOrigin = paymentConfig.siteUrl;
 const defaultCheckoutProduct = duiDocumentsApplicationProduct;
-const paymentSupportMessage = `결제 실패 시 언제든 고객센터 ${siteInfo.supportPhone}로 연락주시면 즉시 조치해드리겠습니다.`;
+// When the payment window has not opened after this long, the member is told what to do next.
+const WINDOW_WAIT = 8_000;
+const windowFailedText = "결제창을 열지 못했어요. 다시 시도해 주세요.";
+
+// Analytics and advertising scripts must never stop a payment.
+function ignoreErrors(run: () => void) {
+  try { run(); } catch (error) { console.error("[checkout:tracking-failed]", error); }
+}
+
+function withTimeout<T>(work: Promise<T>, milliseconds: number) {
+  return Promise.race([work, new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error("TIMEOUT")), milliseconds))]);
+}
 
 type PortOnePaymentResponse = Awaited<ReturnType<typeof PortOne.requestPayment>>;
 type CheckoutPaymentMethod = "card" | "transfer" | "virtualAccount" | "kakaopay";
@@ -56,20 +69,12 @@ const portOnePayMethodByCheckoutMethod: Record<CheckoutPaymentMethod, PortOnePay
 
 // Kept in this tab so a failed payment comes back with the same choice.
 const PAY_METHOD_KEY = "resetedu:pay-method";
+const PENDING_ORDER_KEY = "resetedu:pending-portone-order";
 
 function createPaymentId(seed: string) {
   const randomValue = crypto.getRandomValues(new Uint32Array(1))[0]?.toString(36) || "0";
   const safeSeed = seed.replace(/[^a-zA-Z0-9]/g, "").slice(0, 8) || "member";
   return `pay${Date.now().toString(36)}${safeSeed}${randomValue}`.slice(0, 40);
-}
-
-// The failure page uses categoryId and productId to go back to the same order.
-function buildPaymentFailureUrl(target: { courseId: string; categoryId: string; product: { id: string }; studyCourseId?: string | number | null }, code?: string, message?: string) {
-  const params = new URLSearchParams({ courseId: target.courseId, categoryId: target.categoryId, productId: target.product.id });
-  if (target.studyCourseId) params.set("studyCourseId", String(target.studyCourseId));
-  if (code) params.set("code", code);
-  if (message) params.set("message", message);
-  return `/payment/fail?${params.toString()}`;
 }
 
 const birthDateMissingDocumentNotice = "출력서류에 생년월일이 미표시되는 경우 마이페이지-회원정보 변경에서 생년월일을 입력하여 주시기 바랍니다.";
@@ -95,13 +100,6 @@ function isValidFamilyBirthDate(value: string) {
   const day = Number(match[3]);
   const date = new Date(Date.UTC(year, month - 1, day));
   return year >= 1900 && date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day && date <= new Date();
-}
-
-function getCheckoutPaymentFailureMessage(method: CheckoutPaymentMethod, message?: string) {
-  const normalizedMessage = normalizeCheckoutErrorMessage(message);
-  if (method === "transfer") return "현재 계좌이체 결제를 이용할 수 없습니다. 잠시 후 다시 이용하거나 다른 결제수단을 선택해 주세요.";
-  if (method === "virtualAccount") return normalizedMessage || "무통장 입금 계좌 발급이 완료되지 않았습니다. 잠시 후 다시 시도하거나 다른 결제수단을 선택해 주세요.";
-  return normalizedMessage || "결제가 완료되지 않았습니다.";
 }
 
 export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: boolean }) {
@@ -142,6 +140,19 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const [error, setError] = useState("");
   const [checkoutSelectionValid, setCheckoutSelectionValid] = useState(false);
   const [prisonFields, setPrisonFields] = useState<PrisonApplicationFieldsValue>({});
+  // Until the address is read, the page must not show another course as the chosen one.
+  const [selectionRead, setSelectionRead] = useState(false);
+  const [sdkState, setSdkState] = useState<"loading" | "ready" | "failed">("loading");
+  const [prepareFailed, setPrepareFailed] = useState(false);
+  const [prepareCount, setPrepareCount] = useState(0);
+  // The window did not open in time, or the state of the earlier payment is not known.
+  const [stalled, setStalled] = useState("");
+  const memberUserRef = useRef<User | null>(null);
+  const attemptRef = useRef<ReturnType<typeof createPaymentAttempt> | null>(null);
+  // A payment whose result this page has not seen. It is looked up before another one starts.
+  const openPaymentIdRef = useRef("");
+  const runRef = useRef(0);
+  const stopWaitingRef = useRef<() => void>(() => undefined);
 
   const selectedCategory = getApplicationCategory(selectedCategoryId) || getApplicationCategory("dui");
   const selectedProduct = getApplicationProduct(selectedCategoryId, selectedProductId) || defaultCheckoutProduct;
@@ -164,10 +175,14 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   const hasActiveEnrollment = !selectedIsPrison && isEnrollmentActive(activeEnrollment);
   const selectedCategoryAvailable = selectedCategory?.status === "available";
   const checkoutDisplayTitle = selectedIsCounseling ? selectedPaymentOrderName : selectedCourseTitle;
-  const checkoutButtonLabel = hasActiveEnrollment ? "이미 결제한 교육입니다" : isSubmitting ? "결제창을 여는 중..." : `${won(selectedProduct.price)} ${selectedPaymentMethod === "virtualAccount" ? "입금 계좌 받기" : "결제하기"}`;
-  const paymentButtonDisabled = !checkoutSelectionValid || !hasPaymentConfig || !selectedCategoryAvailable || !isMember || hasActiveEnrollment || isInitializing || isSubmitting;
+  const preparing = checkoutSelectionValid && !prepareFailed && sdkState !== "failed" && (isInitializing || !isMember || sdkState === "loading");
+  const checkoutButtonLabel = hasActiveEnrollment ? "이미 결제한 교육입니다" : isSubmitting ? "결제창 여는 중" : preparing ? "결제 준비 중" : `${won(selectedProduct.price)} ${selectedPaymentMethod === "virtualAccount" ? "입금 계좌 받기" : "결제하기"}`;
+  const paymentButtonDisabled = !checkoutSelectionValid || !hasPaymentConfig || !selectedCategoryAvailable || !isMember || hasActiveEnrollment || isInitializing || isSubmitting || sdkState !== "ready";
   const materials = getProductMaterials(selectedCategoryId, selectedProduct);
   const agreedToAll = orderNoticeChecked && refundNoticeChecked;
+  const userAgent = selectionRead ? window.navigator.userAgent : "";
+  const inAppName = inAppBrowserName(userAgent);
+  const externalHref = inAppName ? externalBrowserHref(userAgent, window.location.href) : "";
   const productShortTitle = (product: ApplicationProduct) => (selectedCategory && product.title.replace(selectedCategory.title, "").trim()) || product.title;
   const upsellProduct = getUpsellProductForCheckout(selectedCategoryId, selectedProduct.id);
   const isCounselingUpsell = Boolean(upsellProduct && isCounselingProductId(upsellProduct.id));
@@ -266,6 +281,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
   };
 
   useEffect(() => {
+    setSelectionRead(true);
     const params = new URLSearchParams(window.location.search);
     const requestedCategoryId = prisonOnly ? "prison-education" : params.get("categoryId") || params.get("category") || "";
     const requestedProductParam = params.get("productId");
@@ -296,9 +312,14 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
 
     const prepareOrder = async () => {
       try {
-        const user = await requireAuthenticatedUser();
-        const profile = await getUserProfile(user.uid);
+        const user = await withTimeout(requireAuthenticatedUser(), 15_000);
+        const [profile] = await withTimeout(Promise.all([getUserProfile(user.uid), user.getIdToken()]), 15_000);
         if (cancelled) return;
+        memberUserRef.current = user;
+        if (!attemptRef.current) {
+          attemptRef.current = newAttempt(user.uid);
+          attemptRef.current.mark("page_enter");
+        }
 
         const identity = getCertificateIdentity(profile);
         const realName = identity.realName.trim();
@@ -330,7 +351,12 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       } catch (authError) {
         if (cancelled) return;
         const message = authError instanceof Error ? authError.message : "";
-        if (message !== "AUTH_LOGIN_REQUIRED") console.error(authError);
+        if (message !== "AUTH_LOGIN_REQUIRED") {
+          // The member may well be signed in: sending them to the login page would only bounce them back here.
+          console.error("[checkout:prepare-failed]", authError);
+          setPrepareFailed(true);
+          return;
+        }
         setIsMember(false);
         setProfileReady(false);
         setCustomerUid("");
@@ -349,7 +375,52 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     return () => {
       cancelled = true;
     };
-  }, [router, selectedCourseId, selectedEntitlementCourseId, selectedCategoryId, prisonOnly]);
+  }, [router, selectedCourseId, selectedEntitlementCourseId, selectedCategoryId, prisonOnly, prepareCount]);
+
+  const newAttempt = (uid: string) => createPaymentAttempt(createPaymentId(uid));
+
+  const prepareSdk = () => {
+    setSdkState("loading");
+    loadPortOne().then(() => setSdkState("ready")).catch((sdkError) => {
+      console.error("[checkout:sdk-load-failed]", sdkError);
+      attemptRef.current?.mark("sdk_failed", { failureCode: "SDK_LOAD_FAILED" });
+      attemptRef.current?.send(memberUserRef.current);
+      setSdkState("failed");
+    });
+  };
+  useEffect(prepareSdk, []);
+  const prepareAgain = () => {
+    if (sdkState === "failed") prepareSdk();
+    if (prepareFailed) {
+      setPrepareFailed(false);
+      setIsInitializing(true);
+      setPrepareCount((count) => count + 1);
+    }
+  };
+
+  useEffect(() => {
+    if (isMember && sdkState === "ready") attemptRef.current?.mark("ready");
+  }, [isMember, sdkState]);
+
+  useEffect(() => {
+    // Going back from the payment page can show this page as it was left, with the button still locked.
+    const onShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      runRef.current += 1;
+      stopWaitingRef.current();
+      paymentSubmitLockRef.current = false;
+      setIsSubmitting(false);
+      setStalled("");
+    };
+    const onHide = () => attemptRef.current?.send(memberUserRef.current);
+    window.addEventListener("pageshow", onShow);
+    window.addEventListener("pagehide", onHide);
+    return () => {
+      stopWaitingRef.current();
+      window.removeEventListener("pageshow", onShow);
+      window.removeEventListener("pagehide", onHide);
+    };
+  }, []);
 
   useEffect(() => {
     const saved = window.sessionStorage.getItem(PAY_METHOD_KEY);
@@ -365,8 +436,13 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     if (paymentSubmitLockRef.current) return;
     paymentSubmitLockRef.current = true;
     setIsSubmitting(true);
+    setStalled("");
+    const run = ++runRef.current;
+    const isCurrent = () => run === runRef.current;
 
     const releasePaymentSubmitLock = () => {
+      if (!isCurrent()) return;
+      stopWaitingRef.current();
       paymentSubmitLockRef.current = false;
       setIsSubmitting(false);
     };
@@ -394,13 +470,14 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     let verifiedName = buyerName.trim();
     let verifiedBirthDate = buyerBirthDate.trim();
     let authenticatedPaymentUser: Awaited<ReturnType<typeof requireAuthenticatedUser>> | null = null;
+    attemptRef.current?.mark("click", { productId: paymentTarget.product.id, method: selectedPortOnePayMethod });
 
     try {
       const user = await requireAuthenticatedUser();
       authenticatedPaymentUser = user;
       const profilePromise = profileReady && !identitySavedRef.current && customerUid === user.uid && buyerName.trim() && buyerBirthDate.trim()
         ? Promise.resolve(null)
-        : getUserProfile(user.uid);
+        : withTimeout(getUserProfile(user.uid), 10_000);
       const enrollmentPromise = prisonOnly ? Promise.resolve([]) : getVerifiedUserEnrollments(user, paymentTarget.entitlementCourseId, { lookup: "direct" });
       const profile = await profilePromise;
       const identity = profile
@@ -483,20 +560,33 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     }
     setError("");
 
-    let recoveryPaymentId = "";
-    let recoveryProductId = paymentTarget.product.id;
-    let paymentWindowRequested = false;
+    const attempt = attemptRef.current ?? newAttempt(verifiedUid);
+    attemptRef.current = null; // one number per attempt: PortOne refuses a number that was already paid
+    attempt.mark("click", { productId: paymentTarget.product.id, method: selectedPortOnePayMethod });
+    const activePaymentId = (prisonInfo ? "prison-" : "") + attempt.id;
+    const finishAttempt = (stage: "cancelled" | "failed" | "order_failed", failureCode?: string) => {
+      attempt.mark(stage, { failureCode });
+      attempt.send(authenticatedPaymentUser);
+      if (!attemptRef.current) attemptRef.current = newAttempt(verifiedUid);
+    };
+    const waitTimer = window.setTimeout(() => {
+      if (!isCurrent()) return;
+      attempt.mark("timeout", { failureCode: "WINDOW_NOT_OPENED" });
+      attempt.send(authenticatedPaymentUser);
+      paymentSubmitLockRef.current = false;
+      setIsSubmitting(false);
+      setStalled(windowFailedText);
+    }, WINDOW_WAIT);
+    let stopWatching = () => {};
+    stopWaitingRef.current = () => { window.clearTimeout(waitTimer); stopWatching(); };
 
     try {
       const confirmUrl = prisonInfo ? getPrisonConfirmUrl(paymentConfig.confirmUrl) : paymentConfig.confirmUrl;
       const successPath = prisonInfo && process.env.NEXT_PUBLIC_PRISON_API_BASE_URL
         ? "/prison-education/payment/success/"
         : "/payment/success";
-      const activePaymentId = (prisonInfo ? "prison-" : "") + createPaymentId(verifiedUid);
-      recoveryPaymentId = activePaymentId;
-      recoveryProductId = paymentTarget.product.id;
       const paymentAttribution = getStoredAttribution();
-      window.localStorage.setItem("resetedu:pending-portone-order", JSON.stringify({ paymentId: activePaymentId, categoryId: paymentTarget.categoryId, productId: paymentTarget.product.id, courseId: paymentTarget.courseId, amount: paymentTarget.product.price, paymentMethod: selectedPortOnePayMethod, certificateName: verifiedName, certificateBirthDate: verifiedBirthDate, familyInfo, phoneNumber: buyerPhone.trim() || null, buyerPhone: buyerPhone.trim() || null, agreements: { termsVersion: policyVersions.terms, privacyVersion: policyVersions.privacy, refundPolicyVersion: policyVersions.refund, sensitiveInfoVersion: isCounselingProductId(paymentTarget.product.id) ? policyVersions.sensitiveInfo : null }, attribution: paymentAttribution, savedAt: new Date().toISOString() }));
+      window.localStorage.setItem(PENDING_ORDER_KEY, JSON.stringify({ paymentId: activePaymentId, categoryId: paymentTarget.categoryId, productId: paymentTarget.product.id, courseId: paymentTarget.courseId, amount: paymentTarget.product.price, paymentMethod: selectedPortOnePayMethod, certificateName: verifiedName, certificateBirthDate: verifiedBirthDate, familyInfo, phoneNumber: buyerPhone.trim() || null, buyerPhone: buyerPhone.trim() || null, agreements: { termsVersion: policyVersions.terms, privacyVersion: policyVersions.privacy, refundPolicyVersion: policyVersions.refund, sensitiveInfoVersion: isCounselingProductId(paymentTarget.product.id) ? policyVersions.sensitiveInfo : null }, attribution: paymentAttribution, savedAt: new Date().toISOString() }));
       try {
         const paymentUser = authenticatedPaymentUser;
         if (!paymentUser) throw new Error("AUTH_LOGIN_REQUIRED");
@@ -505,6 +595,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
         const orderCreateUrl = confirmUrl.replace(/\/api\/payments\/confirm$/, "/api/payments/portone-order");
         const orderResponse = await fetch(orderCreateUrl, {
           method: "POST",
+          signal: AbortSignal.timeout?.(20_000),
           headers: { "Content-Type": "application/json", Authorization: "Bearer " + idToken },
           body: JSON.stringify({ paymentId: activePaymentId, uid: verifiedUid, categoryId: paymentTarget.categoryId, productId: paymentTarget.product.id, courseId: paymentTarget.courseId, amount: paymentTarget.product.price, orderName: paymentTarget.paymentOrderName, paymentMethod: selectedPortOnePayMethod, frontendPaymentMethod: selectedPaymentMethod, paymentProvider: selectedPaymentProvider, certificateName: verifiedName, certificateBirthDate: verifiedBirthDate, birthDate: verifiedBirthDate, dateOfBirth: verifiedBirthDate, familyInfo, prisonInfo, phoneNumber: buyerPhone.trim() || null, buyerPhone: buyerPhone.trim() || null, customerPhone: buyerPhone.trim() || null, agreements: { termsVersion: policyVersions.terms, privacyVersion: policyVersions.privacy, refundPolicyVersion: policyVersions.refund, sensitiveInfoVersion: isCounselingProductId(paymentTarget.product.id) ? policyVersions.sensitiveInfo : null }, attribution: paymentAttribution }),
         });
@@ -516,27 +607,41 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
           const orderMessage = typeof orderPayload.message === "string" && orderPayload.message.trim()
             ? orderPayload.message
             : "결제 전 주문 확인에 실패했습니다. 잠시 후 다시 시도해 주세요.";
+          if (!isCurrent()) return;
+          finishAttempt("order_failed", typeof orderPayload.code === "string" ? orderPayload.code : `HTTP_${orderResponse.status}`);
+          setStalled("");
           setError(normalizeCheckoutErrorMessage(orderMessage));
           releasePaymentSubmitLock();
           return;
         }
       } catch (orderCreateError) {
         console.error("PortOne pending order create failed", orderCreateError);
-        setError(normalizeCheckoutErrorMessage(orderCreateError instanceof Error ? orderCreateError.message : "결제 전 주문 확인에 실패했습니다. 잠시 후 다시 시도해 주세요."));
+        if (!isCurrent()) return;
+        finishAttempt("order_failed", "ORDER_REQUEST_FAILED");
+        setStalled(windowFailedText);
         releasePaymentSubmitLock();
         return;
       }
 
-      rememberNaverCheckout(activePaymentId);
-      paymentWindowRequested = true;
+      if (!isCurrent()) return; // the member already started again
       const attribution = paymentAttribution;
-      trackEvent("checkout_start", { category: paymentTarget.categoryId, productId: paymentTarget.product.id, price: paymentTarget.product.price, ...attribution });
-      trackBeginCheckout({
+      ignoreErrors(() => rememberNaverCheckout(activePaymentId));
+      ignoreErrors(() => trackEvent("checkout_start", { category: paymentTarget.categoryId, productId: paymentTarget.product.id, price: paymentTarget.product.price, ...attribution }));
+      ignoreErrors(() => trackBeginCheckout({
         value: paymentTarget.product.price,
         currency: "KRW",
         items: [{ item_id: paymentTarget.product.id, item_name: paymentTarget.courseTitle, price: paymentTarget.product.price, quantity: 1 }],
+      }));
+      ignoreErrors(trackNaverBeginCheckout);
+      openPaymentIdRef.current = activePaymentId;
+      attempt.mark("window_requested");
+      attempt.send(authenticatedPaymentUser);
+      stopWatching = watchPaymentWindow(() => {
+        window.clearTimeout(waitTimer);
+        if (isCurrent()) setStalled("");
+        attempt.mark("window_opened");
+        attempt.send(authenticatedPaymentUser);
       });
-      trackNaverBeginCheckout();
       console.info("PortOne requestPayment started", { paymentId: activePaymentId, amount: paymentTarget.product.price, paymentMethod: selectedPortOnePayMethod, provider: selectedPaymentProvider, confirmUrl: confirmUrl, webhookUrl: confirmUrl.replace(/\/api\/payments\/confirm$/, "/api/payments/portone-webhook") });
       const response: PortOnePaymentResponse = await PortOne.requestPayment({
         storeId: paymentConfig.storeId,
@@ -560,9 +665,9 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
         locale: "KO_KR",
         customer: {
           customerId: verifiedUid,
-          fullName: verifiedName,
+          fullName: verifiedName.slice(0, 30),
           email: buyerEmail.trim() || undefined,
-          phoneNumber: buyerPhone.trim() || undefined,
+          phoneNumber: paymentPhone(buyerPhone),
         },
         ...(selectedPaymentMethod === "kakaopay"
           ? { windowType: { pc: "IFRAME", mobile: "REDIRECTION" } }
@@ -595,34 +700,106 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
       console.info("PortOne requestPayment returned", { requestedPaymentId: activePaymentId, returnedPaymentId: response?.paymentId, code: response?.code, message: response?.message });
       if (response?.paymentId && response.paymentId !== activePaymentId) console.error("PortOne paymentId mismatch", { requestedPaymentId: activePaymentId, returnedPaymentId: response.paymentId });
 
+      stopWatching();
       if (response?.code !== undefined) {
-        const failureMessage = getCheckoutPaymentFailureMessage(selectedPaymentMethod, response.message);
-        window.location.href = buildPaymentFailureUrl({ ...paymentTarget, studyCourseId: prisonInfo?.studyCourseId }, response.code, failureMessage);
+        finishAttempt(isPaymentCancel(response.code, response.message) ? "cancelled" : "failed", response.code);
+        if (!isCurrent()) return;
+        openPaymentIdRef.current = "";
+        setStalled("");
+        setError(paymentFailureText(response.code, response.message));
+        releasePaymentSubmitLock();
         return;
       }
 
       const confirmedPaymentId = response?.paymentId || activePaymentId;
       window.location.href = `${successPath}?paymentId=${encodeURIComponent(confirmedPaymentId)}&courseId=${encodeURIComponent(paymentTarget.courseId)}&categoryId=${encodeURIComponent(paymentTarget.categoryId)}&productId=${encodeURIComponent(paymentTarget.product.id)}`;
     } catch (paymentError) {
-      const message = paymentError instanceof Error ? paymentError.message : String(paymentError);
-      console.error("PortOne requestPayment failed", { stage: paymentWindowRequested ? "requestPayment_or_redirect" : "before_requestPayment", paymentId: recoveryPaymentId, productId: recoveryProductId, message, error: paymentError });
-      const methodFailureMessage = getCheckoutPaymentFailureMessage(selectedPaymentMethod, message);
-      const failureMessage = selectedPaymentMethod === "transfer" ? methodFailureMessage : `결제창 처리 실패: ${methodFailureMessage}. ${paymentSupportMessage}`;
-      setError(failureMessage);
+      console.error("PortOne requestPayment failed", { paymentId: activePaymentId, productId: paymentTarget.product.id, error: paymentError });
+      stopWatching();
+      const message = paymentError instanceof Error ? paymentError.message : "";
+      finishAttempt("failed", /팝업/.test(message) ? "POPUP_BLOCKED" : "WINDOW_CALL_FAILED");
+      if (!isCurrent()) return;
+      setStalled(/팝업/.test(message) ? "팝업이 막혀 있어 결제창을 열지 못했어요. 주소창 옆의 팝업 차단을 풀고 다시 시도해 주세요." : windowFailedText);
       releasePaymentSubmitLock();
-      if (paymentWindowRequested) {
-        window.location.href = buildPaymentFailureUrl({ ...paymentTarget, studyCourseId: prisonInfo?.studyCourseId }, "PAYMENT_WINDOW_FAILED", failureMessage);
-      }
     }
   };
 
+  /** Asks the server what became of a payment. "none": not paid, so another one may start. */
+  const lookUpPayment = async (user: User, paymentId: string) => {
+    const confirmUrl = paymentId.startsWith("prison-") ? getPrisonConfirmUrl(paymentConfig.confirmUrl) : paymentConfig.confirmUrl;
+    const response = await fetch(confirmUrl.replace(/confirm$/, "portone-status"), {
+      method: "POST",
+      signal: AbortSignal.timeout?.(8_000),
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + await user.getIdToken() },
+      body: JSON.stringify({ paymentId }),
+    });
+    if (response.status === 403) return "none"; // another member's payment on a shared device
+    const { state } = await response.json().catch(() => ({})) as { state?: string };
+    return response.ok && state ? state : "unknown";
+  };
+
+  /** A finished payment goes to the result page, which opens the course. */
+  const openPaidResult = (paymentId: string, state: string) => {
+    if (state !== "paid" && state !== "deposit") return false;
+    const successPath = paymentId.startsWith("prison-") && process.env.NEXT_PUBLIC_PRISON_API_BASE_URL ? "/prison-education/payment/success/" : "/payment/success/";
+    window.location.href = `${successPath}?${new URLSearchParams({ paymentId, courseId: getCheckoutPaymentTargetDetails().courseId, categoryId: selectedCategoryId, productId: selectedProduct.id })}`;
+    return true;
+  };
+
+  // After paying, a member may have closed the window or come back in another tab: look before they pay again.
+  useEffect(() => {
+    if (!memberUser) return;
+    let paymentId = "";
+    try { paymentId = JSON.parse(window.localStorage.getItem(PENDING_ORDER_KEY) || "{}").paymentId || ""; } catch { /* nothing to look up */ }
+    if (!paymentId || openPaymentIdRef.current) return;
+    openPaymentIdRef.current = paymentId;
+    lookUpPayment(memberUser, paymentId).then((state) => {
+      if (openPaymentIdRef.current !== paymentId || paymentSubmitLockRef.current) return;
+      if (openPaidResult(paymentId, state)) return;
+      if (state !== "none") return;
+      openPaymentIdRef.current = "";
+      window.localStorage.removeItem(PENDING_ORDER_KEY);
+    }).catch((lookUpError) => console.error("[checkout:earlier-payment-check-failed]", lookUpError));
+  }, [memberUser]);
+
+  /** Looks up a payment whose result was not seen. Returns false when another one must not start. */
+  const earlierPaymentIsClear = async () => {
+    const paymentId = openPaymentIdRef.current;
+    if (!paymentId) return true;
+    if (paymentSubmitLockRef.current) return false;
+    paymentSubmitLockRef.current = true;
+    setIsSubmitting(true);
+    try {
+      const user = await requireAuthenticatedUser();
+      const state = await lookUpPayment(user, paymentId);
+      if (openPaidResult(paymentId, state)) return false;
+      if (state === "none") {
+        openPaymentIdRef.current = "";
+        return true;
+      }
+      setStalled(state === "processing"
+        ? "앞서 누른 결제가 아직 처리되고 있어요. 1분쯤 뒤에 다시 시도해 주세요. 두 번 결제하지 않도록 막아 두었어요."
+        : "앞서 누른 결제가 끝났는지 확인하지 못했어요. 잠시 뒤 다시 시도하거나 전화해 주세요.");
+      return false;
+    } catch (statusError) {
+      console.error("[checkout:status-check-failed]", statusError);
+      setStalled("앞서 누른 결제가 끝났는지 확인하지 못했어요. 잠시 뒤 다시 시도하거나 전화해 주세요.");
+      return false;
+    } finally {
+      paymentSubmitLockRef.current = false;
+      setIsSubmitting(false);
+    }
+  };
 
   const handleCheckoutPaymentClick = () => {
     if (upsellProduct && !upsellShownRef.current) {
       setUpsellModalOpen(true);
       return;
     }
+    startPayment();
+  };
 
+  const startPayment = () => {
     if (revealMissingIdentity()) return;
     if (!familyInfoReady) {
       setError("교육을 들을 가족 정보를 모두 적어 주세요.");
@@ -632,6 +809,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     if (revealMissingAgreement()) return;
 
     void (async () => {
+      if (!(await earlierPaymentIsClear())) return;
       if (!(await saveMissingIdentity())) return;
       await handleRequestPayment();
     })();
@@ -662,7 +840,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     setIsSubmitting(true); // the course and the payment method must not change while this saves
     const birthDate = needsBirthDate ? parseBirthDate(shownBirthDate) : buyerBirthDate.trim();
     try {
-      const saved = await saveIdentity(memberUser, { birthDate, name: typedName });
+      const saved = await withTimeout(saveIdentity(memberUser, { birthDate, name: typedName }), 15_000);
       setBuyerName(saved.realName);
       identitySavedRef.current = true;
       setBuyerBirthDate(birthDate);
@@ -683,10 +861,15 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
     setRefundNoticeChecked(checked);
   };
 
-  const handleContinueCurrentCheckout = () => {
+  const closeUpsell = () => {
     upsellShownRef.current = true;
     setUpsellModalOpen(false);
     setError("");
+  };
+  // The member pressed 결제하기 and then kept the course: go on to the payment without a second press.
+  const handleContinueCurrentCheckout = () => {
+    closeUpsell();
+    startPayment();
   };
 
   const handleSelectUpsellCheckout = () => {
@@ -713,7 +896,8 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
         <FlowSteps current={2} />
         <h1>결제하기</h1>
 
-        <div className={styles.orderGrid}>
+        {!selectionRead ? <p role="status" className={styles.lead}>고른 교육을 불러오는 중입니다.</p> : null}
+        <div className={styles.orderGrid} style={selectionRead ? undefined : { display: "none" }}>
           <div className={styles.stack}>
             <section className={styles.card} aria-labelledby="order-course">
               <h2 id="order-course">신청할 교육</h2>
@@ -808,6 +992,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
 
             <div className={styles.section}>
               <h3>{selectedIsPrison ? "회원 정보" : "수료증에 들어가는 정보"}</h3>
+              {!isInitializing && !isMember && !prepareFailed ? <p role="status" className={styles.small}>로그인 화면으로 이동합니다.</p> : null}
               {isInitializing ? <p role="status" className={styles.small}>회원정보를 불러오는 중입니다.</p> : null}
               {isMember && !needsName ? (
                 <>
@@ -833,7 +1018,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
                   </div>
                 </div>
               ) : null}
-              {!isInitializing && !isMember ? <p>로그인 후 결제할 수 있습니다. <Link href={`/login?next=${encodeURIComponent(checkoutLoginReturnHref)}`} className={styles.link}>로그인 또는 회원가입하기</Link></p> : null}
+              {!isInitializing && !isMember && !prepareFailed ? <p>로그인 후 결제할 수 있습니다. <Link href={`/login?next=${encodeURIComponent(checkoutLoginReturnHref)}`} className={styles.link}>로그인 또는 회원가입하기</Link></p> : null}
             </div>
 
             <p className={styles.total} aria-live="polite"><span>결제 금액</span> <strong className={styles.price}>{won(selectedProduct.price)}</strong></p>
@@ -866,11 +1051,33 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
             {!isInitializing && !hasPaymentConfig ? <p role="alert" className={styles.errorBox}>결제 설정 확인이 필요합니다. 잠시 후 다시 시도해 주세요.</p> : null}
             {hasActiveEnrollment ? <div className={styles.noticeBox}><strong>이미 결제한 교육입니다.</strong> 두 번 결제되지 않게 버튼을 막아 두었습니다.<div className={styles.buttonPair}><Link href="/course-room/?v=202607161010" className={styles.blueButton}>강의실로 가기</Link><Link href="/certificate" className={styles.smallButton}>수료증 출력</Link></div></div> : null}
 
+            {prepareFailed || sdkState === "failed" ? (
+              <div role="alert" className={styles.errorBox}>
+                {prepareFailed ? "회원정보를 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요." : "결제 준비를 하지 못했어요. 인터넷 연결이나 광고 차단 앱을 확인하고 다시 시도해 주세요."}
+                <div className={styles.buttonPair}>
+                  <button type="button" className={styles.blueButton} onClick={prepareAgain}>다시 시도</button>
+                  <a className={styles.smallButton} href={siteInfo.supportPhoneHref}>전화 문의 {siteInfo.supportPhone}</a>
+                </div>
+              </div>
+            ) : null}
+            {stalled ? (
+              <div role="alert" id="payment-stalled" className={styles.errorBox}>
+                {stalled}
+                {inAppName ? <p className={styles.small}>{inAppName} 안에서는 결제창이 안 열릴 수 있어요. {externalHref ? <a className={styles.link} href={externalHref}>다른 브라우저로 열기</a> : "화면 메뉴에서 'Safari로 열기'를 눌러 주세요."}</p> : null}
+                <div className={styles.buttonPair}>
+                  <button type="button" className={styles.blueButton} onClick={startPayment}>다시 시도</button>
+                  <button type="button" className={styles.smallButton} onClick={() => { setStalled(""); document.getElementById("order-method")?.scrollIntoView({ block: "start" }); }}>다른 결제수단</button>
+                  <a className={styles.smallButton} href={siteInfo.supportPhoneHref}>전화 문의 {siteInfo.supportPhone}</a>
+                </div>
+              </div>
+            ) : null}
+
             <div className={styles.fixedBar}>
               <button type="button" onClick={handleCheckoutPaymentClick} disabled={paymentButtonDisabled} className={styles.yellowButton}>{checkoutButtonLabel}</button>
-              {isSubmitting ? <p role="status" className={styles.hint}>결제창이 열리기까지 10초쯤 걸릴 수 있어요. 화면을 닫지 말고 기다려 주세요.</p> : null}
+              <p className={styles.hint}>결제창이 안 뜨거나 오류가 있으면 고객센터 <a className={styles.link} href={siteInfo.supportPhoneHref}>{siteInfo.supportPhone}</a>로 연락해 주세요.</p>
+              <span role="status" className={styles.srOnly}>{isSubmitting ? "결제창을 여는 중입니다." : ""}</span>
             </div>
-            <p className={styles.hint}>결제가 어려우면 <a className={styles.link} href={siteInfo.supportPhoneHref}>{siteInfo.supportPhone}</a>로 전화해 주세요.<br />{siteInfo.supportHours}</p>
+            <p className={styles.hint}>고객센터 {siteInfo.supportHours}</p>
           </section>
         </div>
       </div>
@@ -885,7 +1092,7 @@ export default function CheckoutContent({ prisonOnly = false }: { prisonOnly?: b
                   {isCounselingUpsell ? "교육 이수를 넘어, 진지한 반성과 변화의 노력을 더욱 깊이 있게 전달하세요." : "반성과 재범방지를 위한 노력, 더욱 충실한 양형자료로 준비하세요."}
                 </h2>
               </div>
-              <button type="button" onClick={handleContinueCurrentCheckout} disabled={isSubmitting} aria-label="추천 안내를 닫고 기존 과정으로 결제하기" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 disabled:opacity-60">×</button>
+              <button type="button" onClick={closeUpsell} disabled={isSubmitting} aria-label="추천 안내 닫기" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-2xl leading-none text-slate-500 transition hover:bg-slate-100 hover:text-slate-950 disabled:opacity-60">×</button>
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 text-base leading-6 text-slate-700 sm:px-7 sm:py-6 sm:text-base sm:leading-7">

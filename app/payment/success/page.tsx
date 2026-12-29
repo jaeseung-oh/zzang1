@@ -11,7 +11,9 @@ import {
   isCounselingProductId,
 } from "@/lib/course/application-products";
 import { requireAuthenticatedUser } from "@/lib/firebase/session";
+import { createPaymentAttempt } from "@/lib/payment/attempt-log";
 import { paymentConfig } from "@/lib/payment/config";
+import { isPaymentCancel, paymentFailureText } from "@/lib/payment/portone";
 import { getPrisonConfirmUrl } from "@/lib/prison/api";
 import { ensureCertificateIdentityLock } from "@/lib/firebase/user-profile";
 import { invalidateEnrollmentLookupCache } from "@/lib/course/enrollment-service";
@@ -269,6 +271,12 @@ function PortOnePaymentSuccessContent() {
     if (code || message) {
       trackEvent("payment_fail", { page_location: window.location.origin + "/payment/success/", page_referrer: window.location.origin + "/", page_title: "결제 실패" });
       setLoading(false);
+      // Phones come back here from the payment page after a cancel or a failure.
+      if (paymentId) void requireAuthenticatedUser().then((user) => {
+        const attempt = createPaymentAttempt(paymentId.replace(/^prison-/, ""));
+        attempt.mark(isPaymentCancel(code, message) ? "cancelled" : "failed", { failureCode: code });
+        attempt.send(user);
+      }).catch(() => undefined);
       return;
     }
     if (recovery) {
@@ -475,9 +483,10 @@ function PortOnePaymentSuccessContent() {
           return;
         }
         if (!cancelled) {
+          // The server's own sentence, never the raw response.
           const rawDetail =
-            syncError instanceof Error && "status" in syncError
-              ? `${(syncError as any).responseText || syncError.message}`
+            syncError instanceof Error && "status" in syncError && /[가-힣]/.test(syncError.message)
+              ? syncError.message
               : CARD_APPROVAL_DELAY_MESSAGE;
           const detail =
             getPaymentDisplayErrorMessage(rawDetail) ||
@@ -510,7 +519,7 @@ function PortOnePaymentSuccessContent() {
       <main className={styles.flow}>
         <div className={styles.narrow}>
           <h1>결제가 되지 않았습니다</h1>
-          <p className={styles.errorBox}>{message || "결제 실패 사유를 확인하지 못했습니다."}</p>
+          <p className={styles.errorBox}>{paymentFailureText(code, message)}</p>
           <p className={styles.lead}>고른 교육은 그대로 있습니다. 다시 눌러 결제해 주세요.</p>
           <div className={styles.actions}>
             <Link href={orderHref} className={styles.yellowButton}>다시 결제하기</Link>
@@ -535,7 +544,8 @@ function PortOnePaymentSuccessContent() {
           {error ? <p role="alert" className={styles.errorBox}>{error}</p> : null}
           {!loading ? (
             <div className={styles.actions}>
-              <a href={siteInfo.supportPhoneHref} className={styles.yellowButton}>전화 문의 {siteInfo.supportPhone}</a>
+              {paymentId ? <button type="button" onClick={() => window.location.reload()} className={styles.yellowButton}>결제 다시 확인하기</button> : null}
+              <a href={siteInfo.supportPhoneHref} className={paymentId ? styles.outlineButton : styles.yellowButton}>전화 문의 {siteInfo.supportPhone}</a>
               <Link href="/dashboard/" className={styles.outlineButton}>내 강의실 확인하기</Link>
             </div>
           ) : null}

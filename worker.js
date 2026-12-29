@@ -377,7 +377,23 @@ async function handleRequest(request, env, ctx) {
         }
 
         if (url.pathname === '/api/payments/portone-order' && request.method === 'POST') {
-            return await handlePortOneOrderCreate(request, env, corsHeaders);
+            return await handlePortOneOrderCreate(request, env, corsHeaders, ctx);
+        }
+
+        if (url.pathname === '/api/payments/portone-status' && request.method === 'POST') {
+            return await handlePortOnePaymentStatus(request, env, corsHeaders);
+        }
+
+        if (url.pathname === '/api/payments/attempt-event' && request.method === 'POST') {
+            return await handlePaymentAttemptEvent(request, env, corsHeaders);
+        }
+
+        if (url.pathname === '/api/admin/payment-attempts' && request.method === 'GET') {
+            return await handleAdminPaymentAttempts(request, env, corsHeaders);
+        }
+
+        if (url.pathname === '/api/admin/paid-without-access' && request.method === 'GET') {
+            return await handleAdminPaidWithoutAccess(request, env, corsHeaders);
         }
 
         if (url.pathname === '/api/payments/confirm' && request.method === 'POST') {
@@ -537,6 +553,8 @@ function buildCorsHeaders(request, env) {
 
     headers.set('Access-Control-Allow-Headers', 'Content-Type, Authorization, Cache-Control, Pragma, x-admin-key');
     headers.set('Access-Control-Allow-Methods', 'GET,POST,PATCH,DELETE,OPTIONS');
+    // Without this the browser asks for permission again before almost every order request.
+    headers.set('Access-Control-Max-Age', '7200');
     return headers;
 }
 
@@ -5498,10 +5516,11 @@ async function handlePrisonReleaseRequest(request, env, headers, url) {
     const admin = path.startsWith('/api/admin/prison/');
     const order = path === '/api/payments/portone-order';
     const confirm = path === '/api/payments/confirm';
+    const status = path === '/api/payments/portone-status';
     const webhook = path === '/api/payments/portone-webhook';
     const verify = path === '/api/documents/verify';
     const missing = () => json({ error: 'not_found' }, 404, headers);
-    if (!(courseList || admin || order || confirm || webhook || verify)) return missing();
+    if (!(courseList || admin || order || confirm || status || webhook || verify)) return missing();
     if (method === 'OPTIONS') return new Response(null, { status: 204, headers });
     try {
         if (courseList && method === 'GET') {
@@ -5528,6 +5547,7 @@ async function handlePrisonReleaseRequest(request, env, headers, url) {
             return await handlePortOneOrderCreate(request, env, headers);
         }
         if (confirm) return await handlePaymentConfirm(request, env, headers);
+        if (status) return await handlePortOnePaymentStatus(request, env, headers);
         return missing();
     } catch (error) {
         console.error('[prison-release]', { path, status: error?.status || null });
@@ -6565,6 +6585,164 @@ async function updateCertificateFlags(env, uid, courseId, certificateNo, certifi
     }
 }
 
+// ---- Payment attempts: one paymentLogs document per attempt, "attempt_<payment number>" ----
+// Holds times, product, method, device type and a failure code. Never names, phone numbers, e-mail,
+// birth dates, card data or tokens. `memberUid` (not `uid`) keeps these out of the member's own log list.
+const PAYMENT_ATTEMPT_STAGES = new Set(['page_enter', 'ready', 'click', 'window_requested', 'window_opened', 'cancelled', 'failed', 'timeout', 'sdk_failed', 'order_failed']);
+
+function koreanDay(value = Date.now()) {
+    return new Date(new Date(value).getTime() + 9 * 3600_000).toISOString().slice(0, 10);
+}
+
+function describeDevice(userAgent) {
+    const ua = String(userAgent || '');
+    const device = /iPhone|iPod/.test(ua) ? 'iPhone' : /iPad/.test(ua) ? 'iPad' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Macintosh/.test(ua) ? 'Mac' : '기타';
+    const browser = /KAKAOTALK/i.test(ua) ? '카카오톡' : /NAVER\(inapp/i.test(ua) ? '네이버 앱' : /Instagram/i.test(ua) ? '인스타그램' : /FBAN|FBAV/.test(ua) ? '페이스북'
+        : /SamsungBrowser/.test(ua) ? '삼성 인터넷' : /Whale/.test(ua) ? '웨일' : /Edg/.test(ua) ? 'Edge' : /Firefox|FxiOS/.test(ua) ? 'Firefox' : /Chrome|CriOS/.test(ua) ? 'Chrome' : /Safari/.test(ua) ? 'Safari' : '기타';
+    return device + ' · ' + browser;
+}
+
+async function savePaymentAttempt(env, paymentId, data) {
+    if (env.PRISON_RELEASE_ONLY === 'true') return;
+    const attemptId = String(paymentId || '').replace(/^prison-/, '');
+    if (!/^[A-Za-z0-9]{6,60}$/.test(attemptId)) return;
+    await firestorePatch(env, firestoreDocumentPath(env, 'paymentLogs', 'attempt_' + attemptId), { type: 'payment_attempt', attemptId, ...data });
+}
+
+async function requirePaymentMember(request, env) {
+    const authHeader = request.headers.get('Authorization') || '';
+    const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
+    return idToken ? verifyFirebaseIdToken(idToken, env).catch(() => null) : null;
+}
+
+async function handlePaymentAttemptEvent(request, env, corsHeaders) {
+    const member = await requirePaymentMember(request, env);
+    if (!member) return json({ code: 'AUTH_REQUIRED' }, 401, corsHeaders);
+    const body = await request.json().catch(() => null);
+    const attemptId = String(body?.attemptId || '');
+    const stages = body?.stages && typeof body.stages === 'object' ? body.stages : {};
+    // The number starts with the member's own ID, so one member cannot write to another member's attempt.
+    const ownPrefix = member.uid.replace(/[^a-zA-Z0-9]/g, '').slice(0, 8) || 'member';
+    if (!/^pay[A-Za-z0-9]{6,57}$/.test(attemptId) || !attemptId.slice(3).includes(ownPrefix)) return json({ code: 'INVALID_ATTEMPT' }, 400, corsHeaders);
+    const now = Date.now();
+    const record = {};
+    for (const [stage, at] of Object.entries(stages)) {
+        if (PAYMENT_ATTEMPT_STAGES.has(stage) && Number.isFinite(at) && Math.abs(now - at) < 86400_000) record['stage_' + stage] = new Date(at).toISOString();
+    }
+    if (!Object.keys(record).length) return json({ code: 'NO_STAGE' }, 400, corsHeaders);
+    const times = Object.values(record).sort();
+    const product = getApplicationProductForPayment(body.productId);
+    if (product) Object.assign(record, { productId: product.productId, categoryId: product.categoryId });
+    if (['CARD', 'TRANSFER', 'VIRTUAL_ACCOUNT', 'EASY_PAY'].includes(body.method)) record.method = body.method;
+    if (/^[A-Za-z0-9_-]{1,60}$/.test(String(body.failureCode || ''))) record.failureCode = body.failureCode;
+    await savePaymentAttempt(env, attemptId, { ...record, memberUid: member.uid, attemptDay: koreanDay(times[0]), startedAt: times[0], device: describeDevice(request.headers.get('user-agent')) });
+    return json({ ok: true }, 200, corsHeaders);
+}
+
+// Asked before a payment is tried again, so an earlier window that did finish is not paid twice.
+async function handlePortOnePaymentStatus(request, env, corsHeaders) {
+    const member = await requirePaymentMember(request, env);
+    if (!member) return json({ message: '로그인이 필요합니다.', code: 'AUTH_REQUIRED' }, 401, corsHeaders);
+    const body = await request.json().catch(() => null);
+    const paymentId = String(body?.paymentId || '');
+    if (!/^[A-Za-z0-9_-]{6,80}$/.test(paymentId)) return json({ code: 'INVALID_PAYMENT_ID' }, 400, corsHeaders);
+    const order = await getPendingPaymentRecord(env, paymentId);
+    if (order && (order.uid || order.userId) !== member.uid) return json({ code: 'USER_MISMATCH' }, 403, corsHeaders);
+    const apiSecret = env.PORTONE_API_SECRET || env.V2_API_SECRET;
+    const response = await fetch('https://api.portone.io/payments/' + encodeURIComponent(paymentId), { headers: { Authorization: 'PortOne ' + apiSecret } });
+    if (response.status === 404) return json({ state: 'none' }, 200, corsHeaders);
+    const payment = await response.json().catch(() => null);
+    if (!response.ok || !payment?.status) return json({ message: '이전 결제 상태를 확인하지 못했습니다.', code: 'STATUS_UNKNOWN' }, 502, corsHeaders);
+    const owner = parsePortOneCustomData(payment.customData).uid || payment.customer?.id;
+    if (!order && owner !== member.uid) return json({ code: 'USER_MISMATCH' }, 403, corsHeaders);
+    const state = payment.status === 'PAID' ? 'paid' : payment.status === 'VIRTUAL_ACCOUNT_ISSUED' ? 'deposit' : payment.status === 'PAY_PENDING' ? 'processing' : 'none';
+    return json({ state }, 200, corsHeaders);
+}
+
+async function handleAdminPaymentAttempts(request, env, corsHeaders) {
+    try {
+        await requireFirebaseAdmin(request, env);
+    } catch (error) {
+        return json({ message: error.message || '관리자 권한이 없습니다.', code: 'ADMIN_FORBIDDEN' }, error.status || 403, corsHeaders);
+    }
+    const params = new URL(request.url).searchParams;
+    const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value || '');
+    const to = isDay(params.get('to')) ? params.get('to') : koreanDay();
+    const from = isDay(params.get('from')) ? params.get('from') : koreanDay(Date.now() - 6 * 86400_000);
+    const rows = await firestoreQuery(env, 'paymentLogs', [
+        { field: 'attemptDay', op: 'GREATER_THAN_OR_EQUAL', value: from },
+        { field: 'attemptDay', op: 'LESS_THAN_OR_EQUAL', value: to }
+    ], { limit: 1000 });
+    const days = {};
+    const reasons = {};
+    const attempts = rows.map((row) => {
+        const clicked = Boolean(row.stage_click || row.stage_order_created);
+        const completed = Boolean(row.stage_access_open);
+        const opened = Boolean(row.stage_window_opened || row.stage_paid || row.stage_cancelled);
+        const openFailed = !opened && Boolean(row.stage_timeout || row.stage_sdk_failed || row.stage_order_failed || row.stage_failed);
+        const reason = completed ? null : row.stage_cancelled ? '이용자가 취소' : row.failureCode || (openFailed ? '결제창이 열리지 않음' : null);
+        const day = days[row.attemptDay] ||= { day: row.attemptDay, visits: 0, attempts: 0, openFailed: 0, cancelled: 0, completed: 0 };
+        day.visits += 1;
+        if (clicked) day.attempts += 1;
+        if (openFailed) day.openFailed += 1;
+        if (row.stage_cancelled && !completed) day.cancelled += 1;
+        if (completed) day.completed += 1;
+        if (reason) reasons[reason] = (reasons[reason] || 0) + 1;
+        const { id, documentPath, recordSource, type, ...rest } = row;
+        return { ...rest, startedAt: row.startedAt || row.stage_order_created || row.stage_paid || null, clicked, opened, openFailed, completed, reason };
+    }).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
+    return json({
+        ok: true, from, to, limited: rows.length >= 1000,
+        days: Object.values(days).sort((a, b) => b.day.localeCompare(a.day)),
+        reasons: Object.entries(reasons).map(([reason, count]) => ({ reason, count })).sort((a, b) => b.count - a.count),
+        attempts: attempts.slice(0, 200)
+    }, 200, corsHeaders);
+}
+
+// PortOne says PAID, but no purchase and no enrollment carries that payment number. Reads only.
+async function findPaidWithoutAccess(env, daysBack = 14) {
+    const apiSecret = env.PORTONE_API_SECRET || env.V2_API_SECRET;
+    const until = new Date(Date.now() - 3 * 60_000).toISOString(); // a payment confirmed right now is still being saved
+    const from = new Date(Date.now() - daysBack * 86400_000).toISOString();
+    const paid = [];
+    let limited = true;
+    for (let number = 0; number < 5; number += 1) {
+        const url = new URL('https://api.portone.io/payments');
+        url.searchParams.set('requestBody', JSON.stringify({ page: { number, size: 100 }, filter: { storeId: env.PORTONE_STORE_ID, status: ['PAID'], from, until, sortBy: 'STATUS_CHANGED_AT', sortOrder: 'DESC' } }));
+        const response = await fetch(url.toString(), { headers: { Authorization: 'PortOne ' + apiSecret } });
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error('포트원 결제 목록을 불러오지 못했습니다.');
+        const items = Array.isArray(data.items) ? data.items : [];
+        paid.push(...items);
+        if (items.length < 100) { limited = false; break; }
+    }
+    const byId = new Map(paid.map((item) => [String(item.id || item.paymentId || ''), item]));
+    const general = [...byId.keys()].filter((id) => /^pay[A-Za-z0-9]+$/.test(id));
+    const prison = [...byId.keys()].filter((id) => id.startsWith('prison-'));
+    const found = new Set();
+    await Promise.all(chunkArray(general, 30).flatMap((ids) => [['purchases', 'orderId'], ['enrollments', 'paymentId']].map(async ([collectionName, field]) => {
+        for (const row of await firestoreQuery(env, collectionName, [{ field, op: 'IN', value: ids }], { limit: 1000, fields: [field] })) found.add(row[field]);
+    })));
+    for (const id of prison) {
+        if ((await readPrisonRecord(env, 'prisonApplications', id))?.data?.paymentStatus === 'paid') found.add(id);
+    }
+    const missing = [...general, ...prison].filter((id) => !found.has(id)).map((id) => {
+        const item = byId.get(id);
+        const custom = parsePortOneCustomData(item.customData);
+        return { paymentId: id, paidAt: getPortOnePaidAt(item), amount: Number(item.amount?.total) || null, orderName: item.orderName || null, uid: custom.uid || item.customer?.id || null };
+    });
+    return { checked: general.length + prison.length, limited, missing };
+}
+
+async function handleAdminPaidWithoutAccess(request, env, corsHeaders) {
+    try {
+        await requireFirebaseAdmin(request, env);
+    } catch (error) {
+        return json({ message: error.message || '관리자 권한이 없습니다.', code: 'ADMIN_FORBIDDEN' }, error.status || 403, corsHeaders);
+    }
+    return json({ ok: true, checkedAt: new Date().toISOString(), days: 14, ...await findPaidWithoutAccess(env) }, 200, corsHeaders);
+}
+
 async function handlePaymentConfirm(request, env, corsHeaders) {
     const authHeader = request.headers.get('Authorization') || '';
     const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
@@ -6794,7 +6972,14 @@ function createPortOnePaymentId(uid) {
     return ('pay' + Date.now().toString(36) + safeUid + random).slice(0, 40);
 }
 
-async function handlePortOneOrderCreate(request, env, corsHeaders) {
+// Work the member does not have to wait for. Without ctx (tests, prison Worker) it is awaited.
+async function runAfterResponse(ctx, task) {
+    const work = Promise.resolve().then(task).catch((error) => console.error('[payment:after-response-failed]', error instanceof Error ? error.message : String(error)));
+    if (ctx?.waitUntil) ctx.waitUntil(work);
+    else await work;
+}
+
+async function handlePortOneOrderCreate(request, env, corsHeaders, ctx) {
     const authHeader = request.headers.get('Authorization') || '';
     const idToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7) : '';
     if (!idToken) {
@@ -6839,6 +7024,23 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
         return json({ message: '가족 수강자와 교육대상자 정보를 모두 정확히 입력해 주세요.', code: 'INVALID_FAMILY_INFO' }, 400, corsHeaders);
     }
 
+    // The payment window waits for this response, so the independent reads run at the same time.
+    const canonicalCourseId = product.canonicalCourseId || resolveCanonicalCourseId({ courseId, productId, categoryId }) || courseId;
+    const readOrderDoc = (collectionName, id, skippedLog) => firestoreGet(env, firestoreDocumentPath(env, collectionName, id)).catch((error) => {
+        if (error.status === 404) return null;
+        if (isFirestoreQuotaError(error)) {
+            console.warn(skippedLog, { paymentId, status: error.status, message: error.message });
+            return null;
+        }
+        return Promise.reject(error);
+    });
+    const orderReads = categoryId === PRISON_CATEGORY ? null : Promise.all([
+        checkActiveEnrollmentDuplicate(env, { uid, email: firebaseUser.email, productId, requestedCourseId: courseId, canonicalCourseId }),
+        readOrderDoc('payments', paymentId, '[payment:order-existing-payment-read-skipped]'),
+        readOrderDoc('paymentKeys', encodeFirestoreDocId(paymentId), '[payment:order-existing-key-read-skipped]')
+    ]);
+    orderReads?.catch(() => {}); // awaited below; an early return must not leave an unhandled rejection
+
     // A Naver member is signed in before the sign-up form is saved. Without the saved 실명·생년월일
     // no certificate can be issued, so no order is created. Consent flags are not checked here:
     // older profile edits cleared them for members who did finish sign-up.
@@ -6861,17 +7063,10 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
             uid, paymentId, source: '온라인', payerName: prisonText(body?.certificateName),
         });
     }
-    const canonicalCourseId = product.canonicalCourseId || resolveCanonicalCourseId({ courseId, productId, categoryId }) || courseId;
-    if (!prisonApplication) {
-        const duplicate = await checkActiveEnrollmentDuplicate(env, {
-            uid,
-            email: firebaseUser.email,
-            productId,
-            requestedCourseId: courseId,
-            canonicalCourseId
-        });
+    if (orderReads) {
+        const [duplicate, existingPaymentDoc, existingPaymentKey] = await orderReads;
         const duplicateCheckedAt = new Date().toISOString();
-        await savePaymentLog(env, paymentId, {
+        await runAfterResponse(ctx, () => savePaymentLog(env, paymentId, {
             type: 'payment_duplicate_enrollment_check',
             orderId: paymentId,
             paymentId,
@@ -6881,22 +7076,11 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
             ...duplicate.debug,
             createdAt: duplicateCheckedAt,
             created_at: duplicateCheckedAt
-        }).catch((logError) => console.error(logError));
+        }));
         if (duplicate.blocked) {
             return json({ message: '이미 결제 완료된 수강권이 있어 중복 결제를 진행할 수 없습니다.', code: 'ACTIVE_ENROLLMENT_EXISTS', debug: duplicate.debug }, 409, corsHeaders);
         }
 
-    }
-
-    if (!prisonApplication) {
-        const existingPaymentDoc = await firestoreGet(env, firestoreDocumentPath(env, 'payments', paymentId)).catch((error) => {
-            if (error.status === 404) return null;
-            if (isFirestoreQuotaError(error)) {
-                console.warn('[payment:order-existing-payment-read-skipped]', { paymentId, status: error.status, message: error.message });
-                return null;
-            }
-            return Promise.reject(error);
-        });
         if (existingPaymentDoc) {
             const existingPayment = fromFirestoreFields(existingPaymentDoc.fields || {});
             const existingStatus = String(existingPayment.paymentStatus || existingPayment.status || existingPayment.orderStatus || '').toLowerCase();
@@ -6920,15 +7104,6 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
             return json({ message: '이미 사용된 결제번호입니다. 새로고침 후 다시 결제를 진행해 주세요.', code: 'DUPLICATE_PAYMENT_ID' }, 409, corsHeaders);
         }
 
-        const paymentKeyDocId = encodeFirestoreDocId(paymentId);
-        const existingPaymentKey = await firestoreGet(env, firestoreDocumentPath(env, 'paymentKeys', paymentKeyDocId)).catch((error) => {
-            if (error.status === 404) return null;
-            if (isFirestoreQuotaError(error)) {
-                console.warn('[payment:order-existing-key-read-skipped]', { paymentId, status: error.status, message: error.message });
-                return null;
-            }
-            return Promise.reject(error);
-        });
         if (existingPaymentKey) {
             await savePaymentLog(env, paymentId, {
                 type: 'portone_order_duplicate_payment_key_blocked',
@@ -7002,7 +7177,8 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
         } else {
             await firestorePatch(env, firestoreDocumentPath(env, 'payments', paymentId), orderRecord);
         }
-        await savePaymentLog(env, paymentId, {
+        await runAfterResponse(ctx, () => Promise.all([
+        savePaymentLog(env, paymentId, {
             type: 'portone_order_created',
             paymentId,
             orderId: paymentId,
@@ -7021,9 +7197,12 @@ async function handlePortOneOrderCreate(request, env, corsHeaders) {
             frontendOrigin: request.headers.get('origin') || null,
             created_at: nowIso,
             createdAt: nowIso
-        }).catch((logError) => console.error('PortOne order created log failed', logError));
-        await safeSupabaseLedger('payment-started', () => supabaseLedgerInsertActivity(env, { firebase_uid: uid, event_type: 'payment_started', course_id: courseId, course_name: product.courseTitle, order_id: paymentId, description: product.courseTitle + ' 결제 시작', metadata: { product_id: productId, amount: product.amount, payment_method: requestedPaymentMethod, payment_provider: requestedPaymentProvider }, event_at: nowIso, event_key: 'payment_started:' + paymentId }));
-        await safeSupabaseLedger('payment-agreements', () => supabaseLedgerRecordAgreements(env, { firebase_uid: uid, agreements, context: 'checkout', agreed_at: nowIso, order_id: paymentId, course_id: courseId, product_id: productId }));
+        }).catch((logError) => console.error('PortOne order created log failed', logError)),
+        safeSupabaseLedger('payment-started', () => supabaseLedgerInsertActivity(env, { firebase_uid: uid, event_type: 'payment_started', course_id: courseId, course_name: product.courseTitle, order_id: paymentId, description: product.courseTitle + ' 결제 시작', metadata: { product_id: productId, amount: product.amount, payment_method: requestedPaymentMethod, payment_provider: requestedPaymentProvider }, event_at: nowIso, event_key: 'payment_started:' + paymentId })),
+        safeSupabaseLedger('payment-agreements', () => supabaseLedgerRecordAgreements(env, { firebase_uid: uid, agreements, context: 'checkout', agreed_at: nowIso, order_id: paymentId, course_id: courseId, product_id: productId })),
+        savePaymentAttempt(env, paymentId, { attemptDay: koreanDay(nowIso), categoryId, productId, method: requestedPaymentMethod, device: describeDevice(request.headers.get('user-agent')), stage_order_created: nowIso })
+            .catch((logError) => console.error('PortOne attempt log failed', logError))
+        ]));
     } catch (error) {
         await savePaymentLog(env, paymentId, {
             type: 'portone_order_create_failed',
@@ -7901,6 +8080,7 @@ async function handlePortOnePaymentConfirm(body, firebaseUser, env, corsHeaders)
         await firestorePatch(env, paymentKeyPath, { paymentKey: paymentId, paymentId, orderId, userId: uid, courseId, canonicalCourseId, productId, planId: product.planId || null, createdAt: nowIso });
         await firestorePatch(env, firestoreDocumentPath(env, 'refundPolicies', canonicalCourseId), buildRefundPolicyRecord(nowIso, getCourseProduct(canonicalCourseId)));
         await syncPaymentLedgerOrQueue(env, paymentId);
+        await savePaymentAttempt(env, paymentId, { stage_paid: approvedAt, stage_access_open: new Date().toISOString() }).catch((logError) => console.error('PortOne attempt log failed', logError));
         await savePaymentLog(env, orderId, buildPaymentLogRecord({ type: existingPaidSameUser ? 'portone_resync_completed' : 'portone_confirm_completed', paymentId, orderId, uid, courseId, productId, amount: product.amount, approved, approvedAt, status: 'paid' })).catch((logError) => console.error(logError));
     } catch (error) {
         console.error('[payment:portone-firestore-save-failed]', { paymentId, orderId, uid: maskLogIdentifier(uid), courseId, productId, message: error instanceof Error ? error.message : String(error) });
@@ -11496,10 +11676,10 @@ async function firestoreQuery(env, collectionName, filters, options = {}) {
     assertFirestoreReadAllowed(env, 'QUERY ' + collectionName);
     const projectId = getFirestoreProjectId(env);
     const token = await getGoogleAccessToken(env);
-    const fieldFilters = filters.map(({ field, value }) => ({
+    const fieldFilters = filters.map(({ field, value, op = 'EQUAL' }) => ({
         fieldFilter: {
             field: { fieldPath: field },
-            op: 'EQUAL',
+            op,
             value: toFirestoreValue(value)
         }
     }));

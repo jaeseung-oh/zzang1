@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import styles from "@/app/components/flow/flow.module.css";
 import LoginContent from "./login-content";
 
 export const metadata: Metadata = {
@@ -9,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<main className={styles.flow}><div className={styles.narrow}><h1>로그인</h1><p role="status" className={styles.lead}>로그인 화면을 준비하고 있습니다. 고른 교육은 그대로 있습니다.</p></div></main>}>
       <LoginContent />
     </Suspense>
   );

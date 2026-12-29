@@ -36,6 +36,7 @@
 .flow.flow.flow.flow.flow.flow.flow button.link { min-height: 48px; }
 /* The padding enlarges the touch area without pushing the lines of a sentence apart. */
 .flow.flow.flow.flow a.link { display: inline; min-height: 0; padding: 12px 0; }
+.flow a.link[href^="tel:"] { white-space: nowrap; }
 
 .steps { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 6px; margin: 0 0 20px; padding: 0; list-style: none; }
 .flow.flow .steps li { display: flex; align-items: center; gap: 6px; color: var(--sub); font-size: min(.9375rem, 3.9vw); font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; }
@@ -97,7 +98,7 @@
 .orderGrid .card { margin-top: 0; }
 .stack { display: grid; align-content: start; gap: 16px; min-width: 0; }
 .flow.flow.flow.flow .fixedBar { position: fixed; z-index: 40; right: 0; bottom: 0; left: 0; padding: 8px 16px calc(8px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: #fff; }
-.withBar { padding-bottom: 100px; }
+.withBar { padding-bottom: 150px; }
 .choices { display: grid; gap: 10px; margin-top: 12px; }
 .choice { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; cursor: pointer; }
 .choice:hover { border-color: var(--blue); }

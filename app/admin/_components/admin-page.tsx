@@ -1,5 +1,6 @@
 "use client";
 
+import { PaidWithoutAccessAlert, PaymentAttemptsAdminView } from "@/app/admin/_components/payment-attempts-admin-view";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { addDoc, collection, doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
@@ -21,7 +22,7 @@ import { normalizeCourseDisplayText } from "@/lib/course/display-names";
 import { MemberStatusAdminView } from "@/app/admin/_components/member-status-admin-view";
 import { SupabaseLedgerAdminView } from "@/app/admin/_components/supabase-ledger-admin-view";
 
-type AdminView = "dashboard" | "memberStatus" | "supabaseLedger" | "users" | "payments" | "enrollments" | "revocations" | "certificates" | "refunds" | "courses" | "integrity" | "settings";
+type AdminView = "dashboard" | "memberStatus" | "supabaseLedger" | "users" | "payments" | "enrollments" | "revocations" | "certificates" | "refunds" | "courses" | "integrity" | "paymentAttempts" | "settings";
 type AdminMenuView = AdminView | "lectures" | "counseling" | "reviews" | "columns" | "prison";
 type AnyRecord = Record<string, any> & { id: string };
 
@@ -47,6 +48,7 @@ const menu: Array<{ view: AdminMenuView; label: string; href: string; group: str
   { view: "supabaseLedger", label: "회원 전체 원장", href: "/admin/supabase-ledger", group: "회원관리" },
   { view: "users", label: "회원관리 CRM", href: "/admin/users", group: "회원관리" },
   { view: "payments", label: "결제관리", href: "/admin/payments", group: "결제관리" },
+  { view: "paymentAttempts", label: "결제 시도 기록", href: "/admin/payment-attempts", group: "결제관리" },
   { view: "enrollments", label: "수강권관리", href: "/admin/enrollments", group: "수강권관리" },
   { view: "revocations", label: "수강권 회수", href: "/admin/revocations", group: "수강권관리" },
   { view: "certificates", label: "문서관리", href: "/admin/certificates", group: "문서관리" },
@@ -932,7 +934,7 @@ function AdminGuard({ children, view }: { children: React.ReactNode; view: Admin
         if (cancelled) return;
         clearAdminDatasetCache();
         const message = error instanceof Error ? error.message : "";
-        if (message === "AUTH_LOGIN_REQUIRED") router.replace(`/login?next=/admin/${view === "dashboard" ? "dashboard" : view}`);
+        if (message === "AUTH_LOGIN_REQUIRED") router.replace(`/login?next=/admin/${view === "paymentAttempts" ? "payment-attempts" : view}`);
       } finally {
         if (!cancelled) setChecking(false);
       }
@@ -949,7 +951,7 @@ function AdminGuard({ children, view }: { children: React.ReactNode; view: Admin
       if (user?.uid === allowedUid) return;
       clearAdminDatasetCache();
       setAllowedUid("");
-      if (!user || user.isAnonymous) router.replace(`/login?next=/admin/${view === "dashboard" ? "dashboard" : view}`);
+      if (!user || user.isAnonymous) router.replace(`/login?next=/admin/${view === "paymentAttempts" ? "payment-attempts" : view}`);
     });
   }, [allowedUid, router, view]);
 
@@ -1108,7 +1110,7 @@ function AdminContent({ view }: { view: AdminView }) {
           return;
         }
       }
-      if (view === "memberStatus" || view === "supabaseLedger") {
+      if (view === "memberStatus" || view === "supabaseLedger" || view === "paymentAttempts") {
         setData(emptyData);
         setLoadedDetailUids([]);
         return;
@@ -1179,6 +1181,7 @@ function renderView(ctx: { view: AdminView; data: AdminDataset; maps: any; searc
   if (ctx.view === "refunds") return <RefundsView {...ctx} />;
   if (ctx.view === "courses") return <CoursesView />;
   if (ctx.view === "integrity") return <IntegrityView />;
+  if (ctx.view === "paymentAttempts") return <PaymentAttemptsAdminView />;
   return <SettingsView />;
 }
 
@@ -1208,7 +1211,7 @@ function DashboardView({ data, maps, refresh }: any) {
   const cards = [
     ["오늘 회원가입", todaySignupCount + "명", "/admin/users"], ["오늘 결제 완료", todaySuccess.length + "명", "/admin/payments"], ["오늘 결제 실패", todayFailed.length + "명", "/admin/payments"], ["오늘 결제 시도", todayAttempts.length + "명", "/admin/payments"], ["오늘 미결제", todayUnpaid.length + "명", "/admin/users"], ["오늘 매출", formatKrw(todayAmount), "/admin/payments"], ["결제 성공률", (todayMemberStates.length ? Math.round((todaySuccess.length / todayMemberStates.length) * 100) : 0) + "%", "/admin/payments"], ["전체 회원 수", data.users.length, "/admin/users"], ["전체 결제 건수", allPaymentRecords.length, "/admin/payments"], ["총 결제금액", formatKrw(totalAmount), "/admin/payments"], ["이번 달 결제금액", formatKrw(monthAmount), "/admin/payments"], ["음주운전 재범방지교육 구매자 수", new Set(payments.filter((p: AnyRecord) => getEducationCategoryText(p) === "음주운전").map((p: AnyRecord) => p.uid || p.userId)).size, "/admin/enrollments"], ["수강 중인 회원 수", data.enrollments.filter((e: AnyRecord) => e.accessStatus === "active").length, "/admin/enrollments"], ["수강 완료 회원 수", completed.length, "/admin/enrollments"], ["수료증 발급 건수", data.certificates.length, "/admin/certificates"], ["수강기간 만료 건수", expired.length, "/admin/enrollments"], ["환불 가능 대상 건수", refundable.length, "/admin/refunds"],
   ];
-  return <section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-3xl font-semibold tracking-[-0.04em]">운영 대시보드</h2><div className="flex flex-wrap gap-2"><Link href="/admin/users" className="rounded-full bg-[#173968] px-4 py-2 text-sm font-bold text-white">회원 검색</Link><Link href="/admin/enrollments" className="rounded-full border border-[#d7deea] bg-white px-4 py-2 text-sm font-bold text-[#173968]">수강권 부여</Link><Link href="/admin/payments" className="rounded-full border border-[#d7deea] bg-white px-4 py-2 text-sm font-bold text-[#173968]">결제내역 확인</Link><Link href="/admin/integrity" className="rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900">확인 필요</Link></div></div><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label, value, href]) => <Link key={String(label)} href={String(href)} className="rounded-[1.25rem] border border-[#d7deea] bg-white p-5 shadow-[0_18px_48px_rgba(15,23,42,0.08)] transition hover:-translate-y-0.5"><p className="text-sm text-slate-500">{label}</p><p className="mt-3 text-2xl font-bold text-slate-950">{String(value)}</p></Link>)}</div><div className="mt-5 rounded-[1.5rem] border border-[#d7deea] bg-white p-5 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
+  return <section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="text-3xl font-semibold tracking-[-0.04em]">운영 대시보드</h2><div className="flex flex-wrap gap-2"><Link href="/admin/users" className="rounded-full bg-[#173968] px-4 py-2 text-sm font-bold text-white">회원 검색</Link><Link href="/admin/enrollments" className="rounded-full border border-[#d7deea] bg-white px-4 py-2 text-sm font-bold text-[#173968]">수강권 부여</Link><Link href="/admin/payments" className="rounded-full border border-[#d7deea] bg-white px-4 py-2 text-sm font-bold text-[#173968]">결제내역 확인</Link><Link href="/admin/integrity" className="rounded-full border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-bold text-amber-900">확인 필요</Link></div></div><PaidWithoutAccessAlert /><div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">{cards.map(([label, value, href]) => <Link key={String(label)} href={String(href)} className="rounded-[1.25rem] border border-[#d7deea] bg-white p-5 shadow-[0_18px_48px_rgba(15,23,42,0.08)] transition hover:-translate-y-0.5"><p className="text-sm text-slate-500">{label}</p><p className="mt-3 text-2xl font-bold text-slate-950">{String(value)}</p></Link>)}</div><div className="mt-5 rounded-[1.5rem] border border-[#d7deea] bg-white p-5 shadow-[0_18px_48px_rgba(15,23,42,0.08)]">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#274690]">Document Preview</p>

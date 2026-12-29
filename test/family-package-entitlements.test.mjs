@@ -182,7 +182,7 @@ test("alcohol and drug family participation education is labeled explicitly", ()
 
 test("checkout shows the counseling notice before the payment button and support after it", () => {
   const buttonIndex = checkout.indexOf('disabled={paymentButtonDisabled} className={styles.yellowButton}');
-  const supportIndex = checkout.indexOf("결제가 어려우면");
+  const supportIndex = checkout.indexOf("결제창이 안 뜨거나 오류가 있으면 고객센터");
   const counselingIndex = checkout.indexOf("{counselingNoticeText}");
   assert.ok(buttonIndex >= 0 && supportIndex > buttonIndex);
   assert.ok(counselingIndex > 0 && counselingIndex < buttonIndex);

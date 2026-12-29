@@ -199,7 +199,7 @@ test("begin_checkout is sent once per checkout by default, and not after a refus
 
 test("checkout reports begin_checkout to Google and Naver after the order is accepted", () => {
   const page = readFileSync(new URL("../app/checkout/checkout-content.tsx", import.meta.url), "utf8");
-  assert.match(page, /rememberNaverCheckout\(activePaymentId\);[\s\S]{0,700}trackBeginCheckout\(\{[\s\S]{0,300}\}\);\n\s*trackNaverBeginCheckout\(\);/);
+  assert.match(page, /ignoreErrors\(\(\) => rememberNaverCheckout\(activePaymentId\)\);[\s\S]{0,700}ignoreErrors\(\(\) => trackBeginCheckout\(\{[\s\S]{0,300}\}\)\);\n\s*ignoreErrors\(trackNaverBeginCheckout\);/);
 });
 
 function storage() {

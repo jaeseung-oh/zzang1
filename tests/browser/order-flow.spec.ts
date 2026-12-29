@@ -16,6 +16,13 @@ type Options = {
   payment?: { code?: string; message?: string };
   confirm?: Fields;
   naverPrefill?: Fields;
+  /** How the PortOne script answers: the first n downloads fail, or the window never opens. */
+  sdkFailures?: number;
+  windowHangs?: boolean;
+  /** What the server says about an earlier payment. */
+  earlier?: string;
+  orderDelay?: number;
+  profileFails?: boolean;
   /** The account is made, then the next step fails this many times. */
   failAfterAccount?: number;
 };
@@ -38,7 +45,7 @@ async function setup(page: Page, options: Options = {}) {
     }, { apiKey, uid, email, token });
   }
 
-  const log = { orders: [] as Fields[], ledger: [] as Fields[], writes: [] as Fields[], signUps: 0, payments: async () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture:payments") || "[]")) };
+  const log = { orders: [] as Fields[], ledger: [] as Fields[], writes: [] as Fields[], signUps: 0, sdk: 0, statusChecks: 0, attempts: [] as Fields[], payments: async () => page.evaluate(() => JSON.parse(sessionStorage.getItem("fixture:payments") || "[]")) };
   // Minimal Firestore: answers document reads from memory and accepts writes.
   const documents: Record<string, Fields> = {};
   type Session = { kind: string; queue: unknown[]; id: number; sid: string; wake?: () => void };
@@ -80,9 +87,13 @@ async function setup(page: Page, options: Options = {}) {
     try {
       if (request.method() === "OPTIONS") return await route.fulfill({ status: 204, headers });
       if (url.hostname === "cdn.portone.io") {
+        log.sdk += 1;
+        if (log.sdk <= (options.sdkFailures || 0)) return await route.abort();
+        if (options.windowHangs) return await route.fulfill({ headers, contentType: "text/javascript", body: `window.PortOne={requestPayment:(o)=>{const k="fixture:payments";sessionStorage.setItem(k,JSON.stringify([...JSON.parse(sessionStorage.getItem(k)||"[]"),o]));return new Promise(()=>{})}}` });
         return await route.fulfill({ headers, contentType: "text/javascript", body: `window.PortOne={requestPayment:async(o)=>{const k="fixture:payments";sessionStorage.setItem(k,JSON.stringify([...JSON.parse(sessionStorage.getItem(k)||"[]"),o]));return {paymentId:o.paymentId,...${JSON.stringify(options.payment || {})}}}};` });
       }
       if (url.hostname === "firestore.googleapis.com") {
+        if (options.profileFails) return await route.fulfill({ status: 403, headers, json: { error: { code: 403, status: "PERMISSION_DENIED" } } });
         const text = { ...headers, "content-type": "text/plain" };
         const frame = (value: unknown) => { const body = JSON.stringify(value); return `${body.length}\n${body}`; };
         if (request.method() === "POST") {
@@ -107,7 +118,9 @@ async function setup(page: Page, options: Options = {}) {
         return await route.fulfill({ headers, json: { idToken: token, refreshToken: "fixture", expiresIn: "3600", localId: uid, email } });
       }
       if (url.pathname === "/api/enrollments/me") return await route.fulfill({ headers, json: { enrollments: [], access: false } });
-      if (url.pathname.endsWith("/api/payments/portone-order")) { log.orders.push(request.postDataJSON()); return await route.fulfill({ headers, json: { ok: true } }); }
+      if (url.pathname.endsWith("/api/payments/portone-order")) { log.orders.push(request.postDataJSON()); if (options.orderDelay) await new Promise((resolve) => setTimeout(resolve, options.orderDelay)); return await route.fulfill({ headers, json: { ok: true } }); }
+      if (url.pathname.endsWith("/api/payments/portone-status")) { log.statusChecks += 1; return await route.fulfill({ headers, json: { state: options.earlier || "none" } }); }
+      if (url.pathname.endsWith("/api/payments/attempt-event")) { log.attempts.push(request.postDataJSON()); return await route.fulfill({ headers, json: { ok: true } }); }
       if (url.pathname.endsWith("/api/payments/confirm")) return await route.fulfill({ headers, json: { paymentId: request.postDataJSON().paymentId, courseId: "dui-cbt-basic", productId: "dui-cbt-basic", courseTitle: "음주운전 재범방지교육 기본 수료과정", totalAmount: 49000, paymentStatus: "paid", accessStatus: "active", method: "CARD", ...options.confirm } });
       if (url.pathname.endsWith("/api/ledger/member-event")) { log.ledger.push(request.postDataJSON()); return await route.fulfill({ headers, json: { ok: true } }); }
       if (/naver/i.test(url.pathname) && url.pathname.startsWith("/api/")) return await route.fulfill({ headers, json: { ok: true, complete: false, prefill: options.naverPrefill || {} } });
@@ -138,12 +151,12 @@ async function readyOrder(page: Page) {
   await page.goto(orderPath, { waitUntil: "domcontentloaded" });
   await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
 }
-/** The first press may offer the next course; the member keeps the chosen one. */
+/** The first press may offer the next course; keeping the chosen one goes straight on to the payment. */
 async function pay(page: Page, label: string) {
   const button = page.getByRole("button", { name: label });
   await button.click();
   const dialog = page.getByRole("dialog");
-  if (await dialog.count()) { await dialog.getByRole("button").last().click(); await button.click(); }
+  if (await dialog.count()) { await dialog.getByRole("button").last().click(); }
 }
 
 test("a visitor who chose a course signs up and lands on that order", async ({ page }) => {
@@ -277,19 +290,22 @@ for (const [method, label, code] of [["신용/체크카드", "49,000원 결제�
   });
 }
 
-test("a cancelled payment shows the reason and returns to the same order and method", async ({ page }) => {
-  await setup(page, { signedIn: true, profile: fullProfile, payment: { code: "FAILURE_TYPE_PG", message: "사용자가 결제를 취소했습니다." } });
+test("a cancelled payment keeps the order and method on the page and frees the button", async ({ page }) => {
+  const log = await setup(page, { signedIn: true, profile: fullProfile, payment: { code: "FAILURE_TYPE_PG", message: "사용자가 결제를 취소했습니다." } });
   await readyOrder(page);
   await page.getByRole("radio", { name: /무통장 입금/ }).check();
   await page.getByLabel("모두 확인하고 동의합니다").check();
   await pay(page, "49,000원 입금 계좌 받기");
-  await expect(page).toHaveURL(/\/payment\/fail/, { timeout: 30_000 });
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("결제가 되지 않았습니다");
-  await expect(page.locator("main")).toContainText("010-7727-8619");
-  await check(page, "fail");
-  await page.getByRole("link", { name: "다시 결제하기" }).click();
-  await expect(page).toHaveURL(/categoryId=dui&productId=dui-cbt-basic/);
-  await expect(page.getByRole("radio", { name: /무통장 입금/ })).toBeChecked({ timeout: 30_000 });
+  await expect(page.locator("main")).toContainText("결제를 취소했어요. 고른 교육은 그대로 있어요.", { timeout: 30_000 });
+  await expect(page).toHaveURL(/\/checkout\/order\/\?categoryId=dui&productId=dui-cbt-basic/);
+  await expect(page.getByRole("radio", { name: /무통장 입금/ })).toBeChecked();
+  await expect(page.getByRole("button", { name: "49,000원 입금 계좌 받기" })).toBeEnabled();
+  await check(page, "cancelled");
+  // The next try uses a new payment number and does not need the state of the cancelled one.
+  await page.getByRole("button", { name: "49,000원 입금 계좌 받기" }).click();
+  await expect.poll(async () => new Set((await log.payments()).map((payment: Fields) => payment.paymentId)).size).toBe(2);
+  expect(log.statusChecks).toBe(0);
+  expect(JSON.stringify(log.attempts)).toContain("cancelled");
 });
 
 test("missing name and birth date are asked once and saved before the payment", async ({ page }) => {
@@ -355,3 +371,83 @@ test("the order screen fits every width, also with the text at 200%", async ({ p
     }
   }
 });
+
+test("the pay button says it is preparing, and the script download is tried again by itself", async ({ page }) => {
+  const log = await setup(page, { signedIn: true, profile: fullProfile, sdkFailures: 1 });
+  await readyOrder(page);
+  await expect(page.getByRole("button", { name: "49,000원 결제하기" })).toBeEnabled({ timeout: 30_000 });
+  expect(log.sdk).toBe(2);
+});
+
+test("a blocked payment script shows a retry that works, without reloading", async ({ page }) => {
+  await setup(page, { signedIn: true, profile: fullProfile, sdkFailures: 2 });
+  await readyOrder(page);
+  await expect(page.locator("main")).toContainText("결제 준비를 하지 못했어요", { timeout: 30_000 });
+  await check(page, "sdk-blocked");
+  await page.getByRole("button", { name: "다시 시도" }).click();
+  await expect(page.getByRole("button", { name: "49,000원 결제하기" })).toBeEnabled({ timeout: 30_000 });
+});
+
+test("a profile that cannot be read offers a retry and never sends the member to the login page", async ({ page }) => {
+  await setup(page, { signedIn: true, profileFails: true });
+  await page.goto(orderPath, { waitUntil: "domcontentloaded" });
+  await expect(page.locator("main")).toContainText("회원정보를 불러오지 못했어요", { timeout: 40_000 });
+  await expect(page).toHaveURL(/\/checkout\/order/);
+});
+
+for (const [earlier, expected] of [["none", 2], ["paid", 1], ["processing", 1]] as const) {
+  test(`a window that never opens: guidance after 8 seconds, and the retry when the earlier payment is ${earlier}`, async ({ page }) => {
+    const log = await setup(page, { signedIn: true, profile: fullProfile, windowHangs: true, earlier });
+    await readyOrder(page);
+    await page.getByLabel("모두 확인하고 동의합니다").check();
+    await pay(page, "49,000원 결제하기");
+    await expect(page.getByRole("button", { name: "결제창 여는 중" })).toBeDisabled();
+    const panel = page.locator("#payment-stalled");
+    await expect(panel).toContainText("결제창을 열지 못했어요. 다시 시도해 주세요.", { timeout: 12_000 });
+    await expect(panel.getByRole("button", { name: "다른 결제수단" })).toBeVisible();
+    await expect(panel.getByRole("link", { name: /010-7727-8619/ })).toBeVisible();
+    await check(page, "stalled");
+    await panel.getByRole("button", { name: "다시 시도" }).click();
+    if (earlier === "paid") await expect(page).toHaveURL(/\/payment\/success\/\?paymentId=pay/, { timeout: 30_000 });
+    else if (earlier === "processing") await expect(panel).toContainText("아직 처리되고 있어요");
+    else await expect.poll(async () => (await log.payments()).length).toBe(2);
+    expect(log.statusChecks).toBe(1);
+    expect(log.orders).toHaveLength(expected);
+    expect(JSON.stringify(log.attempts)).not.toMatch(/김시험|010-?1234|1990|order-flow@/);
+  });
+}
+
+test("the payment window is requested soon after the press", async ({ page }) => {
+  const log = await setup(page, { signedIn: true, profile: fullProfile, windowHangs: true, orderDelay: 400 });
+  await readyOrder(page);
+  await page.getByLabel("모두 확인하고 동의합니다").check();
+  await pay(page, "49,000원 결제하기");
+  await expect.poll(() => log.attempts.length).toBeGreaterThan(0);
+  const { stages } = log.attempts[0] as { stages: Record<string, number> };
+  expect(stages.window_requested - stages.click).toBeLessThan(1000);
+});
+
+test("the support number is right under the pay button and the login page is not blank before it is ready", async ({ page, browser }) => {
+  await setup(page, { signedIn: true, profile: fullProfile });
+  await readyOrder(page);
+  await expect(page.getByRole("button", { name: "49,000원 결제하기" }).locator("xpath=following-sibling::p[1]")).toHaveText("결제창이 안 뜨거나 오류가 있으면 고객센터 010-7727-8619로 연락해 주세요.");
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  const login = await context.newPage();
+  await login.goto("http://localhost:4321/login/");
+  await expect(login.locator("main")).toContainText("로그인 화면을 준비하고 있습니다");
+  await context.close();
+});
+
+for (const earlier of ["paid", "none"]) {
+  test(`coming back to the order page after an unseen payment that is ${earlier}`, async ({ page }) => {
+    const log = await setup(page, { signedIn: true, profile: fullProfile, earlier });
+    await page.addInitScript(() => { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); localStorage.setItem("resetedu:pending-portone-order", JSON.stringify({ paymentId: "payearlier1", categoryId: "dui", productId: "dui-cbt-basic", courseId: "dui-prevention-basic", amount: 49000 })); } });
+    await page.goto(orderPath, { waitUntil: "domcontentloaded" });
+    if (earlier === "paid") await expect(page).toHaveURL(/\/payment\/success\/\?paymentId=payearlier1/, { timeout: 30_000 });
+    else {
+      await expect.poll(() => page.evaluate(() => localStorage.getItem("resetedu:pending-portone-order")), { timeout: 30_000 }).toBeNull();
+      await expect(page).toHaveURL(/\/checkout\/order/);
+    }
+    expect(log.orders).toHaveLength(0);
+  });
+}
