@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2026-12-29 Search word 업무방해매크로 (general dec30macro)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2026-12-29 17:26:25 UTC (deployment `bec9a88b-6877-4b2e-be51-7f1f00cc1213`). Claude Code, user approval ("응 다해"). |
+| Source | General Pages `e8fb9f5c6b248a089f64eb892c5b31ab9dd85c97`, router config `8a50cd9`, branch `home-redesign`, clean clone. |
+| Scope | `lib/course/course-search-terms.ts`: 업무방해매크로 and 매크로업무방해 lead to the digital crime course. Nothing else changed for visitors. |
+| Build | `prepare-pages --general-release-id dec30macro`, Node 22.21.1, browser 292 passed, 0 failed, 0 flaky, 0 skipped. Artifact SHA-256 `d943159c07a0d3d910f7a119838cebcec424a44f525c4d79c123a936f860be51`. |
+| Pages | `https://55ccb6a2.zzang1.pages.dev` (`55ccb6a2-5863-435e-b0aa-43f7e81feb43`). Production alias `4c92e156` unchanged. |
+| Workers | Router `a684eafe-48d4-44c7-a2b1-3cacfeba0169` 100%. API Worker `55a97574` unchanged. |
+| Tests | Static 554 passed. Live site with a fictional member and local fakes: 28 of 28 passed. `audit-live-routes.mjs` exit 0. |
+| Rollback | Router `--promote-version 729fe432-f8c3-4296-b060-6963b8897b1f` (dec29body). |
+
 ## 2026-12-29 Full-text documents with guidance per case, home search (general dec29body)
 
 | Field | Record |
