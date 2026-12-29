@@ -1133,6 +1133,7 @@ function CourseRoomPageContent() {
 
     const handleStreamPause = () => {
       dispatchLectureActivity(false);
+      void syncCurrentLessonBackup({ force: true });
       void persistProgress("pause");
     };
 
