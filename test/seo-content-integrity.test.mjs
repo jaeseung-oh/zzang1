@@ -102,6 +102,7 @@ test("site icons, logo and structured data are wired", () => {
   const home = read("app/page.tsx");
   assert.match(home, /"@type": "WebSite"/);
   assert.match(home, /logo: "https:\/\/resetedu\.kr\/images\/brand\/logo-512\.png"/);
+  assert.match(home, /sameAs: \["https:\/\/blog\.naver\.com\/resetedu-"\]/);
   assert.match(read("app/layout.tsx"), /naver-site-verification/);
   const coursePage = read("app/courses/[slug]/page.tsx");
   assert.match(coursePage, /"@type": "Course"/);

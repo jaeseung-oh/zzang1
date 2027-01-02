@@ -145,6 +145,6 @@ Google Search Console(https://search.google.com/search-console/)
 | 이동 경로 이름에 "홈" 같은 일반 단어 금지(structured-data-breadcrumb) | 첫 항목은 기관명 |
 | 목록은 ItemList, 항목마다 다른 이미지(structured-data-carousel) | `/courses/`에 21개 |
 | 제목을 노출 목적으로 자주 바꾸면 불이익(markup-content) | 과정 title·description은 그대로 둔다 |
-| 연관 채널 sameAs(structured-data-channel) | 미적용. 운영 중인 블로그 등 주소를 사용자가 알려 주면 메인 JSON-LD에 추가 |
+| 연관 채널 sameAs(structured-data-channel) | 메인 JSON-LD에 네이버 블로그 `https://blog.naver.com/resetedu-`(끝의 `-` 포함, 사용자 확인 2027-01-02) |
 
 새 과정을 추가하면 `scripts/build-share-cards.mjs`의 `cards`에 한 줄을 넣고 실행한다(`test/share-image.test.mjs`가 누락을 잡는다).

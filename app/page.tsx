@@ -49,6 +49,8 @@ const organizationJsonLd = [
     legalName: siteInfo.businessName,
     url: "https://resetedu.kr/",
     logo: "https://resetedu.kr/images/brand/logo-512.png",
+    // The centre's own channels, in the form Naver reads (structured-data-channel).
+    sameAs: ["https://blog.naver.com/resetedu-"],
     email: siteInfo.supportEmail,
     telephone: siteInfo.supportPhone,
     address: { "@type": "PostalAddress", streetAddress: siteInfo.address, addressCountry: "KR" },
