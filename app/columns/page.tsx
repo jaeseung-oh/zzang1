@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareImage } from "@/lib/seo/share-image";
 import { columnFeedPath } from "@/lib/seo/public-pages";
 import { ColumnListing } from "@/app/components/columns/column-listing";
 import { columnsPath, getColumns } from "@/lib/columns/catalog";
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   title,
   description,
   alternates: { canonical: columnsPath, types: { "application/rss+xml": columnFeedPath } },
-  openGraph: { title, description, url: columnsPath },
+  openGraph: { title, description, url: columnsPath, siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
 };
 
 export default async function ColumnsPage() {

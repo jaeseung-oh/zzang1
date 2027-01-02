@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareImage } from "./share-image";
 
 // Metadata for a static public page: the same title and description in <head>,
 // Open Graph and Twitter, so a page never inherits the layout's generic og:description.
@@ -8,7 +9,7 @@ export function pageMetadata({ title, description, path, absolute = false }: { t
     title: absolute ? { absolute: title } : title,
     description,
     alternates: { canonical: path },
-    openGraph: { title, description, url: "https://resetedu.kr" + path, siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
-    twitter: { card: "summary", title, description },
+    openGraph: { title, description, url: "https://resetedu.kr" + path, siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
+    twitter: { card: "summary_large_image", title, description, images: [shareImage] },
   };
 }

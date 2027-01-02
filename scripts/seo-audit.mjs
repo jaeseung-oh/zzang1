@@ -7,6 +7,7 @@ import path from "node:path";
 
 const out = path.resolve(process.argv[2] || "out");
 const origin = "https://resetedu.kr";
+const shareImage = origin + "/images/brand/og-logo-v2.png";
 const errors = [];
 const warnings = [];
 
@@ -52,6 +53,12 @@ for (const url of urls) {
   else if (description.length < 50 || description.length > 170) warnings.push(`${url}: description length ${description.length}`);
   if (canonical !== url) errors.push(`${url}: canonical is ${canonical || "missing"}`);
   if (/noindex/i.test(robots)) errors.push(`${url}: noindex on a sitemap URL`);
+  // One share image, the same on every public page, with its size and description (lib/seo/share-image.ts).
+  const metas = (key) => [...head.matchAll(/<meta [^>]*>/g)].map(([tag]) => tag).filter((tag) => (attr(tag, "property") || attr(tag, "name")) === key).map((tag) => decode(attr(tag, "content") || ""));
+  for (const [key, value] of Object.entries({ "og:image": shareImage, "og:image:width": "1200", "og:image:height": "630", "og:image:alt": "리셋재범방지교육센터 로고", "twitter:card": "summary_large_image", "twitter:image": shareImage, "og:url": url }))
+    if (metas(key).length !== 1 || metas(key)[0] !== value) errors.push(`${url}: ${key} is ${JSON.stringify(metas(key))}, expected one ${value}`);
+  for (const key of ["og:title", "og:description", "og:type", "og:site_name"]) if (metas(key).length !== 1 || !metas(key)[0]) errors.push(`${url}: ${key} is missing or repeated`);
+  for (const icon of ["/favicon.ico", "/icon.png", "/apple-icon.png"]) if (!head.includes(`href="${icon}"`)) errors.push(`${url}: ${icon} is not linked`);
   if (title) titles.set(title, [...(titles.get(title) || []), url]);
   if (description) descriptions.set(description, [...(descriptions.get(description) || []), url]);
 
@@ -117,7 +124,7 @@ else {
   const columns = urls.filter((url) => /\/columns\/[^/]+\/$/.test(url)).length;
   if (items !== columns) errors.push(`rss.xml has ${items} items but sitemap has ${columns} columns`);
 }
-for (const file of ["favicon.ico", "icon.png"]) if (!fs.existsSync(path.join(out, file))) errors.push(`${file} missing from build`);
+for (const file of ["favicon.ico", "icon.png", "images/brand/og-logo-v2.png"]) if (!fs.existsSync(path.join(out, file))) errors.push(`${file} missing from build`);
 
 for (const warning of warnings) console.log("warn  " + warning);
 for (const error of errors) console.log("ERROR " + error);

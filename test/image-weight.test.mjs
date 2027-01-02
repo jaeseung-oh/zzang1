@@ -28,5 +28,5 @@ test("home page and course icon images are small copies that exist, and their or
     assert.ok(statSync(publicFile(src)).size < 60 * 1024, `${src} is under 60KB`);
   }
   for (const [, , original] of samples) assert.ok(existsSync(publicFile(original)), `original ${original} is kept`);
-  assert.ok(existsSync(publicFile("/images/home/og-home.png")));
+  assert.ok(existsSync(publicFile("/images/brand/og-logo-v2.png")));
 });

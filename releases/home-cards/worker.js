@@ -1,6 +1,7 @@
 import content from "./content.json";
 import { canonicalHostRedirect } from "./canonical-host.mjs";
 import { generalPublicPages, generalReleaseRoute, validateStaticAsset, withoutPreviewNoindex } from "./general-release.mjs";
+import { addShareImage } from "./share-image.mjs";
 
 import installCards from "./install-cards.txt";
 import courseIcons from "./course-icons.txt";
@@ -270,7 +271,8 @@ export default {
         function rewriteAccountBar(response) {
             response = withoutPreviewNoindex(response, cutover?.general, env.PREVIEW_ORIGIN);
             if (!needsAccountBar || !response.ok || !response.headers.get("Content-Type")?.includes("text/html")) return response;
-            return rewriteHtml(response, publicAccountBar(new HTMLRewriter()));
+            const rewriter = publicAccountBar(new HTMLRewriter());
+            return rewriteHtml(response, url.pathname === "/prison-education/" ? addShareImage(rewriter) : rewriter);
         }
         if (courseGuideResponse && !isHome) return rewriteAccountBar(courseGuideResponse);
         const prisonResponse = servePrisonRelease(request, env, url);

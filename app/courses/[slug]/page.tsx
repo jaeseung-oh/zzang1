@@ -6,6 +6,7 @@ import type { ApplicationProduct } from "@/lib/course/application-products";
 import { getMainProductPair, getPlatformCourseBySlug, getPlatformCourseProducts, platformCourseCategories, type CourseCategory } from "@/lib/course/platform-courses";
 import { getCourseSeo } from "@/lib/seo/course-seo";
 import { siteOrigin } from "@/lib/seo/public-pages";
+import { shareImage } from "@/lib/seo/share-image";
 
 export function generateStaticParams() {
   return platformCourseCategories.map((course) => ({ slug: course.slug }));
@@ -25,13 +26,12 @@ export async function generateMetadata({ params }: CourseIntroPageProps): Promis
   const course = getPlatformCourseBySlug(slug);
   if (!course) return { title: "교육과정 | 리셋 재범방지교육센터" };
   const { title, description } = getCourseSeo(course);
-  const image = { url: `${siteOrigin}/images/og/courses/${course.slug}.png`, width: 1200, height: 630, alt: `${course.title} 온라인 과정, 수료증 발급` };
   return {
     title: { absolute: title },
     description,
     alternates: { canonical: "/courses/" + course.slug + "/" },
-    openGraph: { title, description, url: "https://resetedu.kr/courses/" + course.slug + "/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [image] },
-    twitter: { card: "summary_large_image", title, description, images: [image] },
+    openGraph: { title, description, url: "https://resetedu.kr/courses/" + course.slug + "/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
+    twitter: { card: "summary_large_image", title, description, images: [shareImage] },
   };
 }
 

@@ -15,12 +15,12 @@ import { homePickCourses } from "@/lib/course/home-picker";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import { HOME_FAQ_PRIMARY_COUNT, HOME_FAQ_SUBTITLE, HOME_FAQ_TITLE, homeFaqs } from "@/lib/faq/faq-content";
 import { getHomeReviews } from "@/lib/reviews/home-reviews";
+import { shareImage } from "@/lib/seo/share-image";
 import { siteInfo } from "@/lib/site-info";
 
 const homeTitle = "온라인 재범방지교육·양형자료 준비 | 리셋 재범방지교육센터";
 const homeDescription =
   `${platformCourseCategories.length}개 사건유형별 온라인 재범방지교육·양형자료 준비. 기본과정 ${formatApplicationKrw(APPLICATION_PRICES.PREVENTION_BASIC)}부터, 약 1시간 이내 수강 및 이수 후 수료증 즉시 발급.`;
-const homeImage = { url: "/images/home/og-home.png", width: 1200, height: 630, alt: "리셋 재범방지교육센터 - 온라인 재범방지교육·양형자료 준비" };
 
 export const metadata: Metadata = {
   title: { absolute: homeTitle },
@@ -33,9 +33,9 @@ export const metadata: Metadata = {
     siteName: "리셋 재범방지교육센터",
     locale: "ko_KR",
     type: "website",
-    images: [homeImage],
+    images: [shareImage],
   },
-  twitter: { card: "summary_large_image", title: homeTitle, description: homeDescription, images: [homeImage] },
+  twitter: { card: "summary_large_image", title: homeTitle, description: homeDescription, images: [shareImage] },
 };
 
 // 화면에 표시되는 기관명·주소·연락처와 같은 사실만 넣는다(docs/seo/SEO_GUIDE.md).

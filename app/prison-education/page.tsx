@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shareImage } from "@/lib/seo/share-image";
 import PrisonEducationRedesign from "@/app/components/prison-education-redesign";
 import { prisonEducationProducts } from "@/lib/course/application-products";
 
@@ -10,7 +11,7 @@ export const metadata: Metadata = {
   title: { absolute: title },
   description,
   alternates: { canonical: "/prison-education/" },
-  openGraph: { title, description, url: "https://resetedu.kr/prison-education/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
+  openGraph: { title, description, url: "https://resetedu.kr/prison-education/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
 };
 
 const url = "https://resetedu.kr/prison-education/";

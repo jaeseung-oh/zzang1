@@ -8,6 +8,7 @@ import LegalFooter from "./components/legal-footer";
 import GoogleAnalyticsPageTracker from "./components/analytics/google-analytics";
 import NaverAnalyticsPageTracker from "./components/analytics/naver-analytics";
 import ReadabilityRouteClass from "./components/readability-route-class";
+import { shareImage } from "@/lib/seo/share-image";
 import { readabilityBodyClassScript } from "@/lib/readability-route";
 import { AttributionCapture } from "./components/conversion-tools";
 import "./globals.css";
@@ -24,7 +25,13 @@ export const metadata: Metadata = {
   metadataBase: new URL("https://resetedu.kr"),
   title: "리셋 재범방지교육센터 | 온라인 재범방지교육",
   description: "사건유형별 온라인 재범방지교육과 수료증·재발방지계획서 등 양형자료 준비를 안내합니다.",
-  openGraph: { title: "리셋 재범방지교육센터 | 온라인 재범방지교육", description: "사건유형별 온라인 재범방지교육과 수료증·재발방지계획서 등 양형자료 준비를 안내합니다.", url: "https://resetedu.kr", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website" },
+  openGraph: { title: "리셋 재범방지교육센터 | 온라인 재범방지교육", description: "사건유형별 온라인 재범방지교육과 수료증·재발방지계획서 등 양형자료 준비를 안내합니다.", url: "https://resetedu.kr", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
+  twitter: { card: "summary_large_image", images: [shareImage] },
+  // Setting icons here turns off the tags Next.js adds for app/icon.png and app/apple-icon.png, so all three are listed.
+  icons: {
+    icon: [{ url: "/favicon.ico", sizes: "48x48", type: "image/x-icon" }, { url: "/icon.png", sizes: "192x192", type: "image/png" }],
+    apple: [{ url: "/apple-icon.png", sizes: "180x180", type: "image/png" }],
+  },
   other: {
     "naver-site-verification": "bc88a8e10a9a6ca9a188bcdf4a6d351d34c6bfdb",
   },
