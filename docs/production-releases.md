@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2027-01-02 Plan comparison cards on the home page (general jan02plan)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2027-01-02 08:57:24 UTC (deployment `1fcf7e2d-edbc-419a-8c32-b2236cb0d8a0`). Claude Code, explicit user request. |
+| Source | General Pages `94a160d70dc5de6782fba109288d20efe4a26544`, router config `99dea8f`, branch `home-redesign`, clean clone. |
+| Scope | Plan step of the home page picker; three GA4 events; the GA4 purchase item of drug-addiction-premium is named under its plan. Prices, product IDs, payment and ad conversions unchanged. |
+| Build | `prepare-pages --general-release-id jan02plan`, Node 22.21.1, browser 324 passed, 0 failed, 0 flaky, 0 skipped. Artifact SHA-256 `49072c27a0aefa10619451888d8c9cdb135372457fb99b91a52940dcc01fda68`. |
+| Pages | `https://ba215a2b.zzang1.pages.dev` (`ba215a2b-1110-486e-8225-4fa67d511bfe`). Production alias `4c92e156` unchanged. |
+| Workers | Router `51033c6e-5e19-4a21-8b69-a27f29884dc7` 100%. API Worker unchanged. |
+| Tests | Static 560 passed. Live: 45 of 45 sitemap URLs 200; 360, 390, 768 and 1280px without overflow; the three plans lead to the matching order; `audit-live-routes.mjs` exit 0. |
+| Rollback | Router `--promote-version 8cd55306-4127-4cee-9cce-458710c09f61` (jan02share). |
+
 ## 2027-01-02 Share images, more reviews, course menu, Naver guide (general jan02share)
 
 | Field | Record |
