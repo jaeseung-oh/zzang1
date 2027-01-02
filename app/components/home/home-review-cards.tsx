@@ -2,22 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { reviewApi, type PublicReview } from "@/lib/reviews/client";
+import { HOME_REVIEW_COUNT, pickHomeReviews } from "@/lib/reviews/home-reviews";
 import styles from "./home.module.css";
 
-const LIMIT = 50;
-
-// The cards come from the build. After loading, a review its writer has since edited or deleted is
-// updated or removed, so the page never keeps showing a withdrawn review until the next release.
-export default function HomeReviewCards({ reviews: built }: { reviews: PublicReview[] }) {
-  const [reviews, setReviews] = useState(built);
-  useEffect(() => {
-    if (!built.length) return;
-    reviewApi(`/api/reviews?limit=${LIMIT}`).then((data) => {
-      const live: PublicReview[] = data.reviews || [];
-      if (!live.length || live.length >= LIMIT) return;
-      setReviews(built.flatMap((review) => live.find((item) => item.id === review.id) ?? []));
-    }).catch(() => {});
-  }, [built]);
+function ReviewList({ reviews }: { reviews: PublicReview[] }) {
   return (
     <ul className={styles.reviews}>
       {reviews.map((review) => (
@@ -28,5 +16,28 @@ export default function HomeReviewCards({ reviews: built }: { reviews: PublicRev
         </li>
       ))}
     </ul>
+  );
+}
+
+// The cards come from the build, so their text is in the first HTML. After loading, the current public
+// reviews replace them: new ones appear, and edited or withdrawn ones do not wait for the next release.
+export default function HomeReviewCards({ reviews: built }: { reviews: PublicReview[] }) {
+  const [reviews, setReviews] = useState(built);
+  useEffect(() => {
+    reviewApi("/api/reviews?limit=50").then((data) => {
+      if (data.reviews?.length) setReviews(pickHomeReviews(data.reviews));
+    }).catch(() => {});
+  }, []);
+  const rest = reviews.slice(HOME_REVIEW_COUNT);
+  return (
+    <>
+      <ReviewList reviews={reviews.slice(0, HOME_REVIEW_COUNT)} />
+      {rest.length > 0 && (
+        <details className={styles.more}>
+          <summary>후기 더보기</summary>
+          <ReviewList reviews={rest} />
+        </details>
+      )}
+    </>
   );
 }

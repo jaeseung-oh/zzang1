@@ -59,11 +59,28 @@ test("without JavaScript the page still has its text, prices, reviews, answers a
   await expect(page.locator("h1")).toContainText("온라인 재범방지교육 및 양형자료 준비");
   await expect(page.locator("#courses li a[href^='/courses/']")).toHaveCount(21);
   // Fails when the public reviews could not be loaded during the build: build again before a release.
-  await expect(page.locator('section[aria-labelledby="home-reviews"] li')).toHaveCount(3);
+  await expect(page.locator('section[aria-labelledby="home-reviews"] li:visible')).toHaveCount(3);
   await expect(page.locator('section[aria-labelledby="home-faq"] details p').first()).toBeAttached();
   await expect(page.locator('meta[name="robots"][content*="noindex"]')).toHaveCount(0);
   await context.close();
 });
+
+for (const width of [360, 1280]) {
+  test(`more reviews open below the first three, newest first, at ${width}px`, async ({ page }) => {
+    const reviews = Array.from({ length: 20 }, (_, index) => ({ id: `r${index}`, courseId: "dui", courseName: "음주운전 재범방지교육", publicNickname: "", title: `후기 ${index}`, content: "자료가 좋았어요", rating: null, createdAt: `2027-01-${String(index + 1).padStart(2, "0")}T00:00:00Z`, updatedAt: "" }));
+    await page.route("**/api/reviews?*", (route) => route.fulfill({ json: { reviews }, headers: { "Access-Control-Allow-Origin": "*" } }));
+    await page.setViewportSize({ width, height: 850 });
+    await page.goto("/");
+    const section = page.locator('section[aria-labelledby="home-reviews"]');
+    await expect(section.locator("li h3:visible")).toHaveText(["후기 19", "후기 18", "후기 17"]);
+    await section.getByText("후기 더보기").click();
+    await expect(section.locator("li:visible")).toHaveCount(16);
+    await expect(section.locator("li h3").last()).toHaveText("후기 4");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await section.getByText("후기 더보기").click();
+    await expect(section.locator("li:visible")).toHaveCount(3);
+  });
+}
 
 for (const width of [360, 390, 768, 834, 1024, 1280]) {
   test(`home layout holds at ${width}px`, async ({ page }) => {

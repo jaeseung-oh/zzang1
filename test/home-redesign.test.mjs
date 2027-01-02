@@ -73,9 +73,12 @@ test("home page: one h1 with the search phrase, sections in the requested order,
   assert.match(page, /card: "summary_large_image"/);
 });
 
-test("home reviews: approved text only, none that mention how a case ended", () => {
-  const { pickHomeReviews } = load("lib/reviews/home-reviews.ts");
-  const review = (id, content) => ({ id, title: "후기", content });
-  const shown = pickHomeReviews([review("a", "집행유예를 받았습니다"), review("b", "자료가 좋았어요"), review("c", "좋은 결과 있었습니다"), review("d", "강의가 쉬웠어요"), review("5b981126-6191-4cbf-848d-d0ca7a74744b", "쉽게 준비했어요"), review("e", "감사합니다"), review("f", "좋아요")]);
-  assert.equal(shown.map((item) => item.id).join(), "5b981126-6191-4cbf-848d-d0ca7a74744b,b,d");
+test("home reviews: newest first, 16 at most, none that mention how a case ended", () => {
+  const { pickHomeReviews, HOME_REVIEW_COUNT } = load("lib/reviews/home-reviews.ts");
+  const review = (id, day, content = "자료가 좋았어요") => ({ id, title: "후기", content, createdAt: `2026-11-${String(day).padStart(2, "0")}T00:00:00Z` });
+  const shown = pickHomeReviews([review("a", 9, "집행유예를 받았습니다"), review("b", 2), review("c", 8, "좋은 결과 있었습니다"), review("d", 5), review("e", 1)]);
+  assert.equal(shown.map((item) => item.id).join(), "d,b,e");
+  const many = pickHomeReviews(Array.from({ length: 20 }, (_, index) => review(String(index + 1), index + 1)));
+  assert.equal(many.map((item) => item.id).join(), "20,19,18,17,16,15,14,13,12,11,10,9,8,7,6,5");
+  assert.equal(HOME_REVIEW_COUNT, 3);
 });

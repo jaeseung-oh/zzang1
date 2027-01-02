@@ -149,7 +149,7 @@
 .more summary::-webkit-details-marker { display: none; }
 .more summary::after { content: ""; width: 9px; height: 9px; margin: -5px 0 0 12px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .more[open] summary::after { margin-top: 5px; transform: rotate(225deg); }
-.more .cases { margin-top: 14px; }
+.more :is(.cases, .reviews) { margin-top: 14px; }
 
 /* Education for inmates */
 .prisonGrid { display: grid; gap: 28px; }
