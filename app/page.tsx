@@ -239,7 +239,7 @@ export default async function HomePage() {
 
         <section className={styles.section} aria-labelledby="home-reviews">
           <div className={styles.inner}>
-            <h2 id="home-reviews" className={styles.title}>먼저 이용한 분들의 이야기</h2>
+            <h2 id="home-reviews" className={styles.title}>수강후기</h2>
             <HomeReviewCards reviews={reviews} />
             <Link href="/reviews/" className={styles.textLink}>수강후기 모두 보기</Link>
           </div>
