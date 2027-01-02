@@ -58,9 +58,9 @@ test("신청하기 chooses the course in the picker and the choice reaches the o
     await expect(page.locator("#pick dl")).toContainText(title);
     await expect(box(page)).toHaveValue("");
   }
-  const plan = page.locator('#pick input[name="home-pick-plan"]').nth(1);
+  const plan = page.locator('#pick input[name="home-pick-plan"][value="advanced"]');
   await plan.check();
-  await page.locator("#pick").getByRole("link", { name: "결제하러 가기", exact: true }).click();
+  await page.locator("#pick").getByRole("link", { name: "심화이수과정 99,000원 신청하기", exact: true }).click();
   await expect(page).toHaveURL(/\/checkout\/order\/\?categoryId=school-violence-prevention&productId=school-violence-advanced/);
   await expect(page.locator("main")).toContainText("학교폭력", { timeout: 30_000 });
   expect(sent.filter((request) => /학폭|강제추행/.test(request))).toEqual([]);
