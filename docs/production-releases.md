@@ -16,6 +16,19 @@ Use this register for changes to `resetedu.kr`. A record should identify the exa
 | Rollback | Previous IDs, pinned Pages origins, aliases, rollback sequence and verification |
 | Production verification | Current status, timestamp and observed routes or bundle fingerprints |
 
+## 2027-01-02 Share images, more reviews, course menu, Naver guide (general jan02share)
+
+| Field | Record |
+| --- | --- |
+| Time | Router promote 2027-01-02 06:08:36 UTC (deployment `b3fe23c9-4890-4872-9487-d5ccafab8576`). Claude Code, user request under the standing delivery directive. |
+| Source | General Pages `600b31f197c11134e3536c3363c21d62c40c6261`, router code and config `5abbafc`, branch `home-redesign`, clean clone. |
+| Scope | One share image per page that survives a square crop; home reviews newest first, up to 16; course menu in the header; breadcrumb names, course list data and the Naver blog as channel. The router adds the share image tags to the pinned `/prison-education/`. Titles, descriptions, course text, payment, certificates and stored records unchanged. |
+| Build | `prepare-pages --general-release-id jan02share`, Node 22.21.1, browser 312 passed, 0 failed, 0 flaky, 0 skipped. Artifact SHA-256 `19aef5d1b64fbdb8f21f7975b8fe24b3e113cfa059af130308bab377312f3f67`. |
+| Pages | `https://a8b7a5c1.zzang1.pages.dev` (`a8b7a5c1-a8f9-4295-9d82-8bc4efa14f02`). Production alias `4c92e156` unchanged. |
+| Workers | Router `8cd55306-4127-4cee-9cce-458710c09f61` 100%. API Worker `55a97574` unchanged. |
+| Tests | Static 559 passed. Live as Yeti: 45 of 45 sitemap URLs 200 with one og:image; 38 share images 200. Live browser: reviews 3 then 7, menu 21 courses, no page errors. `audit-live-routes.mjs` exit 0. |
+| Rollback | Router `--promote-version a684eafe-48d4-44c7-a2b1-3cacfeba0169` (dec30macro). |
+
 ## 2026-12-29 Search word 업무방해매크로 (general dec30macro)
 
 | Field | Record |
