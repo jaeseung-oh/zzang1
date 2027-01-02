@@ -16,7 +16,7 @@ test("음주운전 재발방지계획서 칼럼: 정적 HTML·SEO·목차·시�
   await expect(page.locator("h1")).toHaveCount(1);
   await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", "https://resetedu.kr/columns/dui-relapse-prevention-plan/");
   await expect(page.locator('meta[property="og:type"]')).toHaveAttribute("content", "article");
-  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", "https://resetedu.kr/images/brand/og-logo-v2.png");
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /dui-relapse-prevention-plan\.webp$/);
   const schemas = await page.locator('script[type="application/ld+json"]').allTextContents();
   const article = schemas.flatMap((text) => JSON.parse(text)).find((entry) => entry["@type"] === "Article");
   expect(article).toMatchObject({ headline: "음주운전 재발방지계획서, 어떤 내용이 들어가야 할까요?", inLanguage: "ko-KR", datePublished: "2026-12-06", mainEntityOfPage: "https://resetedu.kr" + path });

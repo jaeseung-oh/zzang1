@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { shareImage } from "@/lib/seo/share-image";
+import { shareCard } from "@/lib/seo/share-image";
 import PrisonEducationRedesign from "@/app/components/prison-education-redesign";
 import { prisonEducationProducts } from "@/lib/course/application-products";
 
@@ -11,7 +11,8 @@ export const metadata: Metadata = {
   title: { absolute: title },
   description,
   alternates: { canonical: "/prison-education/" },
-  openGraph: { title, description, url: "https://resetedu.kr/prison-education/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
+  openGraph: { title, description, url: "https://resetedu.kr/prison-education/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareCard("prison-education", "수용자 재범방지교육")] },
+  twitter: { card: "summary_large_image", title, description, images: [shareCard("prison-education", "수용자 재범방지교육")] },
 };
 
 const url = "https://resetedu.kr/prison-education/";
@@ -32,7 +33,7 @@ const schema = [
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "홈", item: "https://resetedu.kr/" },
+      { "@type": "ListItem", position: 1, name: "리셋 재범방지교육센터", item: "https://resetedu.kr/" },
       { "@type": "ListItem", position: 2, name: "수용자 재범방지교육", item: url },
     ],
   },

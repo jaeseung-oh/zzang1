@@ -14,6 +14,10 @@ header.header { position: sticky; z-index: 50; top: 0; min-height: 0; color: #0B
 
 .header > .menu { position: absolute; top: 100%; right: 0; left: 0; max-width: none !important; max-height: calc(100dvh - 60px); overflow: auto; border-top: 1px solid #C5CEDD; background: #fff; box-shadow: 0 18px 36px rgba(11, 23, 49, .18); overscroll-behavior: contain; }
 .header > .menu[hidden] { display: none; }
+.courseMenu { display: none; }
+.courseNav { display: flex; align-items: center; }
+.courseToggle { display: grid; place-items: center; width: 28px; min-height: 48px; margin-left: -4px; color: #0B1731; }
+.menuInner nav a[aria-current="page"], .courseMenu a[aria-current="page"] { color: #1D4ED8; }
 .menuInner { max-width: 1200px; margin: 0 auto; padding: 18px 20px 28px; }
 .menuInner ul { margin: 0; padding: 0; list-style: none; }
 .menuInner :global(.site-account-menu) { flex-wrap: wrap; justify-content: flex-start; gap: 0 4px; margin-top: 10px; }
@@ -29,13 +33,20 @@ header.header { position: sticky; z-index: 50; top: 0; min-height: 0; color: #0B
   .inner { gap: 12px; min-height: 72px; padding: 0 20px; }
   .brand img { width: 44px; height: 44px; }
   .brand span { font-size: 1.0625rem; }
-  .nav { display: flex; }
+  .nav { display: flex; align-items: center; }
+  .courseMenu { position: absolute; top: 100%; right: 0; left: 0; display: block; max-height: calc(100dvh - 72px); overflow: auto; border-top: 1px solid #C5CEDD; background: #fff; box-shadow: 0 18px 36px rgba(11, 23, 49, .18); overscroll-behavior: contain; }
+  .courseMenu .courseLinks a { display: flex; align-items: center; min-height: 46px; font-size: 1.0625rem; font-weight: 700; line-height: 1.35; }
+  .courseMenu .courseLinks a:hover { color: #1D4ED8; text-decoration: underline; text-underline-offset: 4px; }
   .call span { display: inline; }
   .account a { padding: 0 10px; }
   .menuInner { padding-top: 24px; }
   .menuLinks { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .courseLinks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .header > .menu { max-height: calc(100dvh - 72px); }
+}
+/* No room beside the name for every item: the last one (칼럼) stays in the full menu. */
+@media (min-width: 51.25em) and (max-width: 59.99em) {
+  .nav > a:last-child { display: none; }
 }
 @media (min-width: 68.75em) {
   .inner { gap: 20px; }

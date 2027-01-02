@@ -48,19 +48,30 @@ function isCurrent(pathname: string, href: string) {
 export default function GlobalSiteHeader() {
   const pathname = usePathname() || "/";
   const [menuOpen, setMenuOpen] = useState(false);
+  const [coursesOpen, setCoursesOpen] = useState(false);
+  const coursesTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const coursesButton = useRef<HTMLButtonElement>(null);
   const header = useRef<HTMLElement>(null);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const closeMenu = () => setMenuOpen(false);
+  const closeMenu = () => { setMenuOpen(false); setCoursesOpen(false); };
+  // The list opens under a resting mouse and waits a moment before closing, so the pointer can travel to it.
+  const hoverCourses = (open: boolean) => (event: React.PointerEvent) => {
+    if (event.pointerType !== "mouse") return;
+    clearTimeout(coursesTimer.current);
+    coursesTimer.current = setTimeout(() => setCoursesOpen(open && !menuOpen), open ? 80 : 220);
+  };
 
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!menuOpen && !coursesOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape") return;
+      if (menuOpen) menuButton.current?.focus();
+      else if (document.activeElement?.closest("#site-course-menu")) coursesButton.current?.focus();
       setMenuOpen(false);
-      menuButton.current?.focus();
+      setCoursesOpen(false);
     };
     const onPointerDown = (event: PointerEvent) => {
-      if (event.target instanceof Node && !header.current?.contains(event.target)) setMenuOpen(false);
+      if (event.target instanceof Node && !header.current?.contains(event.target)) { setMenuOpen(false); setCoursesOpen(false); }
     };
     document.addEventListener("keydown", onKeyDown);
     document.addEventListener("pointerdown", onPointerDown);
@@ -68,7 +79,8 @@ export default function GlobalSiteHeader() {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("pointerdown", onPointerDown);
     };
-  }, [menuOpen]);
+  }, [menuOpen, coursesOpen]);
+  useEffect(() => () => clearTimeout(coursesTimer.current), []);
 
   if (FOCUS_PATH.test(pathname)) {
     return (
@@ -97,18 +109,34 @@ export default function GlobalSiteHeader() {
             <span>리셋 재범방지교육센터</span>
           </Link>
           <nav aria-label="주요 메뉴" className={styles.nav}>
+            <div className={styles.courseNav} onPointerEnter={hoverCourses(true)} onPointerLeave={hoverCourses(false)}>
+              <Link href="/courses/" className="reset-nav-link" aria-current={isCurrent(pathname, "/courses/") ? "page" : undefined} onClick={closeMenu}>교육과정</Link>
+              <button ref={coursesButton} type="button" className={styles.courseToggle} aria-label={coursesOpen ? "사건유형별 교육과정 닫기" : "사건유형별 교육과정 열기"} aria-expanded={coursesOpen} aria-controls="site-course-menu" onClick={() => { clearTimeout(coursesTimer.current); setMenuOpen(false); setCoursesOpen((open) => !open); }}>
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={coursesOpen ? "m6 15 6-6 6 6" : "m6 9 6 6 6-6"} /></svg>
+              </button>
+            </div>
             {primaryNavItems.map((item) => (
               <Link key={item.href} href={item.href} className="reset-nav-link" aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={closeMenu}>{item.label}</Link>
             ))}
           </nav>
           <div className={styles.account}><AuthNav variant="siteHeader" onNavigate={closeMenu} /></div>
-          <button ref={menuButton} type="button" className={styles.menuButton} aria-label={menuOpen ? "전체 메뉴 닫기" : "전체 메뉴 열기"} aria-expanded={menuOpen} aria-controls="site-full-menu" onClick={() => setMenuOpen((open) => !open)}>
+          <button ref={menuButton} type="button" className={styles.menuButton} aria-label={menuOpen ? "전체 메뉴 닫기" : "전체 메뉴 열기"} aria-expanded={menuOpen} aria-controls="site-full-menu" onClick={() => { setCoursesOpen(false); setMenuOpen((open) => !open); }}>
             <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
               {menuOpen ? <path d="M6 6l12 12M18 6 6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
             </svg>
           </button>
         </div>
       </div>
+      {/* Made only when opened: the same links are always in the full menu below, so the page text does not name every course twice. */}
+      {coursesOpen && (
+        <div id="site-course-menu" className={styles.courseMenu} onPointerEnter={hoverCourses(true)} onPointerLeave={hoverCourses(false)}>
+          <nav aria-label="사건유형별 교육과정" className={styles.menuInner}>
+            <ul className={styles.courseLinks}>
+              {courseLinks.map((item) => <li key={item.href}><Link href={item.href} prefetch={false} aria-current={isCurrent(pathname, item.href) ? "page" : undefined} onClick={closeMenu}>{item.label}</Link></li>)}
+            </ul>
+          </nav>
+        </div>
+      )}
       <div id="site-full-menu" className={styles.menu} hidden={!menuOpen}>
         <div className={styles.menuInner}>
           <HeaderCourseSearch key={pathname} />

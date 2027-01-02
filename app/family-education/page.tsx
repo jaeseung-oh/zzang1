@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { shareCard } from "@/lib/seo/share-image";
 import Link from "next/link";
 import FaqAccordion from "@/app/components/faq-accordion";
 import { familyFaqs } from "@/lib/faq/faq-content";
@@ -10,6 +11,7 @@ export const metadata: Metadata = pageMetadata({
   title: "가족참여형 재범방지교육 | 리셋재범방지교육센터",
   description: "가족과 보호자가 위험요인을 이해하고 재범방지 실천을 함께 준비하는 가족교육. 가족 명의 수료증과 실천계획서를 준비합니다.",
   path: "/family-education/",
+  image: shareCard("family-education", "가족참여형 재범방지교육"),
 });
 const won = (value: number) => value.toLocaleString("ko-KR") + "원";
 const featuredFamilyCourses = [

@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { shareImage } from "@/lib/seo/share-image";
+import { shareCard } from "@/lib/seo/share-image";
 import { buttonClass } from "@/app/components/ui/button-styles";
 
 export const metadata: Metadata = {
   title: "재발방지계획서 작성방법과 실천항목 | 리셋 재범방지교육센터",
   description: "사건 발생 원인, 반복 위험상황, 구체적인 행동수칙과 생활 실천계획을 직접 정리하는 방법을 안내합니다.",
   alternates: { canonical: "/guides/prevention-plan/" },
-  openGraph: { title: "재발방지계획서 작성방법과 실천항목 | 리셋 재범방지교육센터", description: "사건 발생 원인, 반복 위험상황, 구체적인 행동수칙과 생활 실천계획을 직접 정리하는 방법을 안내합니다.", url: "/guides/prevention-plan/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "article", images: [shareImage] },
+  openGraph: { title: "재발방지계획서 작성방법과 실천항목 | 리셋 재범방지교육센터", description: "사건 발생 원인, 반복 위험상황, 구체적인 행동수칙과 생활 실천계획을 직접 정리하는 방법을 안내합니다.", url: "/guides/prevention-plan/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "article", images: [shareCard("prevention-plan", "재발방지계획서 작성방법")] },
+  twitter: { card: "summary_large_image", images: [shareCard("prevention-plan", "재발방지계획서 작성방법")] },
 };
 
 const sections = [["1. 발생 원인과 위험상황 점검","행동이 발생한 상황, 잘못된 판단, 반복 가능성을 높이는 환경과 습관을 구분해 적습니다."],["2. 상황별 대처방법 정하기","음주 권유 거절, 차량 이용 차단, 가족과의 확인 약속처럼 실제 상황에서 바로 실행할 행동을 정합니다."],["3. 점검 가능한 실천항목 만들기","막연한 다짐보다 실행 주기, 확인 방법, 도움을 요청할 사람을 함께 작성하면 계획을 지속적으로 점검하기 쉽습니다."],["4. 본인의 말로 검토하기","완성한 계획이 실제 생활과 맞는지, 서로 모순되는 내용은 없는지 확인하고 본인의 경험에 맞게 수정합니다."]];

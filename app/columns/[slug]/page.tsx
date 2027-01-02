@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { shareImage } from "@/lib/seo/share-image";
 import { getColumnSeo } from "@/lib/seo/column-seo";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -33,10 +32,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     alternates: { canonical: url },
     openGraph: {
       type: "article", url, title: seo.title, description: seo.description,
-      images: [shareImage], locale: "ko_KR", siteName: "리셋재범방지교육센터",
+      images: [{ url: column.cover, alt: column.coverAlt }], locale: "ko_KR", siteName: "리셋재범방지교육센터",
       publishedTime: column.publishedAt, modifiedTime: column.updatedAt, authors: [column.author],
     },
-    twitter: { card: "summary_large_image", title: seo.title, description: seo.description, images: [shareImage] },
+    twitter: { card: "summary_large_image", title: seo.title, description: seo.description, images: [column.cover] },
   };
 }
 
@@ -228,7 +227,7 @@ export default async function ColumnPage({ params }: Props) {
       mainEntityOfPage: url, author: { "@type": "Organization", name: column.author, url: site }, publisher,
       ...(guide ? { inLanguage: "ko-KR", ...(column.tags?.length ? { keywords: column.tags.join(", ") } : {}), ...(column.category ? { articleSection: column.category } : {}) } : {}) },
     { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
-      { "@type": "ListItem", position: 1, name: "홈", item: site + "/" },
+      { "@type": "ListItem", position: 1, name: "리셋 재범방지교육센터", item: site + "/" },
       { "@type": "ListItem", position: 2, name: "전문가 칼럼", item: site + columnsPath },
       { "@type": "ListItem", position: 3, name: column.title, item: url },
     ] },

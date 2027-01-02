@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { shareImage } from "@/lib/seo/share-image";
+import { shareCard } from "@/lib/seo/share-image";
 import { buttonClass } from "@/app/components/ui/button-styles";
 
 export const metadata: Metadata = {
   title: "반성문 작성방법과 참고할 내용 | 리셋 재범방지교육센터",
   description: "반성문 작성순서, 잘못에 대한 인식, 피해와 위험에 대한 이해, 재발방지 행동계획을 본인의 경험에 맞게 정리하는 방법을 안내합니다.",
   alternates: { canonical: "/guides/reflection-letter/" },
-  openGraph: { title: "반성문 작성방법과 참고할 내용 | 리셋 재범방지교육센터", description: "반성문 작성순서, 잘못에 대한 인식, 피해와 위험에 대한 이해, 재발방지 행동계획을 본인의 경험에 맞게 정리하는 방법을 안내합니다.", url: "/guides/reflection-letter/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "article", images: [shareImage] },
+  openGraph: { title: "반성문 작성방법과 참고할 내용 | 리셋 재범방지교육센터", description: "반성문 작성순서, 잘못에 대한 인식, 피해와 위험에 대한 이해, 재발방지 행동계획을 본인의 경험에 맞게 정리하는 방법을 안내합니다.", url: "/guides/reflection-letter/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "article", images: [shareCard("reflection-letter", "반성문 작성방법")] },
+  twitter: { card: "summary_large_image", images: [shareCard("reflection-letter", "반성문 작성방법")] },
 };
 
 const sections = [["1. 사건과 잘못을 구체적으로 돌아보기","사건의 경위를 변명 없이 정리하고, 당시 판단과 행동에서 무엇이 잘못되었는지 작성합니다."],["2. 피해와 사회적 위험 이해하기","직접적인 피해뿐 아니라 주변 사람과 사회에 미친 위험을 구체적으로 생각해 봅니다."],["3. 재발방지 행동계획 작성하기","위험상황을 피하는 방법, 주변의 도움을 받는 방법, 실제 생활에서 지킬 약속을 실행 가능한 수준으로 적습니다."],["피해야 할 작성 방식","책임을 다른 사람이나 상황에 돌리는 표현, 사실과 다른 과장, 결과만을 위한 형식적인 문구는 피하는 것이 좋습니다."]];

@@ -135,3 +135,16 @@ Google Search Console(https://search.google.com/search-console/)
 - FAQPage 구조화 데이터는 넣지 않는다. 구글 FAQ 리치 결과는 2026-05-07부터 표시되지 않는다(업계 보도 기준, Google 문서 원문은 다음 작업 때 확인). 검색에는 실제 문답 HTML과 내부 링크가 중요하다.
 - 검사: `npm test`(`test/faq-content.test.mjs`: 개수, 중복 질문·답변, 금지 표현, 링크가 실제 공개 페이지인지, 하드코딩 가격, 기존 FAQ 보존, `<details>` 렌더링). 전체 문답 검토본: `node scripts/faq-report.mjs` → [FAQ_CONTENT.md](FAQ_CONTENT.md).
 - 메인은 모바일(`md:hidden`)과 PC(`hidden md:block`) 화면을 따로 그리는 구조라 FAQ가 HTML에 두 번 있다(같은 데이터). 하나로 합치려면 메인 PC 운영기관·FAQ 2단 배치를 바꿔야 해서 이번에는 하지 않았다.
+
+## 11. 네이버 공식 가이드 대조 (2027-01-02, searchadvisor.naver.com/guide 원문)
+
+| 공식 항목 | 우리 사이트 |
+|---|---|
+| og:image는 문서마다 고유한 이미지. 사이트 전체에 반복되는 로고는 쓰지 않을 수 있음(markup-content) | 과정 21개와 안내 6개는 전용 카드(`scripts/build-share-cards.mjs`), 칼럼은 자기 표지, 메인과 나머지는 로고 |
+| 같은 rel의 파비콘 태그는 1개만(markup-favicon) | `icon` 1개, `apple-touch-icon` 1개. `/favicon.ico`는 기본 주소로 제공. `metadata.icons`를 추가하지 않는다 |
+| 이동 경로 이름에 "홈" 같은 일반 단어 금지(structured-data-breadcrumb) | 첫 항목은 기관명 |
+| 목록은 ItemList, 항목마다 다른 이미지(structured-data-carousel) | `/courses/`에 21개 |
+| 제목을 노출 목적으로 자주 바꾸면 불이익(markup-content) | 과정 title·description은 그대로 둔다 |
+| 연관 채널 sameAs(structured-data-channel) | 미적용. 운영 중인 블로그 등 주소를 사용자가 알려 주면 메인 JSON-LD에 추가 |
+
+새 과정을 추가하면 `scripts/build-share-cards.mjs`의 `cards`에 한 줄을 넣고 실행한다(`test/share-image.test.mjs`가 누락을 잡는다).

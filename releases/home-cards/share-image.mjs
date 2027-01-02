@@ -1,8 +1,8 @@
 // /prison-education/ is served from an older pinned build whose <head> has no share image. The router adds
 // the same tags the general build writes (lib/seo/share-image.ts) without rebuilding that page. Existing
 // image tags are removed first, so a later prison build that has them still ends up with exactly one.
-const url = "https://resetedu.kr/images/brand/og-logo-v2.png";
-const alt = "리셋재범방지교육센터 로고";
+const url = "https://resetedu.kr/images/og/cards/prison-education.png";
+const alt = "수용자 재범방지교육";
 
 export const shareImageTags = [
     ["property", "og:image", url],

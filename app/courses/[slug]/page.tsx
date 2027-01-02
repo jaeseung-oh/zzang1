@@ -6,7 +6,7 @@ import type { ApplicationProduct } from "@/lib/course/application-products";
 import { getMainProductPair, getPlatformCourseBySlug, getPlatformCourseProducts, platformCourseCategories, type CourseCategory } from "@/lib/course/platform-courses";
 import { getCourseSeo } from "@/lib/seo/course-seo";
 import { siteOrigin } from "@/lib/seo/public-pages";
-import { shareImage } from "@/lib/seo/share-image";
+import { shareCard } from "@/lib/seo/share-image";
 
 export function generateStaticParams() {
   return platformCourseCategories.map((course) => ({ slug: course.slug }));
@@ -26,12 +26,13 @@ export async function generateMetadata({ params }: CourseIntroPageProps): Promis
   const course = getPlatformCourseBySlug(slug);
   if (!course) return { title: "교육과정 | 리셋 재범방지교육센터" };
   const { title, description } = getCourseSeo(course);
+  const image = shareCard(course.slug, course.title);
   return {
     title: { absolute: title },
     description,
     alternates: { canonical: "/courses/" + course.slug + "/" },
-    openGraph: { title, description, url: "https://resetedu.kr/courses/" + course.slug + "/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [shareImage] },
-    twitter: { card: "summary_large_image", title, description, images: [shareImage] },
+    openGraph: { title, description, url: "https://resetedu.kr/courses/" + course.slug + "/", siteName: "리셋 재범방지교육센터", locale: "ko_KR", type: "website", images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
 
@@ -49,6 +50,7 @@ export default async function CourseIntroPage({ params }: CourseIntroPageProps) 
       name: course.title,
       description: getCourseSeo(course).description,
       url,
+      image: shareCard(course.slug, course.title).url,
       inLanguage: "ko",
       provider: { "@type": "EducationalOrganization", name: "리셋 재범방지교육센터", url: siteOrigin + "/" },
       offers,
@@ -59,7 +61,7 @@ export default async function CourseIntroPage({ params }: CourseIntroPageProps) 
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [
-        { "@type": "ListItem", position: 1, name: "홈", item: siteOrigin + "/" },
+        { "@type": "ListItem", position: 1, name: "리셋 재범방지교육센터", item: siteOrigin + "/" },
         { "@type": "ListItem", position: 2, name: "교육과정", item: siteOrigin + "/courses/" },
         { "@type": "ListItem", position: 3, name: course.title, item: url },
       ],

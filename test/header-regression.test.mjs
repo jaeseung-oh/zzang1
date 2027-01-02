@@ -82,6 +82,13 @@ test("상단 메뉴는 메인의 영역과 후기, 칼럼으로 연결된다", (
   }
 });
 
+test("상단 교육과정 메뉴는 전체 과정 목록을 쓰고 열 때만 만든다", () => {
+  assert.match(header, /<Link href="\/courses\/" className="reset-nav-link"[^>]*>교육과정<\/Link>/);
+  const menu = header.slice(header.indexOf("{coursesOpen && ("), header.indexOf('id="site-full-menu"'));
+  assert.match(menu, /id="site-course-menu"/);
+  assert.match(menu, /courseLinks\.map/);
+});
+
 test("메인 네비게이션에 회원 메뉴가 중복되지 않는다", () => {
   const desktopNavStart = header.indexOf('aria-label="주요 메뉴"');
   const desktopNavEnd = header.indexOf("</nav>", desktopNavStart);

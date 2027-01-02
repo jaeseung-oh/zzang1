@@ -4,6 +4,7 @@ import MaterialsGallery from "@/app/components/materials-gallery";
 import { platformCourseCategories } from "@/lib/course/platform-courses";
 import { homeCourseRank } from "@/lib/course/home-course-order";
 import { pageMetadata } from "@/lib/seo/page-metadata";
+import { shareCard } from "@/lib/seo/share-image";
 import { siteOrigin } from "@/lib/seo/public-pages";
 
 // Public guide to every document the online courses issue, for people who search 수료증·이수증.
@@ -16,7 +17,7 @@ const title = "재범방지교육 수료증·이수증 발급 안내 | 리셋 �
 const description = "수료증 발급 기준과 시점, 이수증·교육이수 상세내역서의 차이, 과정별 발급서류와 발급번호 진위확인 방법을 안내합니다.";
 const path = "/education-certificates/";
 
-export const metadata: Metadata = pageMetadata({ title, description, path, absolute: true });
+export const metadata: Metadata = pageMetadata({ title, description, path, absolute: true, image: shareCard("education-certificates", "재범방지교육 수료증") });
 
 const searchNames = [
   ["○○수료증, ○○교육수료증, ○○재범방지교육수료증", "사건유형별 재범방지교육 수료증 (예: 음주운전 재범방지교육 수료증)", "모든 과정"],
@@ -38,7 +39,7 @@ const breadcrumbJsonLd = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "홈", item: siteOrigin + "/" },
+    { "@type": "ListItem", position: 1, name: "리셋 재범방지교육센터", item: siteOrigin + "/" },
     { "@type": "ListItem", position: 2, name: "재범방지교육 수료증·이수증 발급 안내", item: siteOrigin + path },
   ],
 };

@@ -7,7 +7,7 @@ import path from "node:path";
 
 const out = path.resolve(process.argv[2] || "out");
 const origin = "https://resetedu.kr";
-const shareImage = origin + "/images/brand/og-logo-v2.png";
+const images = new Map();
 const errors = [];
 const warnings = [];
 
@@ -53,12 +53,23 @@ for (const url of urls) {
   else if (description.length < 50 || description.length > 170) warnings.push(`${url}: description length ${description.length}`);
   if (canonical !== url) errors.push(`${url}: canonical is ${canonical || "missing"}`);
   if (/noindex/i.test(robots)) errors.push(`${url}: noindex on a sitemap URL`);
-  // One share image, the same on every public page, with its size and description (lib/seo/share-image.ts).
+  // One share image per page (lib/seo/share-image.ts): an own card, a column's own cover, or the logo.
   const metas = (key) => [...head.matchAll(/<meta [^>]*>/g)].map(([tag]) => tag).filter((tag) => (attr(tag, "property") || attr(tag, "name")) === key).map((tag) => decode(attr(tag, "content") || ""));
-  for (const [key, value] of Object.entries({ "og:image": shareImage, "og:image:width": "1200", "og:image:height": "630", "og:image:alt": "리셋재범방지교육센터 로고", "twitter:card": "summary_large_image", "twitter:image": shareImage, "og:url": url }))
+  const [image, ...moreImages] = metas("og:image");
+  if (!image || moreImages.length || !image.startsWith(origin + "/images/")) errors.push(`${url}: og:image is ${JSON.stringify(metas("og:image"))}`);
+  else {
+    if (!fs.existsSync(path.join(out, decodeURI(new URL(image).pathname)))) errors.push(`${url}: share image ${image} is not in the build`);
+    if (!/\/columns\/./.test(pathname)) {
+      images.set(image, [...(images.get(image) || []), url]);
+      if (metas("og:image:width")[0] !== "1200" || metas("og:image:height")[0] !== "630") errors.push(`${url}: og:image size is missing`);
+    }
+  }
+  for (const [key, value] of Object.entries({ "twitter:card": "summary_large_image", "twitter:image": image, "og:url": url }))
     if (metas(key).length !== 1 || metas(key)[0] !== value) errors.push(`${url}: ${key} is ${JSON.stringify(metas(key))}, expected one ${value}`);
+  if (!metas("og:image:alt")[0]) errors.push(`${url}: og:image:alt is missing`);
   for (const key of ["og:title", "og:description", "og:type", "og:site_name"]) if (metas(key).length !== 1 || !metas(key)[0]) errors.push(`${url}: ${key} is missing or repeated`);
-  for (const icon of ["/favicon.ico", "/icon.png", "/apple-icon.png"]) if (!head.includes(`href="${icon}"`)) errors.push(`${url}: ${icon} is not linked`);
+  // Naver may ignore the favicon when two tags share one rel.
+  for (const rel of ["icon", "apple-touch-icon"]) if ((head.match(new RegExp(`<link rel="${rel}"`, "g")) || []).length !== 1) errors.push(`${url}: needs exactly one rel="${rel}"`);
   if (title) titles.set(title, [...(titles.get(title) || []), url]);
   if (description) descriptions.set(description, [...(descriptions.get(description) || []), url]);
 
@@ -107,6 +118,7 @@ for (const file of allPages) {
   for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) if (attr(tag, "alt") === undefined) errors.push(`${pathname}: <img> without alt (${attr(tag, "src")})`);
 }
 
+for (const [image, pages] of images) if (pages.length > 1 && !image.endsWith("/brand/og-logo-v2.png")) errors.push(`share image ${image} is used by more than one page: ${pages.join(", ")}`);
 for (const [title, pages] of titles) if (pages.length > 1) errors.push(`duplicate title "${title}": ${pages.join(", ")}`);
 for (const [description, pages] of descriptions) if (pages.length > 1) errors.push(`duplicate description: ${pages.join(", ")}`);
 
