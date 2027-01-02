@@ -68,7 +68,9 @@ test("home page: one h1 with the search phrase, sections in the requested order,
   const order = ['id="home-title"', "<HomePicker", "<HomeCourtCases", 'id="prison"', 'id="docs"', 'id="process"', 'id="home-reviews"', "<HomeColumnGuide", 'id="courses"', 'id="home-more"', 'id="home-faq"', 'id="business-inquiry"'];
   order.reduce((previous, text) => { const at = page.indexOf(text); assert.ok(at > previous, text); return at; }, -1);
   assert.doesNotMatch(page, /\d{2,3},000원/);
-  assert.doesNotMatch(page, /noindex|index: false|AggregateRating|ratingValue|sameAs/);
+  assert.doesNotMatch(page, /noindex|index: false|AggregateRating|ratingValue/);
+  // Only the channel the owner confirmed (2027-01-02).
+  assert.deepEqual(page.match(/sameAs: .*/g), ['sameAs: ["https://blog.naver.com/resetedu-"],']);
   assert.match(page, /legalName: siteInfo\.businessName/);
   assert.match(page, /card: "summary_large_image"/);
 });
