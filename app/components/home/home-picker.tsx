@@ -7,10 +7,13 @@ import { COURSE_RECOMMENDED_EVENT, CourseRecommendation } from "@/app/components
 import { COURSE_SEARCHED_EVENT, homePickerFirst, type HomePickCourse, type HomePlanTier } from "@/lib/course/home-picker-types";
 import { siteInfo } from "@/lib/site-info";
 import { PlanMaterials, PlanOptions, PlanTotal, readPick, savePick, won } from "./plan-parts";
+import PlanCards, { type PlanSamples } from "./plan-cards";
 import styles from "./home.module.css";
+import cards from "./plan-cards.module.css";
 
+// `samples`: only the home page passes them; it then shows the comparison cards instead of the short plan list.
 // `pageTitle`: the course list opens with the picker, so its heading is that page's h1.
-export default function HomePicker({ courses, pageTitle }: { courses: HomePickCourse[]; pageTitle?: string }) {
+export default function HomePicker({ courses, pageTitle, samples }: { courses: HomePickCourse[]; pageTitle?: string; samples?: PlanSamples }) {
   const [courseId, setCourseId] = useState("");
   const [tier, setTier] = useState<HomePlanTier | "">("");
   const [showAll, setShowAll] = useState(false);
@@ -103,8 +106,10 @@ export default function HomePicker({ courses, pageTitle }: { courses: HomePickCo
             </fieldset>
 
             <fieldset ref={planStep} className={`${styles.step} ${styles.stepFill}`}>
-              <legend className={styles.stepLegend}><span className={styles.stepNumber}>2단계</span> 어디까지 준비할까요?</legend>
-              <PlanOptions plans={plans} tier={tier} onChoose={(next) => choose(courseId, next)} />
+              <legend className={styles.stepLegend}><span className={styles.stepNumber}>2단계</span> {samples ? "나에게 맞는 과정을 골라주세요" : "어디까지 준비할까요?"}</legend>
+              {samples
+                ? <PlanCards plans={plans} tier={tier} onChoose={(next) => choose(courseId, next)} samples={samples} />
+                : <PlanOptions plans={plans} tier={tier} onChoose={(next) => choose(courseId, next)} />}
             </fieldset>
           </div>
 
@@ -117,7 +122,9 @@ export default function HomePicker({ courses, pageTitle }: { courses: HomePickCo
               </dl>
               <PlanMaterials plan={plan} empty="사건과 과정을 고르면 여기에서 보여 드려요." />
               <PlanTotal plan={plan} action={plan ? (
-                <Link href={plan.href} prefetch={false} className={styles.payButton}>결제하러 가기</Link>
+                <Link href={plan.href} prefetch={false} className={styles.payButton}>{samples ? `${plan.name} ${won(plan.price)} 신청하기` : "결제하러 가기"}</Link>
+              ) : samples && !chosenTier ? (
+                <button type="button" className={`${styles.pendingButton} ${cards.payDisabled}`} disabled>과정을 선택해 주세요</button>
               ) : (
                 <button type="button" className={styles.pendingButton} onClick={() => goToStep(course ? planStep.current : caseStep.current)}>
                   {course ? "과정을 골라 주세요" : "사건을 골라 주세요"}

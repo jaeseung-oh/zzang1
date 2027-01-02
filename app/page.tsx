@@ -85,6 +85,10 @@ const samples = {
     title: "교육이수 상세내역서", src: "/images/home/sample-detail-record-v2.webp", original: "/images/course-samples/dui-prevention-detail.webp",
     alt: "교육이수 상세내역서 견본. 교육 이수자 정보, 교육과정 정보와 주요 교육내용이 적힌 문서의 첫 장", width: 560, height: 792,
   },
+  opinion: {
+    title: "심리상담 의견서", src: "/images/home/sample-counseling-opinion.webp", original: "/images/심리상담의견서 샘플.png",
+    alt: "심리상담 의견서 예시. 상담일, 피상담자 정보, 상담내용과 상담소견을 적는 문서", width: 497, height: 727,
+  },
   workbook: {
     title: "교육 워크북 표지", src: "/images/home/prison-workbook.webp", original: "/images/수감자교육 워크북 표지.png",
     alt: "수용자 교육 워크북 표지. 인지행동치료 기반 변화·재발방지 워크북", width: 482, height: 677,
@@ -173,7 +177,7 @@ export default async function HomePage() {
           </div>
         </section>
 
-        <HomePicker courses={homePickCourses} />
+        <HomePicker courses={homePickCourses} samples={{ detail: samples.detail, opinion: samples.opinion }} />
 
         <HomeCourtCases />
 

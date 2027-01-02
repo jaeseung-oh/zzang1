@@ -61,6 +61,20 @@ test("the chosen case stays in this tab and is never sent to analytics", () => {
   assert.match(read("app/components/conversion-tools.tsx"), /dispatchEvent\(new CustomEvent\(COURSE_RECOMMENDED_EVENT/);
 });
 
+test("plan cards: events name the plan and price only; the price gap and course count come from the product", () => {
+  const cards = read("app/components/home/plan-cards.tsx");
+  assert.deepEqual(cards.match(/trackEvent\(.*\);/g), [
+    'trackEvent("plan_select", { plan_tier: plan.tier, price: plan.price, method });',
+    'trackEvent("plan_upgrade_click", { plan_tier: plan.tier, price: plan.price });',
+    'trackEvent("plan_sample_view", { document: name });',
+  ]);
+  assert.match(cards, /won\(advanced\.price - plan\.price\)/);
+  assert.doesNotMatch(cards, /\d{2,3},?000|감형|재판 필수|가장 많이|마감/);
+  assert.doesNotMatch(read("app/courses/page.tsx"), /samples=/);
+  // A paid 마약중독 심화이수과정 (drug-addiction-premium) is counted under its plan too.
+  assert.match(read("app/payment/success/page.tsx"), /\.replace\("premium", "advanced"\)/);
+});
+
 test("home page: one h1 with the search phrase, sections in the requested order, prices from the catalog", () => {
   const page = read("app/page.tsx");
   assert.equal((page.match(/<h1\b/g) || []).length, 1);

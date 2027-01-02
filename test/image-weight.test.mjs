@@ -22,7 +22,7 @@ test("home page and course icon images are small copies that exist, and their or
   assert.ok(icons.length >= 4, `found ${icons.length} thumbnail references`);
   const page = read("app/page.tsx");
   const samples = [...page.matchAll(/src: "(\/images\/home\/[^"]+)", original: "([^"]+)"/g)];
-  assert.equal(samples.length, 5);
+  assert.equal(samples.length, 6);
   for (const src of [...icons, ...samples.map((match) => match[1])]) {
     assert.ok(existsSync(publicFile(src)), `${src} exists`);
     assert.ok(statSync(publicFile(src)).size < 60 * 1024, `${src} is under 60KB`);

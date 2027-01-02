@@ -1,0 +1,44 @@
+/* Plan cards of the home page picker. Colours come from `.home` in home.module.css. */
+.lead.lead { padding-top: 4px; color: var(--sub); font-size: 1rem; }
+.cards { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding-top: 14px; }
+.card { position: relative; border: 2px solid var(--line); border-radius: 12px; background: #fff; }
+.card[data-tier="advanced"] { border-color: #A9C0F5; }
+.card:hover { border-color: var(--blue); }
+.card:has(> input:checked) { border-color: var(--blue); background: #EAF0FF; box-shadow: 0 0 0 1px var(--blue); }
+.card:has(> input:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
+.card > input { position: absolute; z-index: 1; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+
+.mark { position: absolute; top: 18px; left: 12px; width: 24px; height: 24px; border: 2px solid #7C8AA5; border-radius: 50%; background: #fff; }
+.card > input:checked + .mark { border-color: var(--blue); background: var(--blue); }
+.card > input:checked + .mark::after { content: ""; position: absolute; top: 2px; left: 6px; width: 7px; height: 13px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+
+.body { padding: 16px 12px 16px 46px; }
+.head.head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 8px; color: var(--navy); font-size: min(1.25rem, 4.7vw); font-weight: 800; line-height: 1.4; letter-spacing: -0.02em; }
+.head strong { white-space: nowrap; }
+.badge.badge { width: fit-content; margin-top: 6px; padding: 2px 10px; border-radius: 6px; background: #E4E8EF; color: var(--sub); font-size: .9375rem; font-weight: 700; line-height: 1.5; }
+.card[data-tier="advanced"] .badge { background: var(--blue); color: #fff; }
+.who.who { margin-top: 8px; color: var(--navy); font-size: 1rem; font-weight: 700; line-height: 1.5; text-wrap: pretty; }
+.contents { margin-top: 6px; color: var(--sub); font-size: 1rem; line-height: 1.6; }
+.contents li { position: relative; padding-left: 18px; }
+.contents li::before { position: absolute; left: 2px; content: "·"; font-weight: 800; }
+.contents .base { padding-left: 0; }
+.contents .base::before { content: none; }
+.contents .added::before { left: 0; color: var(--blue); content: "+"; }
+
+.card .sampleButton { position: relative; z-index: 2; min-height: 44px; margin-top: 4px; color: var(--blue); font-size: 1rem; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 4px; }
+.upgrade { position: relative; z-index: 2; margin-top: 12px; padding: 12px; border: 1px solid #A9C0F5; border-radius: 10px; background: #fff; }
+.upgrade.upgrade p { color: var(--navy); font-size: 1rem; line-height: 1.5; text-wrap: pretty; }
+.upgrade button { min-height: 44px; margin-top: 8px; padding: 0 16px; border: 2px solid var(--blue); border-radius: 10px; background: #fff; color: var(--blue); font-size: 1rem; font-weight: 700; }
+.disclaimer.disclaimer { margin-top: 12px; color: var(--sub); font-size: .9375rem; line-height: 1.55; }
+
+.dialogNote.dialogNote { margin-bottom: 8px; font-size: 1rem; }
+.sampleFrame { position: relative; overflow: hidden; }
+.stamp { position: absolute; top: 50%; left: 50%; color: rgba(29, 78, 216, .2); font-size: min(11rem, 34vw); font-weight: 800; line-height: 1; white-space: nowrap; transform: translate(-50%, -50%) rotate(-24deg); pointer-events: none; }
+
+/* The pay button before a plan is chosen. */
+.payDisabled.payDisabled:disabled { border: 2px solid var(--line); background: #E4E8EF; color: var(--sub); cursor: not-allowed; opacity: 1; }
+
+@media (min-width: 51.25em) {
+  .body { padding: 16px 18px 16px 54px; }
+  .mark { left: 16px; }
+}

@@ -394,7 +394,8 @@ function PortOnePaymentSuccessContent() {
               currency: "KRW",
             });
 
-            const tier = productId.split("-").pop();
+            // drug-addiction-premium is that course's 심화이수과정.
+            const tier = productId.split("-").pop()?.replace("premium", "advanced");
             const tierNames = new Map([
               ["basic", "기본 수료과정"],
               ["advanced", "심화이수과정"],

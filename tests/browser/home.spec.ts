@@ -10,15 +10,17 @@ test("choosing a case and a plan updates the price and materials and leads to th
   await page.goto("/");
   const pick = page.locator("#pick");
   await expect(pick.locator("input:checked")).toHaveCount(0);
-  await pick.getByRole("button", { name: "사건을 골라 주세요" }).click();
-  await expect(pick.locator('input[name="home-pick-case"]').first()).toBeFocused();
+  await expect(pick.getByRole("button", { name: "과정을 선택해 주세요" })).toBeDisabled();
+  await expect(pick.locator('a[href*="/checkout/"]')).toHaveCount(0);
   await pick.getByRole("button", { name: /다른 사건 13개 더 보기/ }).click();
   await pick.getByRole("radio", { name: "학교폭력" }).check();
-  await pick.getByRole("button", { name: "과정을 골라 주세요" }).click();
-  await pick.getByRole("radio", { name: /심리상담 종합과정/ }).check();
+  // A case alone does not lead to payment.
+  await expect(pick.getByRole("button", { name: "과정을 선택해 주세요" })).toBeDisabled();
+  await expect(pick.locator('a[href*="/checkout/"]')).toHaveCount(0);
+  await pick.getByRole("radio", { name: "심리상담 종합과정 219,000원" }).check();
   await expect(pick.getByText("상담의견서와 기관탄원서는 상담과 검토가 끝난 뒤 받습니다.")).toBeVisible();
   await pick.getByRole("radio", { name: /심화이수과정/ }).check();
-  const pay = pick.getByRole("link", { name: "결제하러 가기", exact: true });
+  const pay = pick.getByRole("link", { name: "심화이수과정 99,000원 신청하기", exact: true });
   await expect(pay).toHaveAttribute("href", "/checkout/order/?categoryId=school-violence-prevention&productId=school-violence-advanced");
   await expect(pick.locator('[class*="total"] strong')).toHaveText("99,000원");
   // Leaving and coming back keeps the choice; it is not sent anywhere.
@@ -26,6 +28,53 @@ test("choosing a case and a plan updates the price and materials and leads to th
   await page.goBack();
   await expect(pay).toHaveAttribute("href", /school-violence-advanced/);
   expect(requests.filter((request) => /school-violence|학교폭력/.test(request))).toEqual([]);
+});
+
+test("plan cards: order, keyboard choice, the note on the basic plan, and a case change keeps the plan", async ({ page }) => {
+  await page.goto("/");
+  const pick = page.locator("#pick");
+  const plans = pick.locator('input[name="home-pick-plan"]');
+  expect(await plans.evaluateAll((inputs) => inputs.map((input) => (input as HTMLInputElement).value))).toEqual(["advanced", "counseling", "basic"]);
+  await expect(pick.getByRole("button", { name: "심화로 바꾸기" })).toHaveCount(0);
+  await plans.first().focus();
+  await page.keyboard.press("Space");
+  await expect(plans.first()).toBeChecked();
+  // A plan without a case leads back to the first step, not to payment.
+  await pick.getByRole("button", { name: "사건을 골라 주세요" }).click();
+  await expect(pick.locator('input[name="home-pick-case"]').first()).toBeFocused();
+  await plans.first().focus();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await expect(pick.getByRole("radio", { name: "기본 수료과정 49,000원" })).toBeChecked();
+  await expect(pick.getByText("50,000원을 더하면 추가 교육 2개와 상세내역서까지 받을 수 있어요.")).toBeVisible();
+  await pick.getByRole("radio", { name: "준법의식 교육" }).check();
+  await expect(plans.last()).toBeChecked();
+  await expect(pick.getByText("50,000원을 더하면 추가 교육 1개와 상세내역서까지 받을 수 있어요.")).toBeVisible();
+  await expect(pick.getByRole("link", { name: "기본 수료과정 49,000원 신청하기" })).toHaveAttribute("href", /legal-compliance-awareness-basic/);
+  await pick.getByRole("button", { name: "심화로 바꾸기" }).click();
+  await expect(plans.first()).toBeChecked();
+  await expect(plans.first()).toBeFocused();
+  await expect(pick.getByRole("button", { name: "심화로 바꾸기" })).toHaveCount(0);
+});
+
+test("the two samples open in a dialog marked as an example", async ({ page }) => {
+  await page.goto("/");
+  for (const [button, title] of [["상세내역서 예시 보기", "교육이수 상세내역서 예시"], ["의견서 예시 보기", "심리상담 의견서 예시"]]) {
+    await page.getByRole("button", { name: button, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: title });
+    await expect(dialog.getByText("예시", { exact: true })).toBeVisible();
+    await expect.poll(() => dialog.locator("img").evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(400);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  }
+  await expect(page.locator('#pick input:checked')).toHaveCount(0);
+});
+
+test("the course list page keeps its short plan list", async ({ page }) => {
+  await page.goto("/courses/");
+  await expect(page.locator("#pick")).toContainText("어디까지 준비할까요?");
+  await expect(page.locator('#pick input[name="home-pick-plan"]').first()).toHaveValue("basic");
+  await expect(page.getByText("센터 추천")).toHaveCount(0);
 });
 
 for (const width of [320, 360, 390, 768, 820, 1024, 1280, 1440]) {
@@ -97,7 +146,7 @@ for (const width of [360, 390, 768, 834, 1024, 1280]) {
           firstLineFits: first.scrollWidth <= first.clientWidth + 1 && rect(first).height < 40,
           heroButtons: [...document.querySelectorAll('[class*="heroActions"] > *')].map((element) => Math.round(rect(element).top)),
           columnEnds: [...document.querySelectorAll('[class*="pickGrid"] > div')].map((element) => rect(element.lastElementChild!).bottom),
-          planLines: [...document.querySelectorAll('[class*="planHead"]')].map((element) => Math.round(rect(element.children[0]).top - rect(element.children[1]).top)),
+          planLines: [...document.querySelectorAll('[class*="plan-cards_head"]')].map((element) => Math.round(rect(element.children[0]).top - rect(element.children[1]).top)),
         };
       });
       expect(layout.overflow).toBeLessThanOrEqual(0);

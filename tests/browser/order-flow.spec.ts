@@ -453,3 +453,25 @@ for (const earlier of ["paid", "none"]) {
     expect(log.orders).toHaveLength(0);
   });
 }
+
+for (const [name, price, productId] of [["심화이수과정", 99000, "dui-cbt-advanced"], ["심리상담 종합과정", 219000, "dui-cbt-counseling"], ["기본 수료과정", 49000, "dui-cbt-basic"]] as const) {
+  test(`the plan chosen on the home page is the one ordered and paid: ${name}`, async ({ page }) => {
+    const won = `${price.toLocaleString("ko-KR")}원`;
+    // The fake payment window stays open, so the page does not move on while its request is read.
+    const log = await setup(page, { signedIn: true, profile: fullProfile, windowHangs: true });
+    await page.goto("/", { waitUntil: "domcontentloaded" });
+    await page.locator("#pick").getByRole("radio", { name: "음주운전", exact: true }).check();
+    await page.locator("#pick").getByRole("radio", { name: `${name} ${won}` }).check();
+    await page.locator("#pick").getByRole("link", { name: `${name} ${won} 신청하기` }).click();
+    await expect(page).toHaveURL(new RegExp(`/checkout/order/\\?categoryId=dui&productId=${productId}$`), { timeout: 30_000 });
+    await expect(page.getByText("김시험").first()).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator("main")).toContainText(name);
+    await expect(page.locator("main")).toContainText(won);
+    for (const box of await page.locator("main").getByRole("checkbox").all()) await box.check();
+    await pay(page, `${won} 결제하기`);
+    await expect.poll(async () => (await log.payments()).length).toBe(1);
+    const [request] = await log.payments();
+    expect(request.totalAmount).toBe(price);
+    expect(log.orders[0]).toMatchObject({ productId });
+  });
+}
